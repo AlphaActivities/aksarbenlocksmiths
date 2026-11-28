@@ -15,10 +15,11 @@ export function standaloneInference({ account, token, freePlanConfirmed, fetcher
       remaining--;
       const path = 'https://api.cloudflare.com/client/v4/accounts/' + account + '/ai/run/' + model;
       const response = await fetcher(path, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25_000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(25_000),
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages, max_tokens })
       });
+      if (response.status >= 300 && response.status < 400) throw Error('Workers AI redirect refused');
       if (!response.ok) throw Error('Workers AI HTTP ' + response.status);
       const result = await response.json();
       if (!result.success || !result.result) throw Error('Workers AI returned no result');
