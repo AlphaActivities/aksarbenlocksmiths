@@ -1,0 +1,40 @@
+{
+  "kind": "crm-navigation-acceptance",
+  "status": "awaiting-executor-integration",
+  "approvedScope": {
+    "clients": [
+      "mike",
+      "juan",
+      "darcy"
+    ],
+    "referenceOnly": "missy",
+    "productionAllowed": false,
+    "additionalSpend": 0
+  },
+  "tasks": [
+    {
+      "client": "mike",
+      "objective": "Verify authenticated navigation and prevent entrance replay on ordinary route changes; retain existing internal routes."
+    },
+    {
+      "client": "juan",
+      "objective": "Integrate Settings and DeviceSettings into persistent CRM shell; remove forced document reload and standalone return link."
+    },
+    {
+      "client": "darcy",
+      "objective": "Integrate Notifications and DeviceSettings into persistent CRM shell; remove standalone return link and avoid entrance replay."
+    }
+  ],
+  "acceptance": [
+    "Persistent header and hamburger navigation",
+    "No document reload on internal navigation",
+    "No repeated entrance animation",
+    "Preserve authentication, notification permissions, registered devices, preferences and badges",
+    "Preserve client branding",
+    "Authenticated synthetic browser tests at 390, 820, 1440 pixels",
+    "No live customer data writes",
+    "Staging only after tests pass",
+    "Missy unchanged"
+  ],
+  "executionPolicy": "Existing restricted executors must not be bypassed. Implement and verify scoped cross-repository execution capability before accepting this request. No production merge."
+}
