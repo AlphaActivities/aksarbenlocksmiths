@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const app = resolve(process.argv[2] ?? '.');
+const cardStructure = process.argv[3] === '2';
 const { chromium } = createRequire(import.meta.url)(process.env.PILOT_PLAYWRIGHT ?? 'playwright');
 const customChromium = process.env.PILOT_CHROMIUM
   ? (await import(pathToFileURL(resolve(process.env.PILOT_CHROMIUM)))).default : null;
@@ -46,6 +47,15 @@ src = src.replace("      await page.goto(origin + '/admin/leads/' + recordId)", 
       await page.evaluate(() => { window.__pilotHeader = document.querySelector('header.c1-top'); });
       await navigate('My Settings');
       await wait(page.getByRole('heading',{name:'Device notifications'}));
+      ${cardStructure ? `
+      const enrollCard = page.getByRole('region',{name:'Device notifications',exact:true});
+      const devicesCard = page.getByRole('region',{name:'Registered devices',exact:true});
+      await wait(enrollCard.getByRole('button',{name:'Enable Notifications',exact:true}));
+      await wait(enrollCard.getByText('Browser permission:',{exact:false}));
+      await wait(enrollCard.getByText('Current device:',{exact:false}));
+      await wait(devicesCard.getByRole('heading',{name:'iPhone',exact:true}));
+      assert.equal(await enrollCard.getByRole('heading',{name:'iPhone',exact:true}).count(),0);
+      ` : ''}
       for (const [name, icon] of [['iPhone','📱'],['iPad','▣'],['Android device','📱'],['Desktop browser','🖥️']]) {
         const heading = page.getByRole('heading',{name,exact:true});
         await wait(heading);
