@@ -1,4 +1,4 @@
-import { verifyQueueConnection } from './queue-check.mjs';
+import { checkNavigationQueue, verifyQueueConnection } from './queue-check.mjs';
 import { standaloneInference } from '../standalone-inference.mjs';
 import { models } from '../workers-ai.mjs';
 
@@ -8,6 +8,13 @@ export default {
   },
   async scheduled(_controller, env) {
     if (env.QUEUE_SMOKE_ENABLED === '1') await verifyQueueConnection(env.ALPHA_V2_QUEUE);
+    if (env.NAVIGATION_QA_CHECK_ENABLED === '1') {
+      const result = await checkNavigationQueue(env.ALPHA_V2_QUEUE, {
+        client: env.NAVIGATION_QA_CLIENT,
+        sha: env.NAVIGATION_QA_COMMIT
+      });
+      console.log('Navigation QA evidence:', result.status, result.runId ?? '');
+    }
     if (env.INFERENCE_SMOKE_ENABLED !== '1') return;
     const inference = standaloneInference({
       account: env.ALPHA_CLOUDFLARE_ACCOUNT,
