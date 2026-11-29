@@ -27,7 +27,7 @@ const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' }
 
 function proposalInput({ position, base, files, objective }) {
   const rules = {
-    3: 'Append a scoped first-button style within c1-device-settings and c1-actions. Use a visible solid currentColor border, 10px radius, bold text, and preserve the 44px height and palette.',
+    3: 'Keep the existing general button rule unchanged. Append a separate rule with the exact selector .c1-settings .c1-device-settings .c1-actions > button:first-of-type. The button has no first-button class. Give that selector a visible 2px solid currentColor border, a 10px border radius, font-weight 700, and min-height 44px. Preserve the palette and the adjacent Refresh status button styles.',
     4: 'Add registrationPending state. In the enrollment button set it on click and clear with enroll().finally. Show Registering… while pending. Keep the normal two labels and disabled behavior.',
     5: 'Move the existing notice into Device notifications by the heading, preserving role=status. Show it outside only when data is absent. Keep current copy and behavior.',
     7: 'While pending, show Refreshing… for the already Registered device and Registering… otherwise. Choose success message at click time: Device registration refreshed. for refresh. Preserve existing initial message.'
