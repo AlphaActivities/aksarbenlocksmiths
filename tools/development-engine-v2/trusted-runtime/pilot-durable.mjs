@@ -3,6 +3,7 @@ import { executePilotStep, validatePilot } from '../batch-001-executor.mjs';
 const requiredPorts = ['readDevelopment', 'verify', 'propose', 'submitCandidate',
   'readCandidateAcceptance', 'publishDevelopment', 'readVerifiedAcceptance', 'promoteStaging', 'readStagingDeployment'];
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
+const invocationPause = '65 seconds';
 const sha = /^[a-f0-9]{40}$/;
 const sha256 = /^[a-f0-9]{64}$/;
 
@@ -24,7 +25,7 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
     const prefix = 'Batch 001 position ' + position + ': ';
     const DO = (name, fn) => step.do(prefix + name, once, fn);
     // A durable sleep separates high request phases into fresh Worker invocations.
-    const yieldInvocation = name => step.sleep(prefix + name, '2 seconds');
+    const yieldInvocation = name => step.sleep(prefix + name, invocationPause);
     if (position > firstPosition) await yieldInvocation('start next assignment');
     // claimExpected must roll back a claim of any other position in the same transaction.
     const claim = await DO('claim expected assignment', () => queue.claimExpected(position));
@@ -48,7 +49,7 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
         const qa = await DO('read candidate acceptance ' + poll, () =>
           ports.readCandidateAcceptance({ position, receipt }));
         if (qa?.status === 'pending') {
-          if (poll < 19) await step.sleep(prefix + 'wait for acceptance ' + poll, '30 seconds');
+          if (poll < 19) await yieldInvocation('wait for acceptance ' + poll);
           continue;
         }
         if (qa?.status !== 'passed' || qa.sha !== receipt.sha || qa.digest !== digest ||
@@ -87,7 +88,7 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
           for (let poll = 0; poll < 20; poll++) {
             const result = await DO('read staging deployment ' + poll, () => ports.readStagingDeployment(promotion));
             if (result?.status === 'pending') {
-              if (poll < 19) await step.sleep(prefix + 'wait for staging deployment ' + poll, '30 seconds');
+              if (poll < 19) await yieldInvocation('wait for staging deployment ' + poll);
               continue;
             }
             if (result?.verified !== true || result.sha !== promotion.sha || result.stagingSha !== promotion.stagingSha) {
