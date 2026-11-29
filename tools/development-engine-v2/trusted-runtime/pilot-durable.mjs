@@ -35,8 +35,12 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
     const snapshot = await DO('pin development source', () => ports.readDevelopment(position));
     const testCandidate = async input => {
       const digest = await candidateDigest(input.candidate);
-      const receipt = input.savedReceipt ?? await DO('submit isolated candidate for acceptance', () =>
-        ports.submitCandidate({ position, base:input.base, candidate:input.candidate, digest }));
+      let receipt = input.savedReceipt;
+      if (!receipt) {
+        await yieldInvocation('yield before isolated candidate submission');
+        receipt = await DO('submit isolated candidate for acceptance', () =>
+          ports.submitCandidate({ position, base:input.base, candidate:input.candidate, digest }));
+      }
       if (!sha.test(receipt?.sha ?? '') || !sha256.test(receipt?.digest ?? '') ||
           receipt.digest !== digest || receipt.base !== input.base) throw Error('Candidate receipt mismatch');
       // Each read and wait gets a stable, distinct workflow step ID.

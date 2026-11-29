@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { allowedPaths } from '../batch-001-executor.mjs';
 import { publishPilotCandidate, quarantinePath } from './pilot-publisher.mjs';
 
@@ -42,6 +43,16 @@ export function pilotGitHubAcceptance(request, readStatus = readPublicAcceptance
       }
       const envelopeBase = head.object.sha;
       const manifest = { [quarantinePath]: JSON.stringify(envelope) + '\n' };
+      // A visible exact envelope can survive an interrupted submission acknowledgement.
+      const existing = await request(repo + '/contents/' + quarantinePath + '?ref=' + envelopeBase);
+      if (existing.type !== 'file' || existing.encoding !== 'base64' || !sha.test(existing.sha ?? '')) {
+        throw Error('Invalid quarantine head envelope');
+      }
+      const previous = JSON.parse(Buffer.from(existing.content, 'base64').toString('utf8'));
+      if (previous.position === position && previous.base === base && previous.digest === digest) {
+        await validatePilotTestEnvelope(previous);
+        return { sha: envelopeBase, base, digest };
+      }
       // The results branch receives only inert JSON. The tested product files
       // do not land on the development branch until exact test evidence returns.
       const published = await publishPilotCandidate(request, {

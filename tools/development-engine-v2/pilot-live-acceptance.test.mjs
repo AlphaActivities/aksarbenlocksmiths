@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pilotGitHubAcceptance } from './trusted-runtime/pilot-ci-adapter.mjs';
+import { pilotCandidateDigest, pilotGitHubAcceptance } from './trusted-runtime/pilot-ci-adapter.mjs';
 
 const runId = 46287276099;
 const receipt = {
@@ -41,4 +41,28 @@ test('distinguishes pending evidence from a rejected exact run and malformed res
   assert.deepEqual(await verify(statusEvidence, { ...runEvidence, head_sha: receipt.base }),
     { status: 'failed', reason: 'actions-run-evidence-mismatch' });
   await assert.rejects(verify(statusEvidence, {}), /Invalid GitHub Actions evidence response/);
+});
+
+test('recovers the already published exact quarantine envelope without submitting again', async () => {
+  const candidate = { 'src/admin/admin.css': '.c1-actions button { border: 1px solid currentColor; }' };
+  const digest = await pilotCandidateDigest(candidate);
+  const request = async (path, method) => {
+    assert.equal(method, undefined);
+    if (path.endsWith('/git/ref/heads/dev/development-engine-v2-results')) {
+      return { ref: 'refs/heads/dev/development-engine-v2-results', object: { sha: receipt.sha } };
+    }
+    if (path.endsWith('/git/ref/heads/dev/v2-crm-navigation')) {
+      return { ref: 'refs/heads/dev/v2-crm-navigation', object: { sha: receipt.base } };
+    }
+    assert.ok(path.endsWith('/qa/batch-001-candidate.json?ref=' + receipt.sha));
+    const envelope = {
+      kind: 'alpha-v2-batch-001-test', batchId: '001', client: 'mike',
+      position: 3, base: receipt.base, digest, files: candidate
+    };
+    return { type: 'file', encoding: 'base64', sha: 'a'.repeat(40),
+      content: Buffer.from(JSON.stringify(envelope)).toString('base64') };
+  };
+  assert.deepEqual(await pilotGitHubAcceptance(request).submitCandidate({
+    position: 3, base: receipt.base, candidate, digest
+  }), { sha: receipt.sha, base: receipt.base, digest });
 });
