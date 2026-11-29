@@ -50,3 +50,9 @@ The 2-second pause still allowed the Free plan subrequest cap to stop publicatio
 ## Position 3 verified and automatic continuation
 
 The extended-pause runtime CI passed in run `46322575620`. Cloudflare reported the same instance in waiting status during a 65-second pause and resumed it automatically. It then promoted the exact accepted position 3 candidate to development commit `ee7f2d1beea7c97f8a0c639c1a83c34fcda127bd` and wrote verified completion in Supabase with run `46322320931`. Batch reached 3/10 verified. The Workflow advanced to position 4 without a control-plane action. Current trusted Worker is `a34ad09c-b7bb-4f87-b521-ae289adc2c9a`. Await a second consecutive completion before claiming fully unattended execution. Staging promotion is still pending.
+
+## Private entrypoint request isolation
+
+The 65-second pauses allowed position 3 publication but did not consistently clear the Free plan limit. Position 4 generated and persisted its proposal and then hit the limit before its quarantine ref moved. Development still pointed at verified position 3 and quarantine at the position 3 request. Implementation `b5d3d98c826e42aa039674b1c9023b8808b742ea` moves the GitHub operations to a same-Worker private loopback entrypoint and allows the position 7 selector to match the observed multiline position 4 proposal. The worker exposes no HTTP route for these operations. All 80 executor tests passed locally. Deployed Worker version `640a8dc4-ed19-45cb-9d16-3737dc143226` (deployment `833e50e2-1897-4589-b251-e93589660a65`). Public URLs remain disabled.
+
+Resumed instance `batch001-live-20261129-r3` from the position 4 submission step, preserving the existing claim and generated proposal. The private entrypoint submitted the proposal and the same instance proceeded to wait for exact browser evidence. Supabase remains at 3/10 verified until position 4 completes. Continue checking this instance, preserving exact receipts and staging isolation.
