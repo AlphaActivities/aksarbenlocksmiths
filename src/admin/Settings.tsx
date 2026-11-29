@@ -96,11 +96,12 @@ export default function Settings({ userId }: { userId: string }) {
       <p><Link to="/admin/reset-password">Change my password using an email recovery link</Link></p>
       {loading && <p role="status">Loading your device preferences…</p>}
       {!loading && !data && <p className="c1-card" role="status">Device preferences are unavailable. Use Refresh status after access is restored.</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && !data && <p role="status">{notice}</p>}
       {data && (
         <>
         <section className="c1-card c1-device-settings" aria-labelledby="device-notifications-title">
           <h2 id="device-notifications-title">Device notifications</h2>
+          {notice && <p role="status">{notice}</p>}
           <p>On iPhone, open the CRM from its Home Screen icon to enable alerts.</p>
           
           <div className="c1-device-status">
