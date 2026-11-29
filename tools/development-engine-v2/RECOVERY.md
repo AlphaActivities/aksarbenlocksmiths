@@ -70,3 +70,9 @@ Candidate request `4548bbd56bb6218a4ce4bb48ea94a5ae60ac5360` failed browser run 
 ## Positions 1 through 5 verified
 
 Position 5 replacement request `a21b3f50d0b5d488d0c9ecea3da387d340459147` passed GitHub browser run `46324601823`. The same private Workflow promoted accepted development commit `46f984f4bd51624a31d7efd540b07cd44842d606`, recorded verified completion in Supabase, and advanced directly to position 6. The trusted Worker is `b605234c-acd8-48c2-808e-ac8953dccc6d`. Batch is 5/10 verified. Continue monitoring consecutive unattended completion and the eventual exact staging receipt.
+
+## Executor milestone 6 verified; Batch 001 at 6/10
+
+Position 6 request `db0b8e22aad7a4c64b7afa6455b16c387b9bad92` verified the existing device identification icons on exact development source `46f984f4bd51624a31d7efd540b07cd44842d606` in browser run `46325111092`. Supabase recorded positions 1–6 verified. The same private Workflow completed, promoted when applicable, and recorded positions 5 and 6 consecutively without control-plane intervention after starting the corrected position 5 proposal. It advanced automatically to position 7. This verified unattended continuation and completes milestone 6. The deployment configuration runs independently of Work Chat.
+
+Current runtime source is `facb184be6d74be67b91f74ce4fdfda3cafe05e5` (CI `46324479857`, 80 executor tests). Trusted Worker version is `b605234c-acd8-48c2-808e-ac8953dccc6d`. Continue monitoring positions 7–10. Mike staging remains protected and awaits position 10.
