@@ -14,6 +14,7 @@ export default function Settings({ userId }: { userId: string }) {
   const [sounds, setSounds] = useState(() => soundChoices(userId));
   const [data, setData] = useState<SettingsData | null>(null);
   const [notice, setNotice] = useState("");
+  const [registrationPending, setRegistrationPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const supported = window.isSecureContext && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(supported ? Notification.permission : "unsupported");
@@ -107,8 +108,11 @@ export default function Settings({ userId }: { userId: string }) {
             <span>Current device: <strong>{deviceStatus}</strong></span>
           </div>
           <div className="c1-actions">
-            <button disabled={busy || !supported || permission === "denied" || !data.push_enabled} onClick={() => void enroll()}>
-              {deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications"}
+            <button disabled={registrationPending || busy || !supported || permission === "denied" || !data.push_enabled} onClick={() => {
+              setRegistrationPending(true);
+              void enroll().finally(() => setRegistrationPending(false));
+            }}>
+              {registrationPending ? "Registering…" : (deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications")}
             </button>
             <button
               disabled={busy}
