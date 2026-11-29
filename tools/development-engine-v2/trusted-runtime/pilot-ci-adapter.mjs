@@ -18,7 +18,7 @@ export async function validatePilotTestEnvelope(envelope) {
   if (envelope?.kind !== 'alpha-v2-batch-001-test' || envelope.batchId !== '001' ||
       envelope.client !== 'mike' || !Number.isInteger(envelope.position) ||
       envelope.position < 2 || envelope.position > 9 || !sha.test(envelope.base ?? '') ||
-      (envelope.position <= 7 ? !files.length : files.length > 0) || files.some(([path, value]) => !allowedPaths.includes(path) ||
+      ([6,8,9].includes(envelope.position) ? files.length > 0 : !files.length) || files.some(([path, value]) => !allowedPaths.includes(path) ||
         typeof value !== 'string' || !value.trim() || value.length > 64000) ||
       envelope.digest !== await pilotCandidateDigest(envelope.files)) {
     throw Error('Invalid Batch 001 test envelope');

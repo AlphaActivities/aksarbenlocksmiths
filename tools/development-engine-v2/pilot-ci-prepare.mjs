@@ -19,8 +19,8 @@ for (const [path, content] of Object.entries(envelope.files)) {
   await writeFile(target, content);
 }
 const changed = git('diff', '--name-only').trim().split('\n').filter(Boolean);
-if (envelope.position >= 8 && changed.length) throw Error('Acceptance-only tasks cannot modify files');
-if (envelope.position <= 7 && (!changed.length ||
+if ([6,8,9].includes(envelope.position) && changed.length) throw Error('Acceptance-only tasks cannot modify files');
+if (![6,8,9].includes(envelope.position) && (!changed.length ||
     changed.some(path => path !== 'src/admin/Settings.tsx' &&
       !(envelope.position === 3 && path === 'src/admin/admin.css')))) {
   throw Error('Candidate files do not match the assignment scope');

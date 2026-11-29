@@ -30,6 +30,28 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
         claim.lease !== 'attempt-1') throw Error('Unexpected durable assignment claim');
 
     const snapshot = await DO('pin development source', () => ports.readDevelopment(position));
+    const testCandidate = async input => {
+      const digest = await candidateDigest(input.candidate);
+      const receipt = input.savedReceipt ?? await DO('submit isolated candidate for acceptance', () =>
+        ports.submitCandidate({ position, base:input.base, candidate:input.candidate, digest }));
+      if (!sha.test(receipt?.sha ?? '') || !sha256.test(receipt?.digest ?? '') ||
+          receipt.digest !== digest || receipt.base !== input.base) throw Error('Candidate receipt mismatch');
+      // Each read and wait gets a stable, distinct workflow step ID.
+      for (let poll = 0; poll < 20; poll++) {
+        const qa = await DO('read candidate acceptance ' + poll, () =>
+          ports.readCandidateAcceptance({ position, receipt }));
+        if (qa?.status === 'pending') {
+          if (poll < 19) await step.sleep(prefix + 'wait for acceptance ' + poll, '30 seconds');
+          continue;
+        }
+        if (qa?.status !== 'passed' || qa.sha !== receipt.sha || qa.digest !== digest ||
+            qa.base !== input.base || qa.position !== position || !Number.isSafeInteger(qa.runId) ||
+            qa.runId < 1 || JSON.stringify(qa.widths) !== '[390,820,1440]' ||
+            qa.notificationsPassed !== true || !qa.evidence) throw Error('Candidate acceptance gate failed');
+        return { passed: true, evidence: qa };
+      }
+      throw Error('Candidate acceptance did not finish within the poll limit');
+    };
     const result = await executePilotStep({
       manifest, task: manifest.tasks[position - 1], base: snapshot.sha, files: snapshot.files,
       ports: {
@@ -37,30 +59,14 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
           ? base => DO('load preserved position 2 candidate', () => ports.reusePositionTwo(base))
           : undefined,
         propose: input => DO('generate bounded proposal', () => ports.propose({ position, ...input })),
-        testCandidate: async input => {
-          const digest = await candidateDigest(input.candidate);
-          const receipt = input.savedReceipt ?? await DO('submit isolated candidate for acceptance', () =>
-            ports.submitCandidate({ position, base:input.base, candidate:input.candidate, digest }));
-          if (!sha.test(receipt?.sha ?? '') || !sha256.test(receipt?.digest ?? '') ||
-              receipt.digest !== digest || receipt.base !== input.base) throw Error('Candidate receipt mismatch');
-          // Each read and wait gets a stable, distinct workflow step ID.
-          for (let poll = 0; poll < 20; poll++) {
-            const qa = await DO('read candidate acceptance ' + poll, () =>
-              ports.readCandidateAcceptance({ position, receipt }));
-            if (qa?.status === 'pending') {
-              if (poll < 19) await step.sleep(prefix + 'wait for acceptance ' + poll, '30 seconds');
-              continue;
-            }
-            if (qa?.status !== 'passed' || qa.sha !== receipt.sha || qa.digest !== digest ||
-                qa.base !== input.base || qa.position !== position || !Number.isSafeInteger(qa.runId) ||
-                qa.runId < 1 || JSON.stringify(qa.widths) !== '[390,820,1440]' ||
-                qa.notificationsPassed !== true || !qa.evidence) throw Error('Candidate acceptance gate failed');
-            return { passed: true, evidence: qa };
-          }
-          throw Error('Candidate acceptance did not finish within the poll limit');
-        },
+        testCandidate,
         publishDevelopment: input => DO('publish one accepted development candidate', () => ports.publishDevelopment(input)),
-        verify: input => DO('verify exact assignment result', () => ports.verify(input)),
+        verify: async input => {
+          const verified = await DO('verify exact assignment result', () => ports.verify(input));
+          if (![6, 8, 9].includes(position)) return verified;
+          const qa = await testCandidate({ base: input.sha, candidate: {} });
+          return { ...verified, evidence: { ...verified.evidence, acceptance: qa.evidence } };
+        },
         readVerifiedAcceptance: base => DO('load staging acceptance evidence', () => ports.readVerifiedAcceptance(base)),
         deployStaging: async input => {
           const promotion = await DO('promote verified candidate to private staging', () => ports.promoteStaging(input));

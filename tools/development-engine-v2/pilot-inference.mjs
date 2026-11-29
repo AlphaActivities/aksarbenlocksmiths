@@ -9,7 +9,7 @@ export function createPilotInference(inference, model = models.coder) {
   }
   return async function propose({ objective, base, files, anchors }) {
     if (!/^[a-f0-9]{40}$/.test(base) || typeof objective !== 'string' || !objective.trim() ||
-        objective.length > 200 || !Array.isArray(anchors) || anchors.length < 1 || anchors.length > 4) {
+        objective.length > 320 || !Array.isArray(anchors) || anchors.length < 1 || anchors.length > 4) {
       throw Error('Invalid pilot inference request');
     }
     const seen = new Set();

@@ -44,7 +44,7 @@ export async function executePilotStep({manifest,task,base,files,ports}){
    !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(result.version??''))throw Error('Deployment not verified');
  return {passed:true,evidence:JSON.stringify(result)};
  }
- if(position>=8||position===1){
+ if([1,6,8,9].includes(position)){
  const result=await ports.verify({position,sha:base});
  if(result?.sha!==base||result.passed!==true||!result.evidence)throw Error('Verification failed');
  return {passed:true,evidence:JSON.stringify(result)};
