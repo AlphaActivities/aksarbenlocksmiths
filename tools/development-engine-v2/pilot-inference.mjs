@@ -49,9 +49,15 @@ export function createPilotInference(inference, model = models.coder) {
     const changed = new Set();
     const edits = parsed.edits.map(edit => {
       const { index, after } = edit ?? {};
-      if (Object.keys(edit ?? {}).sort().join(',') !== 'after,index' ||
-          !Number.isInteger(index) || !anchors[index] || changed.has(index) ||
-          typeof after !== 'string' || !after.trim() || after.length > 2500) throw Error('Invalid model replacement');
+      if (Object.keys(edit ?? {}).sort().join(',') !== 'after,index') {
+        throw Error('Invalid model replacement: unexpected fields');
+      }
+      if (!Number.isInteger(index) || !anchors[index] || changed.has(index)) {
+        throw Error('Invalid model replacement: invalid or repeated index');
+      }
+      if (typeof after !== 'string' || !after.trim() || after.length > 2500) {
+        throw Error('Invalid model replacement: invalid replacement text');
+      }
       changed.add(index);
       return { ...anchors[index], after };
     });

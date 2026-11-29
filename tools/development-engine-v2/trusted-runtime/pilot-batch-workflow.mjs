@@ -29,7 +29,7 @@ function proposalInput({ position, base, files, objective }) {
   const rules = {
     3: 'Keep the anchor rule. Append .c1-settings .c1-device-settings .c1-actions > button:first-of-type with border: 2px solid currentColor, border-radius: 10px, font-weight: 700, min-height: 44px. Use that exact selector.',
     4: 'Add registrationPending state. In the enrollment button set it on click and clear with enroll().finally. Show Registering… while pending. Keep the normal two labels and disabled behavior.',
-    5: 'Move the existing notice into Device notifications by the heading, preserving role=status. Show it outside only when data is absent. Keep current copy and behavior.',
+    5: 'Return two edits with unique indexes. At index 0 keep the existing notice paragraph but require notice and !data. At index 1 keep the heading and append the same conditional notice paragraph with role="status". Preserve the existing text.',
     7: 'While pending, show Refreshing… for the already Registered device and Registering… otherwise. Choose success message at click time: Device registration refreshed. for refresh. Preserve existing initial message.'
   };
   const anchors = {
