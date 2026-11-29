@@ -82,10 +82,15 @@ src = src.replace("      await page.goto(origin + '/admin/leads/' + recordId)", 
       const styling = await register.evaluate(button => {
         const style = getComputedStyle(button);
         return { minTarget:button.getBoundingClientRect().height, border:parseFloat(style.borderTopWidth),
-          radius:parseFloat(style.borderTopLeftRadius) };
+          radius:parseFloat(style.borderTopLeftRadius), background:style.backgroundColor, weight:style.fontWeight };
       });
-      assert(styling.minTarget >= 44 && styling.border > 0 && styling.radius >= 8,
-        'Primary notification button must keep a visible border and a 44px touch target');
+      const secondary = await page.getByRole('button',{name:'Refresh status',exact:true}).evaluate(button => {
+        const style = getComputedStyle(button);
+        return { background:style.backgroundColor,weight:style.fontWeight };
+      });
+      assert(styling.minTarget >= 44 && styling.border > 0 && styling.radius >= 8 &&
+        (styling.background !== secondary.background || styling.weight !== secondary.weight),
+        'Registration needs a visible primary style and a 44px touch target');
       ` : ''}
       await register.click();
       ${position >= 4 ? `

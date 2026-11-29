@@ -1,3 +1,4 @@
+import { readMikeStagingDeployment } from './pilot-stage-evidence.mjs';
 import { Buffer } from 'node:buffer';
 import { allowedPaths } from '../batch-001-executor.mjs';
 import { publishPilotCandidate } from './pilot-publisher.mjs';
@@ -7,7 +8,7 @@ const repo = '/repos/AlphaActivities/aksarbenlocksmiths';
 const sha = /^[a-f0-9]{40}$/;
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
-export function pilotStaging(request, { loadVerifiedBatch, readWorkerDeployment }) {
+export function pilotStaging(request, { loadVerifiedBatch, readWorkerDeployment = readMikeStagingDeployment }) {
   return {
     async promote({ client, sha: sourceSha }) {
       if (client !== 'mike' || !sha.test(sourceSha ?? '')) throw Error('Staging scope rejected');
