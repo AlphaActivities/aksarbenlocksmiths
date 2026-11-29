@@ -38,7 +38,8 @@ function fixture(mode = 'pass') {
     },
     verify: async input => ({ ...input, passed: true, evidence: 'fixture' }),
     readVerifiedAcceptance: async () => assert.fail('unexpected staging evidence'),
-    deployStaging: async () => assert.fail('unexpected staging write')
+    promoteStaging: async () => assert.fail('unexpected staging write'),
+    readStagingDeployment: async () => assert.fail('unexpected staging read')
   };
   const queue = {
     async claimExpected(position) {
@@ -76,4 +77,19 @@ test('position one and missing adapters are rejected before any database claim',
     await assert.rejects(runDurablePilot({ ...state, ...update }), /Incomplete/);
     assert.deepEqual(state.calls, []);
   }
+});
+
+test('staging persists one promotion result, then polls the exact deployment SHA', async () => {
+  const state = fixture();
+  state.firstPosition = 10;
+  state.queue.claimExpected = async position => ({ batchId:'001',client:'mike',position,lease:'attempt-1' });
+  state.ports.readVerifiedAcceptance = async () => ({sha:base,passed:true,widths:[390,820,1440],notificationsPassed:true});
+  let polls = 0;
+  state.ports.promoteStaging = async () => { state.calls.push(['promote']); return {sha:base,stagingSha:published}; };
+  state.ports.readStagingDeployment = async receipt => {
+    assert.deepEqual(receipt, { sha:base, stagingSha:published });
+    return polls++ === 0 ? {status:'pending'} : { ...receipt,verified:true,runId:32,version:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' };
+  };
+  assert.deepEqual(await runDurablePilot(state), {status:'verified',through:10});
+  assert.deepEqual(state.calls.map(([type])=>type), ['promote','wait','finish']);
 });

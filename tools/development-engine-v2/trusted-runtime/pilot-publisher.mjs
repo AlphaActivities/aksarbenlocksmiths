@@ -4,7 +4,8 @@ const api = '/repos/AlphaActivities/aksarbenlocksmiths';
 const refs = Object.freeze({
   probe: 'dev/development-engine-v2-results',
   quarantine: 'dev/development-engine-v2-results',
-  development: 'dev/v2-crm-navigation'
+  development: 'dev/v2-crm-navigation',
+  staging: 'preview/cloudflare'
 });
 const proofPath = 'tools/development-engine-v2/reports/pilot001-publisher-proof.json';
 export const quarantinePath = 'tools/development-engine-v2/qa/batch-001-candidate.json';
@@ -22,6 +23,11 @@ export async function publishPilotCandidate(request, { mode, base, candidate, ac
     x => x.toString(16).padStart(2, '0')).join('');
   if (acceptance?.passed !== true || acceptance.base !== base || acceptance.digest !== digest) {
     throw Error('Exact tested candidate evidence required');
+  }
+
+  if (mode === 'staging' && (acceptance.position !== 10 || !gitSha.test(acceptance.sourceSha ?? '') ||
+      JSON.stringify(acceptance.verifiedPositions) !== '[1,2,3,4,5,6,7,8,9]')) {
+    throw Error('All preceding assignments must be verified before staging');
   }
 
   const ref = '/git/ref/heads/' + branch;

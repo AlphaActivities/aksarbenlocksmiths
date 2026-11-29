@@ -26,7 +26,7 @@ export async function validatePilotTestEnvelope(envelope) {
   return envelope;
 }
 
-export function pilotGitHubAcceptance(request, readStatus) {
+export function pilotGitHubAcceptance(request, readStatus = readPublicAcceptanceEvidence) {
   return {
     async submitCandidate({ position, base, candidate, digest }) {
       const envelope = await validatePilotTestEnvelope({
@@ -55,6 +55,7 @@ export function pilotGitHubAcceptance(request, readStatus) {
       if (!sha.test(receipt?.sha ?? '') || !sha.test(receipt?.base ?? '') ||
           !/^[a-f0-9]{64}$/.test(receipt?.digest ?? '')) throw Error('Invalid candidate receipt');
       const statuses = await readStatus(repo + '/commits/' + receipt.sha + '/statuses?per_page=50');
+      if (statuses === null) return { status: 'pending' };
       if (!Array.isArray(statuses)) throw Error('GitHub acceptance response unavailable');
       const status = statuses.find(s => s.context === context && s.creator?.login === 'github-actions[bot]');
       if (!status || status.state === 'pending') return { status: 'pending' };
@@ -62,8 +63,28 @@ export function pilotGitHubAcceptance(request, readStatus) {
       const run = /^https:\/\/github\.com\/AlphaActivities\/aksarbenlocksmiths\/actions\/runs\/([1-9][0-9]*)$/.exec(status.target_url ?? '');
       if (!run || !Number.isSafeInteger(Number(run[1])) ||
           status.description !== 'Batch 001 position ' + position + ' passed') return { status: 'failed' };
+      const execution = await readStatus(repo + '/actions/runs/' + run[1]);
+      if (execution?.status !== 'completed') return { status: 'pending' };
+      if (execution.id !== Number(run[1]) || execution.head_sha !== receipt.sha ||
+          execution.head_branch !== 'dev/development-engine-v2-results' ||
+          execution.path !== '.github/workflows/alpha-v2-pilot-browser.yml' ||
+          execution.event !== 'push' || execution.conclusion !== 'success' ||
+          execution.repository?.full_name !== 'AlphaActivities/aksarbenlocksmiths') {
+        return { status: 'failed' };
+      }
       return { ...receipt, status: 'passed', position, runId: Number(run[1]), widths: [390,820,1440],
         notificationsPassed: true, evidence: status.target_url };
     }
   };
+}
+
+async function readPublicAcceptanceEvidence(path) {
+  if (!path.startsWith(repo + '/')) throw Error('Outside approval evidence scope');
+  const response = await fetch('https://api.github.com' + path, {
+    redirect:'manual', signal:AbortSignal.timeout(10_000),
+    headers:{ Accept:'application/vnd.github+json', 'User-Agent':'alpha-v2-trusted-runner' }
+  });
+  if (response.status === 403 || response.status === 429 || response.status >= 500) return null;
+  if (!response.ok) throw Error('GitHub acceptance evidence unavailable');
+  return response.json();
 }

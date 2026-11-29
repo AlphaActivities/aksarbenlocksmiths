@@ -1,7 +1,7 @@
 import { executePilotStep, validatePilot } from '../batch-001-executor.mjs';
 
 const requiredPorts = ['readDevelopment', 'verify', 'propose', 'submitCandidate',
-  'readCandidateAcceptance', 'publishDevelopment', 'readVerifiedAcceptance', 'deployStaging'];
+  'readCandidateAcceptance', 'publishDevelopment', 'readVerifiedAcceptance', 'promoteStaging', 'readStagingDeployment'];
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 const sha = /^[a-f0-9]{40}$/;
 const sha256 = /^[a-f0-9]{64}$/;
@@ -59,7 +59,24 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
         publishDevelopment: input => DO('publish one accepted development candidate', () => ports.publishDevelopment(input)),
         verify: input => DO('verify exact assignment result', () => ports.verify(input)),
         readVerifiedAcceptance: base => DO('load staging acceptance evidence', () => ports.readVerifiedAcceptance(base)),
-        deployStaging: input => DO('promote and verify private staging', () => ports.deployStaging(input))
+        deployStaging: async input => {
+          const promotion = await DO('promote verified candidate to private staging', () => ports.promoteStaging(input));
+          if (promotion?.sha !== input.sha || !sha.test(promotion.stagingSha ?? '')) {
+            throw Error('Staging promotion receipt mismatch');
+          }
+          for (let poll = 0; poll < 20; poll++) {
+            const result = await DO('read staging deployment ' + poll, () => ports.readStagingDeployment(promotion));
+            if (result?.status === 'pending') {
+              if (poll < 19) await step.sleep(prefix + 'wait for staging deployment ' + poll, '30 seconds');
+              continue;
+            }
+            if (result?.verified !== true || result.sha !== promotion.sha || result.stagingSha !== promotion.stagingSha) {
+              throw Error('Staging deployment receipt mismatch');
+            }
+            return result;
+          }
+          throw Error('Staging deployment did not finish within the poll limit');
+        }
       }
     });
     // If any operation or its acknowledgement is uncertain, Workflow stops without
