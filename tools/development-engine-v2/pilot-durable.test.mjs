@@ -54,7 +54,9 @@ function fixture(mode = 'pass') {
 test('durable steps wait for an exact acceptance receipt before publishing and completing', async () => {
   const state = fixture();
   assert.deepEqual(await runDurablePilot(state), { status: 'idle', position: 3 });
-  assert.deepEqual(state.calls.map(([type]) => type), ['claim', 'wait', 'publish', 'finish', 'claim']);
+  assert.deepEqual(state.calls.map(([type]) => type), ['claim', 'wait', 'wait', 'publish', 'finish', 'wait', 'claim']);
+  assert.deepEqual(state.calls[2], ['wait', 'Batch 001 position 2: yield before development publication', '2 seconds']);
+  assert.deepEqual(state.calls[5], ['wait', 'Batch 001 position 3: start next assignment', '2 seconds']);
 });
 
 test('failed and timed-out acceptance leave publishing and downstream claims untouched', async () => {
@@ -91,7 +93,7 @@ test('staging persists one promotion result, then polls the exact deployment SHA
     return polls++ === 0 ? {status:'pending'} : { ...receipt,verified:true,runId:32,version:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' };
   };
   assert.deepEqual(await runDurablePilot(state), {status:'verified',through:10});
-  assert.deepEqual(state.calls.map(([type])=>type), ['promote','wait','finish']);
+  assert.deepEqual(state.calls.map(([type])=>type), ['wait','promote','wait','finish']);
 });
 
 

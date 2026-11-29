@@ -23,6 +23,9 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
   for (let position = firstPosition; position <= 10; position++) {
     const prefix = 'Batch 001 position ' + position + ': ';
     const DO = (name, fn) => step.do(prefix + name, once, fn);
+    // A durable sleep separates high request phases into fresh Worker invocations.
+    const yieldInvocation = name => step.sleep(prefix + name, '2 seconds');
+    if (position > firstPosition) await yieldInvocation('start next assignment');
     // claimExpected must roll back a claim of any other position in the same transaction.
     const claim = await DO('claim expected assignment', () => queue.claimExpected(position));
     if (!claim) return { status: 'idle', position };
@@ -60,7 +63,10 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
           : undefined,
         propose: input => DO('generate bounded proposal', () => ports.propose({ position, ...input })),
         testCandidate,
-        publishDevelopment: input => DO('publish one accepted development candidate', () => ports.publishDevelopment(input)),
+        publishDevelopment: async input => {
+          await yieldInvocation('yield before development publication');
+          return DO('publish one accepted development candidate', () => ports.publishDevelopment(input));
+        },
         verify: async input => {
           const verified = await DO('verify exact assignment result', () => ports.verify(input));
           if (![6, 8, 9].includes(position)) return verified;
@@ -69,6 +75,7 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
         },
         readVerifiedAcceptance: base => DO('load staging acceptance evidence', () => ports.readVerifiedAcceptance(base)),
         deployStaging: async input => {
+          await yieldInvocation('yield before private staging promotion');
           const promotion = await DO('promote verified candidate to private staging', () => ports.promoteStaging(input));
           if (promotion?.sha !== input.sha || !sha.test(promotion.stagingSha ?? '')) {
             throw Error('Staging promotion receipt mismatch');
