@@ -1,0 +1,100 @@
+{
+  "batchId": "001",
+  "kind": "crm-notification-pilot",
+  "status": "authorized-awaiting-executor-integration",
+  "client": "mike",
+  "reference": {
+    "repository": "AlphaActivities/Missy-dours-homes",
+    "branch": "preview/cloudflare",
+    "path": "src/pages/dashboard/SettingsPage.tsx",
+    "blob": "73ea567d9e921c900ff1365946b898fffedcb4d2",
+    "readOnly": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Preserve Mike's existing color palette",
+      "dependsOn": []
+    },
+    {
+      "position": 2,
+      "objective": "Adapt Missy's notification card structure",
+      "dependsOn": [
+        1
+      ]
+    },
+    {
+      "position": 3,
+      "objective": "Improve notification button styling",
+      "dependsOn": [
+        2
+      ]
+    },
+    {
+      "position": 4,
+      "objective": "Implement Registering… feedback",
+      "dependsOn": [
+        3
+      ]
+    },
+    {
+      "position": 5,
+      "objective": "Improve registered device confirmation",
+      "dependsOn": [
+        4
+      ]
+    },
+    {
+      "position": 6,
+      "objective": "Add device identification icons",
+      "dependsOn": [
+        5
+      ]
+    },
+    {
+      "position": 7,
+      "objective": "Improve registration refresh feedback",
+      "dependsOn": [
+        6
+      ]
+    },
+    {
+      "position": 8,
+      "objective": "Verify existing notification functionality",
+      "dependsOn": [
+        7
+      ]
+    },
+    {
+      "position": 9,
+      "objective": "Run responsive browser acceptance tests at 390, 820 and 1440 pixels",
+      "dependsOn": [
+        8
+      ]
+    },
+    {
+      "position": 10,
+      "objective": "Deploy verified changes to Mike's private staging",
+      "dependsOn": [
+        9
+      ]
+    }
+  ],
+  "policy": {
+    "productionAllowed": false,
+    "additionalSpend": 0,
+    "allowedClient": "mike",
+    "preserve": [
+      "branding",
+      "authentication",
+      "notification preferences",
+      "device registration",
+      "badge counts",
+      "persistent navigation"
+    ],
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true,
+    "stopOnUnverifiedFailure": true,
+    "stagingOnlyAfterTests": true
+  }
+}
