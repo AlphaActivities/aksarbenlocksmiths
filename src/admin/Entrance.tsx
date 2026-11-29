@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
+let introStarted = false;
+
 // Timing and measured logo flight follow Missy's read-only 232babd reference.
 export default function Entrance({ attention }: { attention: number | null }) {
   const logo = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState(() => {
+    if (introStarted) return "done";
     try { return sessionStorage.getItem("c1-intro-viewed") ? "done" : "welcome"; }
     catch { return "welcome"; }
   });
@@ -16,6 +19,9 @@ export default function Entrance({ attention }: { attention: number | null }) {
   const finished = phase === "done";
   useEffect(() => {
     if (initiallyDone.current || finished) return;
+    introStarted = true;
+    try { sessionStorage.setItem("c1-intro-viewed", "1"); }
+    catch { /* Remember the introduction in memory when storage is unavailable. */ }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setPhase("done");
       return;
@@ -62,8 +68,6 @@ export default function Entrance({ attention }: { attention: number | null }) {
       complete.current = true;
       document.documentElement.dataset.c1Ready = "true";
       setVisible(false);
-      try { sessionStorage.setItem("c1-intro-viewed", "1"); }
-      catch { /* The introduction still works when storage is unavailable. */ }
     }
   }, [phase]);
   const skip = () => {
