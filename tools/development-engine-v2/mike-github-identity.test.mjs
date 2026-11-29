@@ -42,7 +42,7 @@ function fixture(response) {
     fetcher: async (url, options) => {
       const { pathname, hostname } = new URL(url);
       assert.equal(hostname, 'api.github.com');
-      assert.equal(options.redirect, 'error');
+      assert.equal(options.redirect, 'manual');
       touched.push([options.method, pathname]);
       if (pathname.startsWith('/app/')) {
         const [header, payload, signature] = options.headers.Authorization.slice(7).split('.');
@@ -90,4 +90,15 @@ test('rejects a ruleset with hidden bypass actors or a production exclusion', ()
   assert.throws(() => verifyMikeRuleset({ ...branch, bypass_actors: undefined }, 123), /unverifiable/);
   const exclude = [...branch.conditions.ref_name.exclude, 'refs/heads/main'];
   assert.throws(() => verifyMikeRuleset({ ...branch, conditions: { ref_name: { include: ['~ALL'], exclude } } }, 123), /protections/);
+});
+
+test('refuses redirects without following or forwarding the signed credential', async () => {
+  let requests = 0;
+  await assert.rejects(checkMikeGitHubIdentity(env, { now, fetcher: async (url, options) => {
+    requests++;
+    assert.equal(new URL(url).hostname, 'api.github.com');
+    assert.equal(options.redirect, 'manual');
+    return new Response(null, { status: 307, headers: { location: 'https://example.invalid/' } });
+  } }), /GitHub redirect refused/);
+  assert.equal(requests, 1);
 });

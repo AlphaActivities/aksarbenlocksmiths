@@ -19,7 +19,7 @@ function client(...data) {
   const api = navigationGitHub({ fetcher: async (url, options) => {
     calls.push(url.href);
     assert.equal(url.hostname, 'api.github.com');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers.Authorization, undefined);
     return Response.json(data.shift());
   } });

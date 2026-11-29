@@ -11,10 +11,11 @@ export function navigationGitHub({ fetcher = fetch } = {}) {
     const url = new URL('https://api.github.com/repos/AlphaActivities/' + repo + route);
     for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
     const response = await fetcher(url, {
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'alpha-v2-trusted-runner' }
     });
+    if (response.status >= 300 && response.status < 400) throw Error('GitHub redirect refused');
     if (!response.ok) throw Error('GitHub read failed (' + response.status + ')');
     return response.json();
   }

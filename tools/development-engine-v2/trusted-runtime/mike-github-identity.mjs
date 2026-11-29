@@ -41,7 +41,7 @@ export async function checkMikeGitHubIdentity(env, { fetcher = fetch, now = Date
 
   async function call(path, token, method = 'GET', body) {
     const resp = await fetcher('https://api.github.com' + path, {
-      method, redirect: 'error', signal: AbortSignal.timeout(10_000),
+      method, redirect: 'manual', signal: AbortSignal.timeout(10_000),
       headers: {
         Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json',
@@ -50,6 +50,7 @@ export async function checkMikeGitHubIdentity(env, { fetcher = fetch, now = Date
       },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
+    if (resp.status >= 300 && resp.status < 400) throw Error('GitHub redirect refused');
     if (!resp.ok) throw Error('GitHub identity preflight HTTP ' + resp.status);
     return resp.status === 204 ? null : resp.json();
   }
