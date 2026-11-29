@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 106ed1afce4be9c64079c0b80a9b20f845b8bb75
+          ref: a304b217231458b68f040fd355fe7f21a89b2e97
           path: .engine
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -31,7 +31,6 @@ jobs:
           import { appendFileSync, readFileSync } from 'node:fs';
           import { validatePilotTestEnvelope } from './.engine/tools/development-engine-v2/trusted-runtime/pilot-ci-adapter.mjs';
           const input = await validatePilotTestEnvelope(JSON.parse(readFileSync('tools/development-engine-v2/qa/batch-001-candidate.json')));
-          if (input.position !== 2) throw Error('Position-specific browser gate is unavailable');
           appendFileSync(process.env.GITHUB_OUTPUT, 'position=' + input.position + '\nbase=' + input.base + '\n');
           NODE
   browser:
@@ -46,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 106ed1afce4be9c64079c0b80a9b20f845b8bb75
+          ref: a304b217231458b68f040fd355fe7f21a89b2e97
           path: .engine
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -92,7 +91,7 @@ jobs:
         run: |
           test "$GITHUB_REPOSITORY" = AlphaActivities/aksarbenlocksmiths
           test "$GITHUB_REF" = refs/heads/dev/development-engine-v2-results
-          test "$PILOT_POSITION" = 2
+          case "$PILOT_POSITION" in 2|3|4|5|6|7|8|9) ;; *) exit 1 ;; esac
           state=failure
           result=failed
           if test "$BROWSER_RESULT" = success; then state=success; result=passed; fi
