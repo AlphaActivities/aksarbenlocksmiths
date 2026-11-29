@@ -1,4 +1,4 @@
-import { WorkflowEntrypoint } from 'cloudflare:workers';
+import { WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 import postgres from 'postgres';
 import worker from './trusted-runner.mjs';
 import manifest from '../requests/batch-001.json';
@@ -38,7 +38,7 @@ function proposalInput({ position, base, files, objective }) {
         [settings, /^ +<button disabled=\{busy \|\| !supported.*\n.*Enable Notifications.*$/m]],
     5: [[settings, /^ +\{notice && <p role="status">\{notice\}<\/p>\}$/m],
         [settings, /^ +<h2 id="device-notifications-title">Device notifications<\/h2>$/m]],
-    7: [[settings, /^ +<button disabled=\{busy \|\| !supported.*\n.*Enable Notifications.*$/m],
+    7: [[settings, /^ +<button disabled=\{(?=[^\n]*\bbusy\b)(?=[^\n]*!supported)[^\n]*\n(?:[^\n]*\n){0,8}?[^\n]*Enable Notifications[^\n]*$/m],
         [settings, /^ +\}, "This device is registered\. Send a test and confirm that you saw it\."\);$/m]]
   };
   if (!Object.hasOwn(rules, position)) throw Error('Position is not authorized for inference');
@@ -58,21 +58,14 @@ async function useDatabase(env, operation) {
   }
 }
 
-export class PilotBatchWorkflow extends WorkflowEntrypoint {
-  async run(event, step) {
-    const env = this.env;
-    const verificationOnly = event.instanceId === verificationId;
-    if ((!verificationOnly && event.instanceId !== instanceId) || env.WORKERS_FREE_CONFIRMED !== '1') {
-      throw Error('Batch 001 invocation or plan rejected');
-    }
-    const rows = () => useDatabase(env, sql => sql`select * from engine_v2.pilot001_verified_results() order by task_position`);
-    const queue = {
-      claimExpected: position => useDatabase(env, sql => durablePilotQueue(sql).claimExpected(position)),
-      finish: (claim, result) => useDatabase(env, sql => durablePilotQueue(sql).finish(claim, result))
-    };
+function verifiedRows(env) {
+  return useDatabase(env, sql => sql`select * from engine_v2.pilot001_verified_results() order by task_position`);
+}
 
-    const loadVerifiedBatch = async source => {
-      const recorded = await rows();
+function scopedGitHub(env) {
+  if (env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Batch 001 plan rejected');
+  const loadVerifiedBatch = async source => {
+      const recorded = await verifiedRows(env);
       const verifiedPositions = recorded.map(row => row.task_position);
       if (JSON.stringify(verifiedPositions) !== '[1,2,3,4,5,6,7,8,9]') {
         throw Error('Batch prerequisites are missing');
@@ -92,13 +85,48 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
         sha: source, stagingBase, files: snapshot.files, digest: await pilotCandidateDigest(snapshot.files),
         verifiedPositions, widths, notificationsPassed: true, passed: true
       };
-    };
+  };
+  const git = pilotLiveGitHub(env, loadVerifiedBatch, reviewed);
+  return { git, loadVerifiedBatch };
+}
 
-    const git = pilotLiveGitHub(env, loadVerifiedBatch, reviewed);
+// These operations are reachable through the Worker's private loopback binding.
+export class PilotGitHubOperations extends WorkerEntrypoint {
+  readDevelopment() { return scopedGitHub(this.env).git.readDevelopment(); }
+  reusePositionTwo(base) { return scopedGitHub(this.env).git.reusePositionTwo(base); }
+  submitCandidate(input) { return scopedGitHub(this.env).git.submitCandidate(input); }
+  readCandidateAcceptance(input) { return scopedGitHub(this.env).git.readCandidateAcceptance(input); }
+  publishDevelopment(input) { return scopedGitHub(this.env).git.publishDevelopment(input); }
+  promoteStaging(input) { return scopedGitHub(this.env).git.promoteStaging(input); }
+  readStagingDeployment(input) { return scopedGitHub(this.env).git.readStagingDeployment(input); }
+  async readVerifiedAcceptance(source) {
+    const { sha, widths, notificationsPassed, passed } = await scopedGitHub(this.env).loadVerifiedBatch(source);
+    return { sha, widths, notificationsPassed, passed };
+  }
+}
+
+export class PilotBatchWorkflow extends WorkflowEntrypoint {
+  async run(event, step) {
+    const env = this.env;
+    const verificationOnly = event.instanceId === verificationId;
+    if ((!verificationOnly && event.instanceId !== instanceId) || env.WORKERS_FREE_CONFIRMED !== '1') {
+      throw Error('Batch 001 invocation or plan rejected');
+    }
+    const queue = {
+      claimExpected: position => useDatabase(env, sql => durablePilotQueue(sql).claimExpected(position)),
+      finish: (claim, result) => useDatabase(env, sql => durablePilotQueue(sql).finish(claim, result))
+    };
+    const git = this.ctx.exports.PilotGitHubOperations;
     const ports = {
-      ...git,
+      reusePositionTwo: base => git.reusePositionTwo(base),
+      submitCandidate: input => git.submitCandidate(input),
+      readCandidateAcceptance: input => git.readCandidateAcceptance(input),
+      publishDevelopment: input => git.publishDevelopment(input),
+      promoteStaging: input => git.promoteStaging(input),
+      readStagingDeployment: input => git.readStagingDeployment(input),
+      readVerifiedAcceptance: source => git.readVerifiedAcceptance(source),
       async readDevelopment(position) {
-        const [snapshot, recorded] = await Promise.all([git.readDevelopment(), rows()]);
+        const [snapshot, recorded] = await Promise.all([git.readDevelopment(), verifiedRows(env)]);
         const previous = recorded.at(-1);
         const evidence = previous && JSON.parse(previous.evidence);
         if (previous?.task_position !== position - 1 ||
@@ -118,10 +146,6 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
           freePlanConfirmed: true
         });
         return createPilotInference(inference)(proposalInput(input));
-      },
-      async readVerifiedAcceptance(source) {
-        const { sha, widths, notificationsPassed, passed } = await loadVerifiedBatch(source);
-        return { sha, widths, notificationsPassed, passed };
       }
     };
 
