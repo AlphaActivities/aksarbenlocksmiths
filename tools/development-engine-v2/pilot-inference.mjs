@@ -33,10 +33,17 @@ export function createPilotInference(inference, model = models.coder) {
         { role: 'user', content: input }
       ]
     });
-    const text = result?.response ?? result?.choices?.[0]?.message?.content ??
+    const output = result?.response ?? result?.choices?.[0]?.message?.content ??
       result?.output?.flatMap(item => item.content ?? []).find(item => item.type === 'output_text')?.text;
-    if (typeof text !== 'string' || text.length > 6000) throw Error('Invalid model output');
-    const parsed = JSON.parse(text);
+    let parsed;
+    if (typeof output === 'string' || typeof result === 'string') {
+      const text = (output ?? result).trim();
+      if (text.length > 6000) throw Error('Invalid model output');
+      const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      parsed = JSON.parse(fenced ? fenced[1] : text);
+    } else {
+      parsed = output ?? result;
+    }
     if (Object.keys(parsed ?? {}).join(',') !== 'edits' || !Array.isArray(parsed.edits) ||
         parsed.edits.length < 1 || parsed.edits.length > anchors.length) throw Error('Invalid model edits');
     const changed = new Set();

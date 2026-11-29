@@ -30,3 +30,14 @@ test('refuses more than the excerpt budget before calling the model', async () =
   const propose = createPilotInference({ run: async () => assert.fail('inference should not run') });
   await assert.rejects(propose({ ...request, files: { [path]: before }, anchors: [{ path, before }] }), /budget/);
 });
+
+test('normalizes bounded plain, fenced and structured Workers AI results', async () => {
+  const edits = [{ index: 0, after: 'New' }];
+  for (const result of [
+    JSON.stringify({ edits }), { response: { edits } },
+    { response: '```json\n' + JSON.stringify({ edits }) + '\n```' }
+  ]) {
+    const proposal = await createPilotInference({ run: async () => result })(request);
+    assert.deepEqual(applyProposal(request.files, proposal, base), { [path]: '<Button>New</Button>' });
+  }
+});
