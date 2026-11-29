@@ -12,7 +12,8 @@ import { runDurablePilot } from './pilot-durable.mjs';
 
 export default worker;
 
-const instanceId = 'batch001-live-20261129-r2';
+const instanceId = 'batch001-live-20261129-r3';
+const verificationId = 'batch001-acceptance-verify-20261129';
 // Owner settings showed Repository admin as the sole bypass actor on both revisions.
 const reviewed = {
   branch: { id: 28337329, updatedAt: '2026-11-29T13:48:53.979Z' },
@@ -60,7 +61,8 @@ async function useDatabase(env, operation) {
 export class PilotBatchWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     const env = this.env;
-    if (event.instanceId !== instanceId || env.WORKERS_FREE_CONFIRMED !== '1') {
+    const verificationOnly = event.instanceId === verificationId;
+    if ((!verificationOnly && event.instanceId !== instanceId) || env.WORKERS_FREE_CONFIRMED !== '1') {
       throw Error('Batch 001 invocation or plan rejected');
     }
     const rows = () => useDatabase(env, sql => sql`select * from engine_v2.pilot001_verified_results() order by task_position`);
@@ -123,7 +125,7 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
       }
     };
 
-    await step.do('Validate saved position 2 acceptance before claiming', once, async () => {
+    const verifiedAcceptance = await step.do('Validate saved position 2 acceptance before claiming', once, async () => {
       const restrictions = await checkMikeGitHubIdentity(env, { reviewed });
       if (restrictions.branchRulesetId !== 28337329 || restrictions.tagRulesetId !== 28337691) {
         throw Error('Expected GitHub production protections changed');
@@ -131,9 +133,12 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
       const snapshot = await ports.readDevelopment(2);
       const { receipt } = await ports.reusePositionTwo(snapshot.sha);
       const acceptance = await ports.readCandidateAcceptance({ position: 2, receipt });
-      if (acceptance?.status !== 'passed') throw Error('Saved acceptance no longer verifiable');
-      return { runId: acceptance.runId, sha: acceptance.sha };
+      if (acceptance.status !== 'passed') {
+        throw Error('Saved acceptance ' + acceptance.status + ': ' + acceptance.reason);
+      }
+      return { runId: acceptance.runId, sha: acceptance.sha, base: acceptance.base, digest: acceptance.digest };
     });
+    if (verificationOnly) return verifiedAcceptance;
     return runDurablePilot({ manifest, queue, ports, step, firstPosition: 2 });
   }
 }

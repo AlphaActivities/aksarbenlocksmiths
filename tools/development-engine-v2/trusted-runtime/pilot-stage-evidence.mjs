@@ -2,9 +2,10 @@ const repo = '/repos/AlphaActivities/aksarbenlocksmiths';
 const app = 'https://aksarben-admin-review.gta-alpha-activities.workers.dev/admin/';
 const workflow = '.github/workflows/cloudflare-staging.yml';
 
-export async function readMikeStagingDeployment(stagingSha, fetcher = fetch) {
+export async function readMikeStagingDeployment(stagingSha, fetcher = fetch, readEvidence) {
   if (!/^[a-f0-9]{40}$/.test(stagingSha ?? '')) throw Error('Invalid staging commit');
   async function github(path) {
+    if (readEvidence) return readEvidence(repo + path);
     const response = await fetcher('https://api.github.com' + repo + path, {
       redirect: 'manual', signal: AbortSignal.timeout(10000),
       headers: { Accept:'application/vnd.github+json', 'User-Agent':'alpha-v2-trusted-runner' }

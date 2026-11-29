@@ -3,6 +3,7 @@ import { allowedPaths } from '../batch-001-executor.mjs';
 import { verifyMikeProductionGuards, withMikeGitHubInstallation } from './mike-github-identity.mjs';
 import { pilotCandidateDigest, pilotGitHubAcceptance, validatePilotTestEnvelope } from './pilot-ci-adapter.mjs';
 import { publishPilotCandidate, quarantinePath } from './pilot-publisher.mjs';
+import { readMikeStagingDeployment } from './pilot-stage-evidence.mjs';
 import { pilotStaging } from './pilot-staging-adapter.mjs';
 
 const repo = '/repos/AlphaActivities/aksarbenlocksmiths';
@@ -25,6 +26,7 @@ export function pilotLiveGitHub(env, loadVerifiedBatch, reviewed) {
     return operation(request);
   });
   const staging = request => pilotStaging(request, { loadVerifiedBatch });
+  const acceptance = request => pilotGitHubAcceptance(request, request);
   return {
     readDevelopment: () => use(async request => {
       const ref = await request(repo + '/git/ref/heads/dev/v2-crm-navigation');
@@ -41,7 +43,7 @@ export function pilotLiveGitHub(env, loadVerifiedBatch, reviewed) {
     }),
 
     submitCandidate: input => write(request => pilotGitHubAcceptance(request).submitCandidate(input)),
-    readCandidateAcceptance: input => pilotGitHubAcceptance(null).readCandidateAcceptance(input),
+    readCandidateAcceptance: input => use(request => acceptance(request).readCandidateAcceptance(input)),
 
     publishDevelopment: ({ base, candidate, acceptance }) => write(async request => {
       const digest = await pilotCandidateDigest(candidate);
@@ -49,7 +51,7 @@ export function pilotLiveGitHub(env, loadVerifiedBatch, reviewed) {
           !sha.test(acceptance.sha ?? '') || !Number.isSafeInteger(acceptance.runId)) {
         throw Error('Missing exact GitHub acceptance before development publication');
       }
-      const checked = await pilotGitHubAcceptance(null).readCandidateAcceptance({
+      const checked = await acceptance(request).readCandidateAcceptance({
         position:acceptance.position, receipt:{ sha:acceptance.sha, base, digest }
       });
       if (checked.status !== 'passed' || checked.runId !== acceptance.runId) {
@@ -65,6 +67,9 @@ export function pilotLiveGitHub(env, loadVerifiedBatch, reviewed) {
     }),
 
     promoteStaging: input => write(request => staging(request).promote(input)),
-    readStagingDeployment: input => staging(null).verify(input)
+    readStagingDeployment: input => use(request => pilotStaging(null, {
+      loadVerifiedBatch,
+      readWorkerDeployment: commit => readMikeStagingDeployment(commit, fetch, request)
+    }).verify(input))
   };
 }

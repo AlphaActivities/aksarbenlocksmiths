@@ -55,22 +55,25 @@ export function pilotGitHubAcceptance(request, readStatus = readPublicAcceptance
       if (!sha.test(receipt?.sha ?? '') || !sha.test(receipt?.base ?? '') ||
           !/^[a-f0-9]{64}$/.test(receipt?.digest ?? '')) throw Error('Invalid candidate receipt');
       const statuses = await readStatus(repo + '/commits/' + receipt.sha + '/statuses?per_page=50');
-      if (statuses === null) return { status: 'pending' };
+      if (statuses === null) return { status: 'pending', reason: 'commit-status-endpoint-temporary' };
       if (!Array.isArray(statuses)) throw Error('GitHub acceptance response unavailable');
       const status = statuses.find(s => s.context === context && s.creator?.login === 'github-actions[bot]');
-      if (!status || status.state === 'pending') return { status: 'pending' };
-      if (status.state !== 'success') return { status: 'failed' };
+      if (!status) return { status: 'pending', reason: 'matching-commit-status-missing' };
+      if (status.state === 'pending') return { status: 'pending', reason: 'commit-status-pending' };
+      if (status.state !== 'success') return { status: 'failed', reason: 'commit-status-rejected' };
       const run = /^https:\/\/github\.com\/AlphaActivities\/aksarbenlocksmiths\/actions\/runs\/([1-9][0-9]*)$/.exec(status.target_url ?? '');
       if (!run || !Number.isSafeInteger(Number(run[1])) ||
-          status.description !== 'Batch 001 position ' + position + ' passed') return { status: 'failed' };
+          status.description !== 'Batch 001 position ' + position + ' passed') return { status: 'failed', reason: 'commit-status-identity-mismatch' };
       const execution = await readStatus(repo + '/actions/runs/' + run[1]);
-      if (execution?.status !== 'completed') return { status: 'pending' };
+      if (execution === null) return { status: 'pending', reason: 'actions-endpoint-temporary' };
+      if (!execution || typeof execution.status !== 'string') throw Error('Invalid GitHub Actions evidence response');
+      if (execution.status !== 'completed') return { status: 'pending', reason: 'actions-run-pending' };
       if (execution.id !== Number(run[1]) || execution.head_sha !== receipt.sha ||
           execution.head_branch !== 'dev/development-engine-v2-results' ||
           execution.path !== '.github/workflows/alpha-v2-pilot-browser.yml' ||
           execution.event !== 'push' || execution.conclusion !== 'success' ||
           execution.repository?.full_name !== 'AlphaActivities/aksarbenlocksmiths') {
-        return { status: 'failed' };
+        return { status: 'failed', reason: 'actions-run-evidence-mismatch' };
       }
       return { ...receipt, status: 'passed', position, runId: Number(run[1]), widths: [390,820,1440],
         notificationsPassed: true, evidence: status.target_url };
