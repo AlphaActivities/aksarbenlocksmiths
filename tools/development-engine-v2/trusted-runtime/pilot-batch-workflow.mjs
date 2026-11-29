@@ -30,7 +30,7 @@ function proposalInput({ position, base, files, objective }) {
     3: 'Keep the anchor rule. Append .c1-settings .c1-device-settings .c1-actions > button:first-of-type with border: 2px solid currentColor, border-radius: 10px, font-weight: 700, min-height: 44px. Use that exact selector.',
     4: 'Add registrationPending state. In the enrollment button set it on click and clear with enroll().finally. Show Registering… while pending. Keep the normal two labels and disabled behavior.',
     5: 'Return two edits. Index 0: show the notice only if notice and !data. Index 1: keep the heading, then add the status paragraph from index 0 before edits, gated ONLY by notice. The card renders only with data, so never use !data in index 1.',
-    7: 'While pending, show Refreshing… for the already Registered device and Registering… otherwise. Choose success message at click time: Device registration refreshed. for refresh. Preserve existing initial message.'
+    7: 'Return two edits. In index 0 change only the pending label: deviceStatus === "Registered" gets "Refreshing…", otherwise "Registering…". In index 1 use that same test for "Device registration refreshed." or the original full success string.',
   };
   const anchors = {
     3: [[css, /^\.c1-settings \.c1-actions button \{ min-height:44px; \}$/m]],
@@ -38,7 +38,7 @@ function proposalInput({ position, base, files, objective }) {
         [settings, /^ +<button disabled=\{busy \|\| !supported.*\n.*Enable Notifications.*$/m]],
     5: [[settings, /^ +\{notice && <p role="status">\{notice\}<\/p>\}$/m],
         [settings, /^ +<h2 id="device-notifications-title">Device notifications<\/h2>$/m]],
-    7: [[settings, /^ +<button disabled=\{(?=[^\n]*\bbusy\b)(?=[^\n]*!supported)[^\n]*\n(?:[^\n]*\n){0,8}?[^\n]*Enable Notifications[^\n]*$/m],
+    7: [[settings, /^ +\{registrationPending[^\n]*Enable Notifications[^\n]*$/m],
         [settings, /^ +\}, "This device is registered\. Send a test and confirm that you saw it\."\);$/m]]
   };
   if (!Object.hasOwn(rules, position)) throw Error('Position is not authorized for inference');
