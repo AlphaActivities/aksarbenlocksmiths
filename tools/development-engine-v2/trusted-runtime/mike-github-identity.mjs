@@ -32,7 +32,7 @@ export function verifyMikeRuleset(rule, appId, target = 'branch') {
   }
 }
 
-export async function checkMikeGitHubIdentity(env, { fetcher = fetch, now = Date.now() } = {}) {
+export async function withMikeGitHubInstallation(env, operation, { fetcher = fetch, now = Date.now() } = {}) {
   const appId = env.GITHUB_APP_ID;
   const installationId = env.GITHUB_APP_INSTALLATION_ID;
   if (!positiveId(appId) || !positiveId(installationId) || !env.GITHUB_APP_PRIVATE_KEY) {
@@ -83,16 +83,22 @@ export async function checkMikeGitHubIdentity(env, { fetcher = fetch, now = Date
     if (repositories.total_count !== 1 || repositories.repositories?.[0]?.id !== repoId) {
       throw Error('Installation access token is not limited to Mike');
     }
-    const prefix = '/repos/' + repo + '/rulesets';
-    const branch = await call(prefix + '/' + branchRulesetId, access.token);
-    verifyMikeRuleset(branch, appId);
-    const rulesets = await call(prefix, access.token);
-    if (!Array.isArray(rulesets)) throw Error('GitHub rulesets unavailable');
-    const tags = rulesets.filter(rule => rule.target === 'tag' && rule.enforcement === 'active');
-    if (tags.length !== 1 || !positiveId(tags[0].id)) throw Error('Mike tag guard is missing or ambiguous');
-    verifyMikeRuleset(await call(prefix + '/' + tags[0].id, access.token), appId, 'tag');
-    return { client: 'mike', branchRulesetId, tagRulesetId: tags[0].id };
+    return await operation((path, method, body) => call(path, access.token, method, body));
   } finally {
     await call('/installation/token', access.token, 'DELETE');
   }
+}
+
+export function checkMikeGitHubIdentity(env, options) {
+  return withMikeGitHubInstallation(env, async request => {
+    const prefix = '/repos/' + repo + '/rulesets';
+    const branch = await request(prefix + '/' + branchRulesetId);
+    verifyMikeRuleset(branch, env.GITHUB_APP_ID);
+    const rulesets = await request(prefix);
+    if (!Array.isArray(rulesets)) throw Error('GitHub rulesets unavailable');
+    const tags = rulesets.filter(rule => rule.target === 'tag' && rule.enforcement === 'active');
+    if (tags.length !== 1 || !positiveId(tags[0].id)) throw Error('Mike tag guard is missing or ambiguous');
+    verifyMikeRuleset(await request(prefix + '/' + tags[0].id), env.GITHUB_APP_ID, 'tag');
+    return { client: 'mike', branchRulesetId, tagRulesetId: tags[0].id };
+  }, options);
 }
