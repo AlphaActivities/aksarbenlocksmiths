@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {validatePilot,applyProposal,executePilotStep} from './batch-001-executor.mjs';
+const manifest=JSON.parse(readFileSync(new URL('./requests/batch-001.json',import.meta.url)));
+const base='a'.repeat(40),sha='b'.repeat(40),path='src/admin/Settings.tsx';
+const files={[path]:'old'};
+const proposal={base,edits:[{path,before:'old',after:'new'}]};
+test('authorized manifest matches exact task order',()=>assert.equal(validatePilot(manifest),true));
+test('reject production and changed dependencies',()=>{for(const m of [{...manifest,policy:{...manifest.policy,productionAllowed:true}},{...manifest,tasks:manifest.tasks.map(t=>({...t,dependsOn:[]}))}])assert.throws(()=>validatePilot(m));});
+test('exact edit and scope guards',()=>{assert.equal(applyProposal(files,proposal,base)[path],'new');assert.throws(()=>applyProposal({[path]:'old old'},proposal,base));assert.throws(()=>applyProposal(files,{...proposal,edits:[{...proposal.edits[0],path:'.github/workflows/deploy.yml'}]},base));assert.throws(()=>applyProposal(files,proposal,sha));});
+test('candidate tested before publishing and verified after',async()=>{const calls=[];const result=await executePilotStep({manifest,task:manifest.tasks[1],base,files,ports:{propose:async()=>proposal,testCandidate:async()=>{calls.push('test');return {passed:true,evidence:'test'}},publishDevelopment:async()=>{calls.push('publish');return {sha}},verify:async()=>{calls.push('verify');return {sha,passed:true,evidence:'verified'}}}});assert.equal(result.passed,true);assert.deepEqual(calls,['test','publish','verify']);});
+test('failed candidate cannot publish',async()=>{let published=false;await assert.rejects(executePilotStep({manifest,task:manifest.tasks[1],base,files,ports:{propose:async()=>proposal,testCandidate:async()=>({passed:false}),publishDevelopment:async()=>{published=true}}}));assert.equal(published,false);});
+test('deployment refuses missing or stale acceptance',async()=>{let deployed=false;await assert.rejects(executePilotStep({manifest,task:manifest.tasks[9],base,files,ports:{readVerifiedAcceptance:async()=>({sha,passed:true,widths:[390,820,1440],notificationsPassed:true}),deployStaging:async()=>{deployed=true}}}));assert.equal(deployed,false);});
+test('deployment requires matching verified version',async()=>{const result=await executePilotStep({manifest,task:manifest.tasks[9],base,files,ports:{readVerifiedAcceptance:async()=>({sha:base,passed:true,widths:[390,820,1440],notificationsPassed:true}),deployStaging:async()=>({sha:base,verified:true,version:'fixture'})}});assert.equal(result.passed,true);});
