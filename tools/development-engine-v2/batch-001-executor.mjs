@@ -39,7 +39,9 @@ export async function executePilotStep({manifest,task,base,files,ports}){
  const qa=await ports.readVerifiedAcceptance(base);
  if(qa?.sha!==base||qa.passed!==true||JSON.stringify(qa.widths)!=='[390,820,1440]'||qa.notificationsPassed!==true)throw Error('Acceptance gate failed');
  const result=await ports.deployStaging({client:'mike',sha:base});
- if(result?.sha!==base||result.verified!==true||typeof result.version!=='string'||!result.version)throw Error('Deployment not verified');
+ if(result?.sha!==base||result.verified!==true||!/^[a-f0-9]{40}$/.test(result.stagingSha??'')||
+   !Number.isSafeInteger(result.runId)||result.runId<1||
+   !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(result.version??''))throw Error('Deployment not verified');
  return {passed:true,evidence:JSON.stringify(result)};
  }
  if(position>=8||position===1){
@@ -51,9 +53,11 @@ export async function executePilotStep({manifest,task,base,files,ports}){
  const candidate=applyProposal(files,proposal,base);
  const checked=await ports.testCandidate({position,base,candidate});
  if(checked?.passed!==true||!checked.evidence)throw Error('Candidate rejected');
- const published=await ports.publishDevelopment({base,candidate,allowedPaths});
+ const published=await ports.publishDevelopment({base,candidate,allowedPaths,acceptance:checked.evidence});
  if(!/^[a-f0-9]{40}$/.test(published?.sha)||published.sha===base)throw Error('Publish not verified');
  const result=await ports.verify({position,sha:published.sha});
  if(result?.sha!==published.sha||result.passed!==true||!result.evidence)throw Error('Published candidate not verified');
- return {passed:true,evidence:JSON.stringify(result)};
+ return {passed:true,evidence:JSON.stringify({
+   position,sourceSha:base,publishedSha:published.sha,acceptance:checked.evidence,verification:result.evidence
+ })};
 }

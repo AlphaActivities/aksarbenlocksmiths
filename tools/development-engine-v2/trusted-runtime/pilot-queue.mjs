@@ -15,3 +15,17 @@ export function pilotQueue(sql){
  }
  };
 }
+
+export function durablePilotQueue(sql) {
+  return {
+    async claimExpected(position) {
+      if (!Number.isInteger(position) || position < 2 || position > 10) throw Error('Outside continuation scope');
+      return sql.begin(async tx => {
+        const claim = await pilotQueue(tx).claim('001', 'mike');
+        if (claim && claim.position !== position) throw Error('Unexpected queue position; claim rolled back');
+        return claim;
+      });
+    },
+    finish: (claim, result) => pilotQueue(sql).finish(claim, result)
+  };
+}
