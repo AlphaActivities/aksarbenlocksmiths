@@ -1,0 +1,13 @@
+diff --git a/src/admin/Settings.tsx b/src/admin/Settings.tsx
+index c590e70..aa70afd 100644
+--- a/src/admin/Settings.tsx
++++ b/src/admin/Settings.tsx
+@@ -120,7 +120,7 @@ export default function Settings({ userId }: { userId: string }) {
+           {!data.devices.length && <p className="c1-card">No devices registered yet. Register this device to receive supported push notifications.</p>}
+           {data.devices.map((device) => (
+             <article className="c1-card" key={device.id}>
+-              <h3>{device.label}</h3>
++              <h3><span aria-hidden="true">{device.label.toLowerCase().match(/iphone|android/i) ? '📱' : device.label.toLowerCase().match(/ipad/i) ? '▣' : '🖥️'}</span> {device.label}</h3>
+               <p>Registered {date(device.refreshed_at)}</p>
+               <div className="c1-actions">
+                 <button
