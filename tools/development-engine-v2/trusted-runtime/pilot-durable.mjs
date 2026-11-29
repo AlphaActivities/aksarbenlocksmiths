@@ -33,11 +33,14 @@ export async function runDurablePilot({ manifest, queue, ports, step, firstPosit
     const result = await executePilotStep({
       manifest, task: manifest.tasks[position - 1], base: snapshot.sha, files: snapshot.files,
       ports: {
+        reuseCandidate: ports.reusePositionTwo
+          ? base => DO('load preserved position 2 candidate', () => ports.reusePositionTwo(base))
+          : undefined,
         propose: input => DO('generate bounded proposal', () => ports.propose({ position, ...input })),
         testCandidate: async input => {
           const digest = await candidateDigest(input.candidate);
-          const receipt = await DO('submit isolated candidate for acceptance', () =>
-            ports.submitCandidate({ ...input, digest }));
+          const receipt = input.savedReceipt ?? await DO('submit isolated candidate for acceptance', () =>
+            ports.submitCandidate({ position, base:input.base, candidate:input.candidate, digest }));
           if (!sha.test(receipt?.sha ?? '') || !sha256.test(receipt?.digest ?? '') ||
               receipt.digest !== digest || receipt.base !== input.base) throw Error('Candidate receipt mismatch');
           // Each read and wait gets a stable, distinct workflow step ID.

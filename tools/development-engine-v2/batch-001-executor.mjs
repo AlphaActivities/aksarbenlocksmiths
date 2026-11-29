@@ -49,9 +49,12 @@ export async function executePilotStep({manifest,task,base,files,ports}){
  if(result?.sha!==base||result.passed!==true||!result.evidence)throw Error('Verification failed');
  return {passed:true,evidence:JSON.stringify(result)};
  }
- const proposal=await ports.propose({objective:task.objective,base,files});
- const candidate=applyProposal(files,proposal,base);
- const checked=await ports.testCandidate({position,base,candidate});
+ const saved = position === 2 && ports.reuseCandidate ? await ports.reuseCandidate(base) : null;
+ const output = saved?.candidate ?? applyProposal(files,await ports.propose({objective:task.objective,base,files}),base);
+ const candidate = Object.fromEntries(Object.entries(output).filter(([path, content]) => content !== files[path]));
+ if (!Object.keys(candidate).length || Object.entries(candidate).some(([path, content]) =>
+   !allowedPaths.includes(path) || typeof content !== 'string' || !content.trim())) throw Error('Candidate scope rejected');
+ const checked=await ports.testCandidate({position,base,candidate,savedReceipt:saved?.receipt});
  if(checked?.passed!==true||!checked.evidence)throw Error('Candidate rejected');
  const published=await ports.publishDevelopment({base,candidate,allowedPaths,acceptance:checked.evidence});
  if(!/^[a-f0-9]{40}$/.test(published?.sha)||published.sha===base)throw Error('Publish not verified');

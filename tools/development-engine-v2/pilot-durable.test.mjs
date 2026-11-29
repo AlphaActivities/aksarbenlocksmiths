@@ -93,3 +93,15 @@ test('staging persists one promotion result, then polls the exact deployment SHA
   assert.deepEqual(await runDurablePilot(state), {status:'verified',through:10});
   assert.deepEqual(state.calls.map(([type])=>type), ['promote','wait','finish']);
 });
+
+
+test('reuses the exact position 2 receipt without submitting the same candidate again', async () => {
+  const state = fixture();
+  const { createHash } = await import('node:crypto');
+  const candidate = {[path]:'candidate'};
+  const digest = createHash('sha256').update(JSON.stringify(Object.entries(candidate))).digest('hex');
+  state.ports.reusePositionTwo = async () => ({candidate,receipt:{base,sha:qaSha,digest}});
+  state.ports.submitCandidate = async () => assert.fail('duplicate candidate submission');
+  state.ports.propose = async () => assert.fail('duplicate candidate generation');
+  assert.deepEqual(await runDurablePilot(state), {status:'idle', position:3});
+});
