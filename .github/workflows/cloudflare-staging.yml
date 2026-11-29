@@ -2,6 +2,7 @@ name: Cloudflare staging deployment
 on:
   push:
     branches: [preview/cloudflare]
+    paths-ignore: [.github/workflows/cloudflare-staging.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,11 +15,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: staging
+    outputs:
+      worker_version: ${{ steps.deploy.outputs.worker_version }}
     defaults:
       run:
         working-directory: preview/cloudflare
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -33,7 +38,49 @@ jobs:
           node --check crm.mjs
           npx --no-install wrangler deploy --dry-run --config wrangler.json
       - name: Deploy staging Worker
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --no-install wrangler deploy --config wrangler.json --name aksarben-admin-review
+        run: |
+          set -euo pipefail
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          npx --no-install wrangler deploy --config wrangler.json --name aksarben-admin-review | tee "$log"
+          version=$(sed -nE 's/^Current Version ID: ([a-f0-9-]+)$/\1/p' "$log")
+          [[ "$version" =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ ]]
+          echo "worker_version=$version" >> "$GITHUB_OUTPUT"
+      - name: Verify staging still requires Cloudflare Access
+        run: |
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          status=$(curl --max-time 15 -sS -o /dev/null -D "$headers" -w '%{http_code}' https://aksarben-admin-review.gta-alpha-activities.workers.dev/admin/)
+          test "$status" = 302
+          grep -Eqi '^location: https://[a-z0-9-]+\.cloudflareaccess\.com/cdn-cgi/access/login/' "$headers"
+  receipt:
+    needs: deploy
+    if: always() && github.ref == 'refs/heads/preview/cloudflare'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Record staging version on the exact deployed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          WORKER_VERSION: ${{ needs.deploy.outputs.worker_version }}
+        run: |
+          test "$GITHUB_REPOSITORY" = AlphaActivities/aksarbenlocksmiths
+          test "$GITHUB_REF" = refs/heads/preview/cloudflare
+          state=failure
+          description='Mike private staging did not verify'
+          if test "$DEPLOY_RESULT" = success; then
+            [[ "$WORKER_VERSION" =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ ]]
+            state=success
+            description="aksarben-admin-review $WORKER_VERSION access=required"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=alpha-v2/mike-private-staging \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
