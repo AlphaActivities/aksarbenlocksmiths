@@ -102,3 +102,13 @@ test('refuses redirects without following or forwarding the signed credential', 
   } }), /GitHub redirect refused/);
   assert.equal(requests, 1);
 });
+
+test('accepts hidden bypass metadata only for the exact owner reviewed revision', () => {
+  const reviewed = { id: 42, updatedAt: '2026-11-29T13:48:53.979Z' };
+  const hidden = { ...branch, id: reviewed.id, updated_at: reviewed.updatedAt, bypass_actors: undefined };
+  assert.doesNotThrow(() => verifyMikeRuleset(hidden, 123, 'branch', reviewed));
+  assert.throws(() => verifyMikeRuleset({ ...hidden, updated_at: 'different' }, 123, 'branch', reviewed), /unverifiable/);
+  assert.throws(() => verifyMikeRuleset({ ...hidden, bypass_actors: [
+    { actor_type: 'Integration', actor_id: 123 }
+  ] }, 123, 'branch', reviewed), /bypass/);
+});

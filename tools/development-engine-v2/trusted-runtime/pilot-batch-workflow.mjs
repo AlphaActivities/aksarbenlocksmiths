@@ -12,7 +12,12 @@ import { runDurablePilot } from './pilot-durable.mjs';
 
 export default worker;
 
-const instanceId = 'batch001-live-20261129';
+const instanceId = 'batch001-live-20261129-r2';
+// Owner settings showed Repository admin as the sole bypass actor on both revisions.
+const reviewed = {
+  branch: { id: 28337329, updatedAt: '2026-11-29T13:48:53.979Z' },
+  tag: { id: 28337691, updatedAt: '2026-11-29T14:02:20.585Z' }
+};
 const stagingBase = '571f167bce75dd851b918c5061029f663864f002';
 const widths = [390, 820, 1440];
 const settings = 'src/admin/Settings.tsx';
@@ -87,7 +92,7 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
       };
     };
 
-    const git = pilotLiveGitHub(env, loadVerifiedBatch);
+    const git = pilotLiveGitHub(env, loadVerifiedBatch, reviewed);
     const ports = {
       ...git,
       async readDevelopment(position) {
@@ -119,7 +124,7 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
     };
 
     await step.do('Validate saved position 2 acceptance before claiming', once, async () => {
-      const restrictions = await checkMikeGitHubIdentity(env);
+      const restrictions = await checkMikeGitHubIdentity(env, { reviewed });
       if (restrictions.branchRulesetId !== 28337329 || restrictions.tagRulesetId !== 28337691) {
         throw Error('Expected GitHub production protections changed');
       }

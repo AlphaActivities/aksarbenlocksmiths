@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { allowedPaths } from '../batch-001-executor.mjs';
-import { withMikeGitHubInstallation } from './mike-github-identity.mjs';
+import { verifyMikeProductionGuards, withMikeGitHubInstallation } from './mike-github-identity.mjs';
 import { pilotCandidateDigest, pilotGitHubAcceptance, validatePilotTestEnvelope } from './pilot-ci-adapter.mjs';
 import { publishPilotCandidate, quarantinePath } from './pilot-publisher.mjs';
 import { pilotStaging } from './pilot-staging-adapter.mjs';
@@ -18,8 +18,12 @@ async function textAt(request, path, commit) {
   return Buffer.from(item.content, 'base64').toString('utf8');
 }
 
-export function pilotLiveGitHub(env, loadVerifiedBatch) {
+export function pilotLiveGitHub(env, loadVerifiedBatch, reviewed) {
   const use = operation => withMikeGitHubInstallation(env, operation);
+  const write = operation => use(async request => {
+    await verifyMikeProductionGuards(request, env.GITHUB_APP_ID, reviewed);
+    return operation(request);
+  });
   const staging = request => pilotStaging(request, { loadVerifiedBatch });
   return {
     readDevelopment: () => use(async request => {
@@ -36,10 +40,10 @@ export function pilotLiveGitHub(env, loadVerifiedBatch) {
       return { candidate:envelope.files, receipt:{sha:task2,base,digest:envelope.digest} };
     }),
 
-    submitCandidate: input => use(request => pilotGitHubAcceptance(request).submitCandidate(input)),
+    submitCandidate: input => write(request => pilotGitHubAcceptance(request).submitCandidate(input)),
     readCandidateAcceptance: input => pilotGitHubAcceptance(null).readCandidateAcceptance(input),
 
-    publishDevelopment: ({ base, candidate, acceptance }) => use(async request => {
+    publishDevelopment: ({ base, candidate, acceptance }) => write(async request => {
       const digest = await pilotCandidateDigest(candidate);
       if (acceptance?.status !== 'passed' || acceptance.base !== base || acceptance.digest !== digest ||
           !sha.test(acceptance.sha ?? '') || !Number.isSafeInteger(acceptance.runId)) {
@@ -60,7 +64,7 @@ export function pilotLiveGitHub(env, loadVerifiedBatch) {
       return result;
     }),
 
-    promoteStaging: input => use(request => staging(request).promote(input)),
+    promoteStaging: input => write(request => staging(request).promote(input)),
     readStagingDeployment: input => staging(null).verify(input)
   };
 }

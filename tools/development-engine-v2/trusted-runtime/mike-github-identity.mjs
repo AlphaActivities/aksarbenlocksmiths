@@ -16,12 +16,19 @@ const exclusions = [
 const positiveId = value => /^[1-9][0-9]{0,14}$/.test(String(value));
 const json64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-export function verifyMikeRuleset(rule, appId, target = 'branch') {
+export function verifyMikeRuleset(rule, appId, target = 'branch', reviewedRevision) {
   const refNames = rule.conditions?.ref_name;
-  if (rule.target !== target || rule.enforcement !== 'active' ||
+  // GitHub hides bypass_actors from tokens without ruleset write access.
+  // Only the exact owner-reviewed revision may supply that missing evidence.
+  const reviewed = reviewedRevision && rule.id === reviewedRevision.id &&
+    rule.updated_at === reviewedRevision.updatedAt;
+  const actors = rule.bypass_actors;
+  const validActors = Array.isArray(actors)
+    ? !actors.some(actor => actor.actor_type === 'Integration' && actor.actor_id === Number(appId))
+    : actors == null && reviewed;
+  if ((reviewedRevision && !reviewed) || rule.target !== target || rule.enforcement !== 'active' ||
       JSON.stringify(refNames?.include) !== '["~ALL"]' ||
-      !Array.isArray(refNames?.exclude) || !Array.isArray(rule.bypass_actors) ||
-      rule.bypass_actors.some(actor => actor.actor_type === 'Integration' && actor.actor_id === Number(appId))) {
+      !Array.isArray(refNames?.exclude) || !validActors) {
     throw Error('GitHub ruleset scope or bypass is unsafe or unverifiable');
   }
   const required = target === 'branch' ? productionGuard : ['creation', 'update', 'deletion'];
@@ -89,16 +96,20 @@ export async function withMikeGitHubInstallation(env, operation, { fetcher = fet
   }
 }
 
+export async function verifyMikeProductionGuards(request, appId, reviewed) {
+  const prefix = '/repos/' + repo + '/rulesets';
+  const [branch, rulesets] = await Promise.all([
+    request(prefix + '/' + branchRulesetId), request(prefix)
+  ]);
+  verifyMikeRuleset(branch, appId, 'branch', reviewed?.branch);
+  if (!Array.isArray(rulesets)) throw Error('GitHub rulesets unavailable');
+  const tags = rulesets.filter(rule => rule.target === 'tag' && rule.enforcement === 'active');
+  if (tags.length !== 1 || !positiveId(tags[0].id)) throw Error('Mike tag guard is missing or ambiguous');
+  verifyMikeRuleset(await request(prefix + '/' + tags[0].id), appId, 'tag', reviewed?.tag);
+  return { client: 'mike', branchRulesetId, tagRulesetId: tags[0].id };
+}
+
 export function checkMikeGitHubIdentity(env, options) {
-  return withMikeGitHubInstallation(env, async request => {
-    const prefix = '/repos/' + repo + '/rulesets';
-    const branch = await request(prefix + '/' + branchRulesetId);
-    verifyMikeRuleset(branch, env.GITHUB_APP_ID);
-    const rulesets = await request(prefix);
-    if (!Array.isArray(rulesets)) throw Error('GitHub rulesets unavailable');
-    const tags = rulesets.filter(rule => rule.target === 'tag' && rule.enforcement === 'active');
-    if (tags.length !== 1 || !positiveId(tags[0].id)) throw Error('Mike tag guard is missing or ambiguous');
-    verifyMikeRuleset(await request(prefix + '/' + tags[0].id), env.GITHUB_APP_ID, 'tag');
-    return { client: 'mike', branchRulesetId, tagRulesetId: tags[0].id };
-  }, options);
+  return withMikeGitHubInstallation(env,
+    request => verifyMikeProductionGuards(request, env.GITHUB_APP_ID, options?.reviewed), options);
 }
