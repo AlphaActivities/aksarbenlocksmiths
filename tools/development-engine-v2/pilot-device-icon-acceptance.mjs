@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const app = resolve(process.argv[2] ?? '.');
-const cardStructure = process.argv[3] === '2';
+const position = Number(process.argv[3] ?? 0);
+if (![0,2,3,4,5,6,7,8,9].includes(position)) throw Error('Unsupported notification acceptance position');
+const cardStructure = position >= 2;
 const { chromium } = createRequire(import.meta.url)(process.env.PILOT_PLAYWRIGHT ?? 'playwright');
 const customChromium = process.env.PILOT_CHROMIUM
   ? (await import(pathToFileURL(resolve(process.env.PILOT_CHROMIUM)))).default : null;
@@ -23,9 +25,21 @@ src = src.replace("        if (get && endpoint === 'session')", `        if (end
           if (get) return json(settings);
           if (method === 'POST') { settings.preferences = req.postDataJSON(); return json({ok:true}); }
         }
-        if (path === '/api/crm/devices' && method === 'POST') { registered = true; return json({ok:true}); }
+        if (path === '/api/crm/devices' && method === 'POST') {
+          await new Promise(resolve => setTimeout(resolve, 650));
+          registered = true;
+          return json({ok:true});
+        }
         if (path === '/api/crm/devices/current' && method === 'POST') return json({registered});
-        if (path === '/api/crm/devices/0/test' && method === 'POST') return json({status:'provider_acceptance_only'});
+        if (path === '/api/crm/devices/0/test' && method === 'POST') {
+          if (${position} >= 8) settings.receipts = [{device_id:'0',outbox_id:'synthetic-receipt',state:'accepted',confirmed_at:null}];
+          return json({status:'provider_acceptance_only'});
+        }
+        if (path === '/api/crm/devices/0/confirm' && method === 'POST') {
+          assert.equal(req.postDataJSON().outbox_id,'synthetic-receipt');
+          settings.receipts[0].confirmed_at=timestamp;
+          return json({ok:true});
+        }
         if (get && endpoint === 'session')`).replaceAll('attention: 0','attention: 3');
 src = src.replace('    const page = await context.newPage()', `    await context.addInitScript(() => {
       let current = null;
@@ -61,17 +75,50 @@ src = src.replace("      await page.goto(origin + '/admin/leads/' + recordId)", 
         await wait(heading);
         assert.equal(await heading.locator('span[aria-hidden=true]').textContent(),icon);
       }
-      await page.getByRole('button',{name:'Enable Notifications',exact:true}).click();
-      await wait(page.getByText('This device is registered. Send a test and confirm that you saw it.',{exact:true}));
+      const register = page.getByRole('button',{name:'Enable Notifications',exact:true});
+      const refresh = () => page.getByRole('button',{name:'Refresh this device registration',exact:true});
+      const notice = ${position >= 5 ? "page.getByRole('region',{name:'Device notifications',exact:true}).getByRole('status').filter({hasText:/registered/i})" : "page.getByText('This device is registered. Send a test and confirm that you saw it.',{exact:true})"};
+      ${position >= 3 ? `
+      const styling = await register.evaluate(button => {
+        const style = getComputedStyle(button);
+        return { minTarget:button.getBoundingClientRect().height, border:parseFloat(style.borderTopWidth),
+          radius:parseFloat(style.borderTopLeftRadius) };
+      });
+      assert(styling.minTarget >= 44 && styling.border > 0 && styling.radius >= 8,
+        'Primary notification button must keep a visible border and a 44px touch target');
+      ` : ''}
+      await register.click();
+      ${position >= 4 ? `
+      const registering = page.getByRole('button',{name:'Registering…',exact:true});
+      await wait(registering);
+      assert(await registering.isDisabled());
+      ` : ''}
+      await wait(notice);
       assert.equal(registered,true);
-      await page.getByRole('button',{name:'Refresh this device registration',exact:true}).click();
-      await wait(page.getByText('This device is registered. Send a test and confirm that you saw it.',{exact:true}));
+      await refresh().click();
+      ${position >= 7 ? `
+      const refreshing = page.getByRole('button',{name:'Refreshing…',exact:true});
+      await wait(refreshing);
+      assert(await refreshing.isDisabled());
+      ` : ''}
+      await wait(refresh());
+      ${position >= 7 ? "await wait(page.getByRole('status').filter({hasText:/registration refreshed/i}));" : 'await wait(notice);'}
       const preference = page.getByRole('checkbox',{name:'New website inquiries'});
       await preference.click();
       await wait(page.getByText('Preferences saved.',{exact:true}));
       assert.equal(settings.preferences.inquiries,false);
       await page.getByRole('button',{name:'Send test to this device',exact:true}).first().click();
       await wait(page.getByText('Provider accepted the test. Check this device for the alert.',{exact:true}));
+      ${position >= 8 ? `
+      await page.getByRole('button',{name:'I saw this alert on iPhone',exact:true}).click();
+      await wait(page.getByText(/Receipt confirmed/));
+      assert.equal(settings.receipts[0].confirmed_at,timestamp);
+      ` : ''}
+      ${position >= 9 ? `
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+      assert.equal(await page.getByRole('heading',{name:'Registered devices',exact:true}).count(),1);
+      assert.equal(await page.getByRole('button',{name:'Send test to this device',exact:true}).count(),4);
+      ` : ''}
       await wait(page.getByRole('link',{name:'3 pending attention items'}));
       await navigate('Overview');
       await wait(page.getByRole('heading',{name:'Overview'}));
