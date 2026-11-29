@@ -97,6 +97,7 @@ export default function Settings({ userId }: { userId: string }) {
       {!loading && !data && <p className="c1-card" role="status">Device preferences are unavailable. Use Refresh status after access is restored.</p>}
       {notice && <p role="status">{notice}</p>}
       {data && (
+        <>
         <section className="c1-card c1-device-settings" aria-labelledby="device-notifications-title">
           <h2 id="device-notifications-title">Device notifications</h2>
           <p>On iPhone, open the CRM from its Home Screen icon to enable alerts.</p>
@@ -116,7 +117,9 @@ export default function Settings({ userId }: { userId: string }) {
               Refresh status
             </button>
           </div>
-          <h3>Registered devices</h3>
+        </section>
+        <section className="c1-card" aria-labelledby="registered-devices-title">
+          <h2 id="registered-devices-title">Registered devices</h2>
           {!data.devices.length && <p className="c1-card">No devices registered yet. Register this device to receive supported push notifications.</p>}
           {data.devices.map((device) => (
             <article className="c1-card" key={device.id}>
@@ -185,6 +188,7 @@ export default function Settings({ userId }: { userId: string }) {
             </p>
           )}
         </section>
+        </>
       )}
       <fieldset className="c1-card c1-sound-settings">
         <legend>In-app notification sounds</legend>
