@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 8d3af95b459613631f2244470bee818e55f1b58c
+          ref: 9c32e39f7787824a431b69f44595184b34a9bb08
           path: .engine
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 8d3af95b459613631f2244470bee818e55f1b58c
+          ref: 9c32e39f7787824a431b69f44595184b34a9bb08
           path: .engine
           persist-credentials: false
       - uses: actions/checkout@v4
