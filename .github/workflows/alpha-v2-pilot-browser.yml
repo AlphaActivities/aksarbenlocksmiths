@@ -1,0 +1,102 @@
+name: Alpha V2 isolated pilot browser acceptance
+on:
+  push:
+    branches: [dev/development-engine-v2-results]
+    paths: [tools/development-engine-v2/qa/batch-001-candidate.json]
+permissions: {}
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      position: ${{ steps.envelope.outputs.position }}
+      base: ${{ steps.envelope.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 106ed1afce4be9c64079c0b80a9b20f845b8bb75
+          path: .engine
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: envelope
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { validatePilotTestEnvelope } from './.engine/tools/development-engine-v2/trusted-runtime/pilot-ci-adapter.mjs';
+          const input = await validatePilotTestEnvelope(JSON.parse(readFileSync('tools/development-engine-v2/qa/batch-001-candidate.json')));
+          if (input.position !== 2) throw Error('Position-specific browser gate is unavailable');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'position=' + input.position + '\nbase=' + input.base + '\n');
+          NODE
+  browser:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 106ed1afce4be9c64079c0b80a9b20f845b8bb75
+          path: .engine
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.base }}
+          path: .candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply the exact candidate to the clean source checkout
+        run: node .engine/tools/development-engine-v2/pilot-ci-prepare.mjs tools/development-engine-v2/qa/batch-001-candidate.json .candidate
+      - name: Install locked dependencies and browser tools
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build, typecheck and test the candidate
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          npm run test:crm
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Verify notification card and authenticated browser behavior
+        env:
+          PILOT_POSITION: ${{ needs.validate.outputs.position }}
+        run: node .engine/tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate "$PILOT_POSITION"
+  receipt:
+    if: always() && needs.validate.result == 'success'
+    needs: [validate, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish acceptance status on the exact request commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILOT_POSITION: ${{ needs.validate.outputs.position }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          test "$GITHUB_REPOSITORY" = AlphaActivities/aksarbenlocksmiths
+          test "$GITHUB_REF" = refs/heads/dev/development-engine-v2-results
+          test "$PILOT_POSITION" = 2
+          state=failure
+          result=failed
+          if test "$BROWSER_RESULT" = success; then state=success; result=passed; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context=alpha-v2/batch-001-browser \
+            -f description="Batch 001 position $PILOT_POSITION $result" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
