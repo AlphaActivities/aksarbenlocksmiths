@@ -1,3 +1,4 @@
+import { checkMikeGitHubIdentity } from './mike-github-identity.mjs';
 import { checkNavigationQueue, verifyQueueConnection } from './queue-check.mjs';
 import { standaloneInference } from '../standalone-inference.mjs';
 import { models } from '../workers-ai.mjs';
@@ -7,6 +8,11 @@ export default {
     return new Response(null, { status: 404 });
   },
   async scheduled(_controller, env) {
+    if (env.MIKE_GITHUB_PREFLIGHT_ENABLED === '1') {
+      const result = await checkMikeGitHubIdentity(env);
+      console.log('Mike GitHub identity preflight passed:', result.branchRulesetId, result.tagRulesetId);
+      return;
+    }
     if (env.QUEUE_SMOKE_ENABLED === '1') await verifyQueueConnection(env.ALPHA_V2_QUEUE);
     if (env.NAVIGATION_QA_CHECK_ENABLED === '1') {
       const result = await checkNavigationQueue(env.ALPHA_V2_QUEUE, {
