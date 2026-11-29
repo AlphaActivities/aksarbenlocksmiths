@@ -80,3 +80,7 @@ Current runtime source is `facb184be6d74be67b91f74ce4fdfda3cafe05e5` (CI `463244
 ## Position 7 bounded refresh feedback retry
 
 The first position 7 submission `65c53728b48c6c2b95a2fd12943a196ab91de169` failed acceptance in run `46325514839` at typecheck. It referenced an undefined refresh function; nothing was promoted. Implementation `e2fc6cd0b95b3fc6b76641bdb10e291cf4a607dd` narrows the proposal excerpts to the pending label and success notice, preserving the existing registration handler. All 80 tests passed locally. Deployed private Worker version `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8` (deployment `ab994f7d-1d94-431e-8a8b-9a77f876ce43`) and resumed the same instance at position 7 proposal generation. Batch remains 6/10 verified while the new receipt is pending.
+
+## Position 7 deployed revision observed in Workflow
+
+The first restart immediately after deploying Worker `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8` still generated from the older, wider excerpt. That request `0d81517f9d0510caacb31bb2599824be102db30e` failed typecheck in run `46325866439` and was not promoted. Confirmed the deployed bundle contained the narrower selector, then restarted the same instance once more from proposal generation after deployment propagation. The persisted new proposal shows exactly two text-only excerpts, preserves the original handler, and uses the existing Registered status for both refresh labels and the refresh success notice. Executor CI run `46325742854` passed. Wait for the exact new browser acceptance and Supabase completion.
