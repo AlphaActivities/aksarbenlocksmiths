@@ -1,0 +1,32 @@
+{
+  "batchId": "001",
+  "candidate": "00dfa1f09a8329a9866d802066fd3d36d59f9dea",
+  "source": "c33e859a717e96377c893c259aa7205193bc2f5f",
+  "candidateQA": 46285516292,
+  "browserWidths": [
+    390,
+    820,
+    1440
+  ],
+  "milestone5": "verified",
+  "milestone6": "pending",
+  "verifiedPositions": [
+    1
+  ],
+  "pendingPositions": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "paletteWorkflow": "acdffd1a-142a-44b8-b5da-8abcdc01db29",
+  "paletteInstance": "batch001-position1-palette",
+  "paletteWorkerVersion": "5fc3dd87-5ba4-4323-b776-64bdd7354d4c",
+  "retainedWorkerVersion": "43f3c9e5-db9b-4e1f-b668-fe9cc03a4f05",
+  "staging": "5ed2233feaf63fb348a1ecb05ca41d2290d67a2c"
+}
