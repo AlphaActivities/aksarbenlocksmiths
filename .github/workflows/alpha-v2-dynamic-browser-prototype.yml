@@ -27,6 +27,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare synthetic candidate through dynamic gate
+        run: |
+          node --input-type=module <<'JS'
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {pilotCandidateDigest} from './tools/development-engine-v2/trusted-runtime/pilot-ci-adapter.mjs';
+          const path='src/admin/Settings.tsx';
+          const files={[path]:(await readFile('.candidate/'+path,'utf8'))+'\n// Synthetic browser smoke fixture only.\n'};
+          const envelope={kind:'alpha-v2-dynamic-test',batchId:'900',client:'mike',position:1,base:'6a0fd394602146f3de79e955143d5b39c0c14a5b',files,digest:await pilotCandidateDigest(files)};
+          await writeFile(process.env.RUNNER_TEMP+'/dynamic-request.json',JSON.stringify(envelope));
+          JS
+          node tools/development-engine-v2/dynamic-ci-prepare.mjs "$RUNNER_TEMP/dynamic-request.json" tools/development-engine-v2/requests/dynamic-browser-smoke-approval.json .candidate
       - name: Install locked dependencies and browser
         run: |
           npm --prefix .candidate ci --no-audit --no-fund
