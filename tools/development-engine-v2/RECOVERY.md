@@ -96,3 +96,14 @@ Position 8 request `1dec764bc3e7890a04e377b5b7ffb96b6516ba49` passed run `463267
 ## Position 9 verified; private staging promotion active
 
 Position 9 request `1d5cd494bc5aa4a5ccf20f0a8e6519d81f3a9596` passed cumulative authenticated browser run `46327192204` at 390, 820, and 1440 pixels, including notification behavior. Supabase stored the verified result for exact source `8611315e58a9d2b7ff48c03a6616b060ff386bdf`. Positions 1–9 are verified. The same Workflow claimed position 10 and loaded the durable cumulative acceptance prerequisite. It is preparing the private staging promotion. Verify the resulting staging commit, Cloudflare version and Access receipt before closing Batch 001.
+
+## Batch 001 complete, November 29, 2026 Omaha time
+
+Cloudflare Workflow instance `batch001-live-20261129-r3` completed with `{"status":"verified","through":10}`. Supabase contains all 10 verified positions. Executor milestone 6 and Batch 001 are both complete. The Workflow continued on Cloudflare between observations, and the final sequence from the successful position 7 proposal through position 10 completed without any further restart or control-plane action.
+
+- Exact accepted development source: `8611315e58a9d2b7ff48c03a6616b060ff386bdf`, cumulative browser run `46327192204` at 390, 820 and 1440 pixels.
+- Exact deployed staging commit: `6a0fd394602146f3de79e955143d5b39c0c14a5b`. Independently compared Git blob identities for both promoted files against the accepted source; both matched.
+- Staging deployment run `46327653342` recorded a successful exact commit receipt. Cloudflare confirms staging version `273b8965-2d01-45cd-a9e4-053c3a2dbaa6` at 100% traffic in deployment `81d88c78-16e7-49ea-873e-3158f402e68b`.
+- Unauthenticated HEAD returned HTTP 302 to Cloudflare Access login from both the Workflow verifier and a separate request.
+- Current trusted Worker: `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8`, deployment `ab994f7d-1d94-431e-8a8b-9a77f876ce43`, source `e2fc6cd0b95b3fc6b76641bdb10e291cf4a607dd`, CI run `46325742854`. Both public URL settings are disabled.
+- Verified target for physical iPhone testing: https://aksarben-admin-review.gta-alpha-activities.workers.dev/admin/
