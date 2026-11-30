@@ -8,7 +8,7 @@ export function validateIntake(input, approved) {
       input.policy?.stagingOnlyAfterTests !== true ||
       input.policy?.stopOnUnverifiedFailure !== true ||
       input.policy?.autonomousExecutionRequired !== true) throw Error('Unauthorized batch');
-  if (!Array.isArray(input.tasks) || input.tasks.length < 1 || input.tasks.length > 44 ||
+  if (!Array.isArray(input.tasks) || input.tasks.length < 1 || input.tasks.length > 300 ||
       !Array.isArray(approved.tasks) || input.tasks.length !== approved.tasks.length) throw Error('Invalid tasks');
   for (const [i,t] of input.tasks.entries()) {
     const a = approved.tasks[i];
