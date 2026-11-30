@@ -1,5 +1,6 @@
 import {validateIntake} from '../dynamic-intake.mjs';
 import {applyProposal,allowedPaths} from '../batch-001-executor.mjs';
+import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 // Candidate-only execution. No publication or staging authority in this component.
 export async function executeDynamicCandidate({manifest,approved,position,base,files,ports}){
@@ -10,7 +11,8 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  const output=applyProposal(files,proposal,base);
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
- const receipt=await ports.testCandidate({position,base,candidate});
- if(receipt?.passed!==true||receipt.base!==base||receipt.position!==position||!sha(receipt.sha)||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||JSON.stringify(receipt.widths)!=='[390,820,1440]'||receipt.notificationsPassed!==true||!receipt.evidence)throw Error('Candidate acceptance rejected');
+ const digest=await pilotCandidateDigest(candidate);
+ const receipt=await ports.testCandidate({position,base,candidate,digest});
+ if(receipt?.passed!==true||receipt.digest!==digest||receipt.base!==base||receipt.position!==position||!sha(receipt.sha)||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||JSON.stringify(receipt.widths)!=='[390,820,1440]'||receipt.notificationsPassed!==true||!receipt.evidence)throw Error('Candidate acceptance rejected');
  return {status:'candidate-verified',candidate,receipt};
 }
