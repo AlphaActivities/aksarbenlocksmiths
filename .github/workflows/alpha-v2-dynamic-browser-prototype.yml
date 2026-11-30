@@ -1,11 +1,8 @@
 name: Alpha V2 dynamic browser acceptance prototype
 on:
-  workflow_dispatch:
-    inputs:
-      source_sha:
-        description: Exact approved source commit
-        required: true
-        type: string
+  push:
+    branches: [dev/alpha-v2-dynamic-intake]
+    paths: [.github/workflows/alpha-v2-dynamic-browser-prototype.yml]
 permissions:
   contents: read
 jobs:
@@ -19,12 +16,12 @@ jobs:
           persist-credentials: false
       - name: Validate pinned fixture source
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_SHA: 6a0fd394602146f3de79e955143d5b39c0c14a5b
         run: |
           test "$SOURCE_SHA" = 6a0fd394602146f3de79e955143d5b39c0c14a5b
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: 6a0fd394602146f3de79e955143d5b39c0c14a5b
           path: .candidate
           persist-credentials: false
       - uses: actions/setup-node@v4
