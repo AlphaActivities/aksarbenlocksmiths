@@ -9,7 +9,7 @@ export function dynamicAcceptanceTransport({approved,transport,branch,workflowPa
   if(!/^[a-f0-9]{40}$/.test(result?.sha??''))throw Error('Invalid request commit');
   const stored=await transport.readRequest(result.sha);
   await validateDynamicEnvelope(stored,approved);
-  if(stored.digest!==envelope.digest||stored.base!==envelope.base||stored.position!==envelope.position)throw Error('Request publication mismatch');
+  if(stored.batchId!==envelope.batchId||stored.client!==envelope.client||stored.digest!==envelope.digest||stored.base!==envelope.base||stored.position!==envelope.position)throw Error('Request publication mismatch');
   return {sha:result.sha,digest:envelope.digest,base:envelope.base,position:envelope.position};
  },
  async poll(request){
