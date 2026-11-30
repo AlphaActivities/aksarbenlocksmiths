@@ -92,3 +92,7 @@ Position 7 request `6f6a724cbf1ccdbe356c378d5aa5d6f6b2f7018a` passed cumulative 
 ## Position 8 verified
 
 Position 8 request `1dec764bc3e7890a04e377b5b7ffb96b6516ba49` passed run `46326749418` against exact source `8611315e58a9d2b7ff48c03a6616b060ff386bdf`. Supabase recorded position 8 and the same instance automatically began position 9. Batch is 8/10 verified. Immediately before the remaining promotion, Mike private staging was still deployed at version `272e68c6-d57f-4727-80f6-7aed3e10bf2b` (deployment `9479f455-e8a6-41b6-9055-47888cbb6162`).
+
+## Position 9 verified; private staging promotion active
+
+Position 9 request `1d5cd494bc5aa4a5ccf20f0a8e6519d81f3a9596` passed cumulative authenticated browser run `46327192204` at 390, 820, and 1440 pixels, including notification behavior. Supabase stored the verified result for exact source `8611315e58a9d2b7ff48c03a6616b060ff386bdf`. Positions 1–9 are verified. The same Workflow claimed position 10 and loaded the durable cumulative acceptance prerequisite. It is preparing the private staging promotion. Verify the resulting staging commit, Cloudflare version and Access receipt before closing Batch 001.
