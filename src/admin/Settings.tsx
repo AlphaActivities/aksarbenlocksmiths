@@ -14,6 +14,7 @@ export default function Settings({ userId }: { userId: string }) {
   const [sounds, setSounds] = useState(() => soundChoices(userId));
   const [data, setData] = useState<SettingsData | null>(null);
   const [notice, setNotice] = useState("");
+  const [registrationPending, setRegistrationPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const supported = window.isSecureContext && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(supported ? Notification.permission : "unsupported");
@@ -86,7 +87,7 @@ export default function Settings({ userId }: { userId: string }) {
         applicationServerKey: key,
       });
       await api("devices", { label: label.trim(), subscription: subscription.toJSON() });
-    }, "This device is registered. Send a test and confirm that you saw it.");
+    }, (deviceStatus === "Registered" ? "Device registration refreshed." : "This device is registered. Send a test and confirm that you saw it."));
   return (
     <section className="c1-settings">
       <p className="c1-eyebrow">Personal workspace</p>
@@ -95,10 +96,12 @@ export default function Settings({ userId }: { userId: string }) {
       <p><Link to="/admin/reset-password">Change my password using an email recovery link</Link></p>
       {loading && <p role="status">Loading your device preferences…</p>}
       {!loading && !data && <p className="c1-card" role="status">Device preferences are unavailable. Use Refresh status after access is restored.</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && !data && <p role="status">{notice}</p>}
       {data && (
+        <>
         <section className="c1-card c1-device-settings" aria-labelledby="device-notifications-title">
           <h2 id="device-notifications-title">Device notifications</h2>
+          {notice && <p role="status">{notice}</p>}
           <p>On iPhone, open the CRM from its Home Screen icon to enable alerts.</p>
           
           <div className="c1-device-status">
@@ -106,8 +109,11 @@ export default function Settings({ userId }: { userId: string }) {
             <span>Current device: <strong>{deviceStatus}</strong></span>
           </div>
           <div className="c1-actions">
-            <button disabled={busy || !supported || permission === "denied" || !data.push_enabled} onClick={() => void enroll()}>
-              {deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications"}
+            <button disabled={registrationPending || busy || !supported || permission === "denied" || !data.push_enabled} onClick={() => {
+              setRegistrationPending(true);
+              void enroll().finally(() => setRegistrationPending(false));
+            }}>
+              {registrationPending ? (deviceStatus === "Registered" ? "Refreshing…" : "Registering…") : (deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications")}
             </button>
             <button
               disabled={busy}
@@ -116,11 +122,13 @@ export default function Settings({ userId }: { userId: string }) {
               Refresh status
             </button>
           </div>
-          <h3>Registered devices</h3>
+        </section>
+        <section className="c1-card" aria-labelledby="registered-devices-title">
+          <h2 id="registered-devices-title">Registered devices</h2>
           {!data.devices.length && <p className="c1-card">No devices registered yet. Register this device to receive supported push notifications.</p>}
           {data.devices.map((device) => (
             <article className="c1-card" key={device.id}>
-              <h3>{device.label}</h3>
+              <h3><span aria-hidden="true">{device.label.toLowerCase().match(/iphone|android/i) ? '📱' : device.label.toLowerCase().match(/ipad/i) ? '▣' : '🖥️'}</span> {device.label}</h3>
               <p>Registered {date(device.refreshed_at)}</p>
               <div className="c1-actions">
                 <button
@@ -185,6 +193,7 @@ export default function Settings({ userId }: { userId: string }) {
             </p>
           )}
         </section>
+        </>
       )}
       <fieldset className="c1-card c1-sound-settings">
         <legend>In-app notification sounds</legend>

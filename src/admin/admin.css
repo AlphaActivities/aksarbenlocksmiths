@@ -853,7 +853,7 @@ body:has(.c1-shell) { isolation: isolate; background: #09111e; }
 .c1-settings-preferences input[type=checkbox] { width:18px; height:18px; flex:none; accent-color:#d8bb84; }
 .c1-device-count { font:600 .85rem system-ui,sans-serif; color:#f2d6a2; border:1px solid #d8aa5873; border-radius:999px; padding:.15rem .5rem; }
 .c1-settings .c1-actions { display:flex; gap:.65rem; flex-wrap:wrap; }
-.c1-settings .c1-actions button { min-height:44px; }
+.c1-settings .c1-device-settings .c1-actions > button:first-of-type { border: 2px solid currentColor; border-radius: 10px; font-weight: 700; min-height: 44px; }
 @media(max-width:600px) { .c1-detail-facts { grid-template-columns:minmax(0,1fr); gap:.25rem; } .c1-detail-facts dd { margin-bottom:.75rem; } .c1-detail-heading .c1-primary { width:100%; } .c1-detail-form button { justify-self:stretch; } .c1-settings .c1-actions button { flex:1 1 100%; } }
 
 /* Release candidate visual foundation, predictable mobile and desktop layout. */
