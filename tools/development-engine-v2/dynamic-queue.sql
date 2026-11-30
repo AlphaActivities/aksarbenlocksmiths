@@ -5,7 +5,7 @@ create table engine_v2.dynamic_batches (
 );
 create table engine_v2.dynamic_tasks (
  batch_id text references engine_v2.dynamic_batches(batch_id),
- task_position integer check(task_position between 1 and 44),
+ task_position integer check(task_position between 1 and 300),
  dependencies integer[] not null,
  status text not null default 'queued' check(status in ('queued','running','verified','blocked')),
  lease uuid, evidence text,
