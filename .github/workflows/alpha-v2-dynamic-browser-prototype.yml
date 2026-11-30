@@ -41,4 +41,7 @@ jobs:
           cd preview/cloudflare
           node prepare.mjs
       - name: Verify cumulative notification behavior
-        run: node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
+        run: |
+          mkdir -p .candidate/scripts
+          cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
