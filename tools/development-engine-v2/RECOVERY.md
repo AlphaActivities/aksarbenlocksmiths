@@ -88,3 +88,7 @@ The first restart immediately after deploying Worker `18d8520f-7e2b-4ae2-aa97-e7
 ## Position 7 verified
 
 Position 7 request `6f6a724cbf1ccdbe356c378d5aa5d6f6b2f7018a` passed cumulative browser run `46326209240`. The same private Workflow published accepted development commit `8611315e58a9d2b7ff48c03a6616b060ff386bdf` and recorded position 7 in Supabase. It advanced directly to position 8. Batch is 7/10 verified. Current Worker `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8`; positions 8 and 9 must verify against the exact development source before position 10 can deploy privately.
+
+## Position 8 verified
+
+Position 8 request `1dec764bc3e7890a04e377b5b7ffb96b6516ba49` passed run `46326749418` against exact source `8611315e58a9d2b7ff48c03a6616b060ff386bdf`. Supabase recorded position 8 and the same instance automatically began position 9. Batch is 8/10 verified. Immediately before the remaining promotion, Mike private staging was still deployed at version `272e68c6-d57f-4727-80f6-7aed3e10bf2b` (deployment `9479f455-e8a6-41b6-9055-47888cbb6162`).
