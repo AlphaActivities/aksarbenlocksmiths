@@ -1,0 +1,20 @@
+{
+  "batchId": "900",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Synthetic candidate preparation smoke test only",
+      "acceptance": "Cumulative notification browser fixture passes at 390, 820 and 1440 pixels",
+      "dependsOn": []
+    }
+  ]
+}
