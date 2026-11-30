@@ -84,3 +84,7 @@ The first position 7 submission `65c53728b48c6c2b95a2fd12943a196ab91de169` faile
 ## Position 7 deployed revision observed in Workflow
 
 The first restart immediately after deploying Worker `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8` still generated from the older, wider excerpt. That request `0d81517f9d0510caacb31bb2599824be102db30e` failed typecheck in run `46325866439` and was not promoted. Confirmed the deployed bundle contained the narrower selector, then restarted the same instance once more from proposal generation after deployment propagation. The persisted new proposal shows exactly two text-only excerpts, preserves the original handler, and uses the existing Registered status for both refresh labels and the refresh success notice. Executor CI run `46325742854` passed. Wait for the exact new browser acceptance and Supabase completion.
+
+## Position 7 verified
+
+Position 7 request `6f6a724cbf1ccdbe356c378d5aa5d6f6b2f7018a` passed cumulative browser run `46326209240`. The same private Workflow published accepted development commit `8611315e58a9d2b7ff48c03a6616b060ff386bdf` and recorded position 7 in Supabase. It advanced directly to position 8. Batch is 7/10 verified. Current Worker `18d8520f-7e2b-4ae2-aa97-e7d445a4a2a8`; positions 8 and 9 must verify against the exact development source before position 10 can deploy privately.
