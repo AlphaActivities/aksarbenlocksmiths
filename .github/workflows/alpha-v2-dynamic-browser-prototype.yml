@@ -56,3 +56,18 @@ jobs:
           mkdir -p .candidate/scripts
           cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
+  receipt:
+    needs: browser
+    if: github.ref == 'refs/heads/dev/alpha-v2-dynamic-intake' && needs.browser.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish synthetic acceptance receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-smoke -f description="Synthetic browser smoke passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
