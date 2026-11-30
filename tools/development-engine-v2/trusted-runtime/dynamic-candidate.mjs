@@ -1,0 +1,16 @@
+import {validateIntake} from '../dynamic-intake.mjs';
+import {applyProposal,allowedPaths} from '../batch-001-executor.mjs';
+const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+// Candidate-only execution. No publication or staging authority in this component.
+export async function executeDynamicCandidate({manifest,approved,position,base,files,ports}){
+ validateIntake(manifest,approved);
+ const task=approved.tasks[position-1];
+ if(!Number.isInteger(position)||!task||!sha(base))throw Error('Invalid assignment');
+ const proposal=await ports.propose({objective:task.objective,acceptance:task.acceptance,base,files:Object.fromEntries(allowedPaths.map(p=>[p,files[p]]))});
+ const output=applyProposal(files,proposal,base);
+ const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
+ if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
+ const receipt=await ports.testCandidate({position,base,candidate});
+ if(receipt?.passed!==true||receipt.base!==base||receipt.position!==position||!sha(receipt.sha)||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||JSON.stringify(receipt.widths)!=='[390,820,1440]'||receipt.notificationsPassed!==true||!receipt.evidence)throw Error('Candidate acceptance rejected');
+ return {status:'candidate-verified',candidate,receipt};
+}
