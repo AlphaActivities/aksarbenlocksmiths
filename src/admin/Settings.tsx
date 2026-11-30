@@ -87,7 +87,7 @@ export default function Settings({ userId }: { userId: string }) {
         applicationServerKey: key,
       });
       await api("devices", { label: label.trim(), subscription: subscription.toJSON() });
-    }, "This device is registered. Send a test and confirm that you saw it.");
+    }, (deviceStatus === "Registered" ? "Device registration refreshed." : "This device is registered. Send a test and confirm that you saw it."));
   return (
     <section className="c1-settings">
       <p className="c1-eyebrow">Personal workspace</p>
@@ -113,7 +113,7 @@ export default function Settings({ userId }: { userId: string }) {
               setRegistrationPending(true);
               void enroll().finally(() => setRegistrationPending(false));
             }}>
-              {registrationPending ? "Registering…" : (deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications")}
+              {registrationPending ? (deviceStatus === "Registered" ? "Refreshing…" : "Registering…") : (deviceStatus === "Registered" ? "Refresh this device registration" : "Enable Notifications")}
             </button>
             <button
               disabled={busy}
