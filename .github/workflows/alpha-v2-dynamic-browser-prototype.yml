@@ -1,0 +1,47 @@
+name: Alpha V2 dynamic browser acceptance prototype
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact approved source commit
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/dev/alpha-v2-dynamic-intake'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate pinned fixture source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          test "$SOURCE_SHA" = 6a0fd394602146f3de79e955143d5b39c0c14a5b
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: .candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and browser
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build and test isolated fixture
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          npm run test:crm
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Verify cumulative notification behavior
+        run: node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
