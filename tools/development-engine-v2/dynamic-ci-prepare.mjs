@@ -1,0 +1,22 @@
+import {execFileSync} from 'node:child_process';
+import {lstat,readFile,writeFile,realpath} from 'node:fs/promises';
+import {resolve,join,sep} from 'node:path';
+import {validateDynamicEnvelope} from './trusted-runtime/dynamic-ci-adapter.mjs';
+const [requestPath,approvalPath,appPath]=process.argv.slice(2);
+const app=await realpath(resolve(appPath));
+const approved=JSON.parse(await readFile(approvalPath,'utf8'));
+const envelope=await validateDynamicEnvelope(JSON.parse(await readFile(requestPath,'utf8')),approved);
+const git=(...args)=>execFileSync('git',args,{cwd:app,encoding:'utf8'}).trim();
+if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Error('Unclean or incorrect source');
+for(const [path,content] of Object.entries(envelope.files)){
+ const target=join(app,path);
+ if(!(await lstat(target)).isFile()||await realpath(target)!==target||!target.startsWith(app+sep))throw Error('Unsafe candidate target');
+ if(path.endsWith('.css')){
+  const colors=s=>new Set(s.match(/#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)/gi)??[]);
+  const before=colors(await readFile(target,'utf8'));
+  for(const color of colors(content))if(!before.has(color))throw Error('New palette value');
+ }
+ await writeFile(target,content);
+}
+const changed=git('diff','--name-only').split('\n').filter(Boolean);
+if(!changed.length||changed.some(p=>!Object.hasOwn(envelope.files,p)))throw Error('Unexpected candidate changes');
