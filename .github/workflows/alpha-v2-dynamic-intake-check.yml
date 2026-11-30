@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tools/development-engine-v2/dynamic-intake.test.mjs tools/development-engine-v2/dynamic-queue.test.mjs tools/development-engine-v2/dynamic-candidate.test.mjs
+      - run: node --test tools/development-engine-v2/dynamic-intake.test.mjs tools/development-engine-v2/dynamic-queue.test.mjs tools/development-engine-v2/dynamic-candidate.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-ci-adapter.test.mjs
       - name: Test migration in disposable database
         env:
           PGPASSWORD: local-test-only
