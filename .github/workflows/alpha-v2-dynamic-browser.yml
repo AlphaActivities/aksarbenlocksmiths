@@ -13,12 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-          path: .request
-      - uses: actions/checkout@v4
-        with:
           ref: 26893a95ef2ab60fc212742610e2287e9c2e54bb
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: .request
       - name: Validate pinned fixture source
         env:
           SOURCE_SHA: 6a0fd394602146f3de79e955143d5b39c0c14a5b
