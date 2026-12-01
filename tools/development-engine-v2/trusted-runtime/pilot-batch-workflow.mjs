@@ -166,3 +166,5 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
     return runDurablePilot({ manifest, queue, ports, step, firstPosition: 2 });
   }
 }
+
+export { DynamicActivationOperations, DynamicActivationWorkflow } from './dynamic-activation-workflow.mjs';
