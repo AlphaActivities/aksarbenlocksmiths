@@ -1,0 +1,82 @@
+name: Alpha V2 dynamic browser acceptance
+on:
+  push:
+    branches: [dev/development-engine-v2-results]
+    paths: [tools/development-engine-v2/qa/dynamic-candidate.json]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/dev/development-engine-v2-results'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: .request
+      - uses: actions/checkout@v4
+        with:
+          ref: 26893a95ef2ab60fc212742610e2287e9c2e54bb
+          persist-credentials: false
+      - name: Validate pinned fixture source
+        env:
+          SOURCE_SHA: 6a0fd394602146f3de79e955143d5b39c0c14a5b
+        run: |
+          test "$SOURCE_SHA" = 6a0fd394602146f3de79e955143d5b39c0c14a5b
+      - uses: actions/checkout@v4
+        with:
+          ref: 6a0fd394602146f3de79e955143d5b39c0c14a5b
+          path: .candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact smoke candidate and prepare isolated checkout
+        run: |
+          request=.request/tools/development-engine-v2/qa/dynamic-candidate.json
+          node --input-type=module - "$request" <<'JS'
+          import { readFile } from 'node:fs/promises';
+          const candidate = JSON.parse(await readFile(process.argv[2], 'utf8'));
+          const path = 'src/admin/Settings.tsx';
+          const source = await readFile('.candidate/' + path, 'utf8');
+          if (candidate.batchId !== '900' || candidate.position !== 1 ||
+              Object.keys(candidate.files ?? {}).length !== 1 ||
+              candidate.files[path] !== source + '\n// Synthetic browser smoke fixture only.\n') {
+            throw Error('Unexpected activation candidate');
+          }
+          JS
+          node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" tools/development-engine-v2/requests/dynamic-browser-smoke-approval.json .candidate
+      - name: Install locked dependencies and browser
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build and test isolated fixture
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          npm run test:crm
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Verify cumulative notification behavior
+        run: |
+          mkdir -p .candidate/scripts
+          cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
+  receipt:
+    needs: browser
+    if: github.ref == 'refs/heads/dev/development-engine-v2-results' && needs.browser.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish exact candidate acceptance receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch 900 position 1 passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
