@@ -7,7 +7,7 @@ export function dynamicQueue(sql, approved) {
   return {
     async submit(input) {
       validateIntake(input,manifest);
-      const rows=await sql`select engine_v2.dynamic_submit(${id},${JSON.stringify(manifest)}::jsonb) as accepted`;
+      const rows=await sql`select engine_v2.dynamic_submit(${id},${JSON.stringify(manifest)}::text::jsonb) as accepted`;
       if(rows.length!==1||rows[0].accepted!==true) throw Error('Submission rejected');
     },
     async claimExpected(position) {
