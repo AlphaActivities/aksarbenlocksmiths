@@ -1,7 +1,9 @@
 // Separate external requests into durable invocations; never retry uncertain writes.
 const once={retries:{limit:0,delay:'1 second'},timeout:'60 seconds'};
 export function durableAcceptancePorts({step,transport,batchId,position}){
- if(!/^[0-9]{3,12}$/.test(batchId)||!Number.isInteger(position)||position<1||position>300||typeof step?.sleep!=='function'||typeof step?.do!=='function')throw Error('Invalid durable acceptance context');
+ if(!/^[0-9]{3,12}$/.test(batchId)||!Number.isInteger(position)||position<1||position>300||
+    typeof step?.sleep!=='function'||typeof step?.do!=='function'||
+    typeof transport?.submit!=='function'||typeof transport?.poll!=='function')throw Error('Invalid durable acceptance context');
  const prefix='dynamic-'+batchId+'-'+position+'-';
  return {
  async testCandidate({base,candidate,digest,position:requested}){
