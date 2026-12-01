@@ -133,3 +133,5 @@ The synthetic executor writes only the isolated candidate envelope and the queue
 ## Activation candidate submitted
 
 Cloudflare independently published candidate `64a8b9766191717427cb233a582cc7de23146a45` from pinned source `6a0fd394602146f3de79e955143d5b39c0c14a5b`, with digest `c658606a9d92e4f33cad7e73c455747c0eaeb9509b498c94cb4e6f4a415fc347`. GitHub started exact dynamic browser run `46555341550`. At this checkpoint Cloudflare was polling for acceptance, Batch 900 position 1 was running with no receipt yet, and Batch 002 had no tasks. Verify the genuine GitHub commit status and the existing Workflow's Supabase receipt before counting the activation test as complete.
+
+GitHub run `46555341550` completed both browser and receipt jobs successfully. The exact candidate commit `64a8b9766191717427cb233a582cc7de23146a45` has a successful `alpha-v2/dynamic-browser` status. Cloudflare was still waiting for its next receipt poll at the session cutoff. Confirm the final Workflow output and the Supabase receipt before reporting Batch 900 verified.
