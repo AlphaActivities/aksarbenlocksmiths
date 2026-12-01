@@ -44,7 +44,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1' ||
         event.instanceId !== 'alpha-v2-activation-900-v1') throw Error('Activation invocation rejected');
-    const manifest = event.payload;
+    const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
     validateIntake(manifest, approved);
 
     const useQueue = async operation => {
