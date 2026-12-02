@@ -1,0 +1,20 @@
+{
+  "batchId": "901",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Generate one harmless ASCII comment describing the synthetic notification acceptance test, appended to Settings.tsx without changing executable code.",
+      "acceptance": "Only one new single-line comment is appended to pinned source; cumulative notification browser fixture passes at 390, 820 and 1440 pixels.",
+      "dependsOn": []
+    }
+  ]
+}
