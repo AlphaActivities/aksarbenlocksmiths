@@ -7,13 +7,15 @@ permissions:
   contents: read
 jobs:
   browser:
+    outputs:
+      batch: ${{ steps.validate.outputs.batch }}
     if: github.ref == 'refs/heads/dev/development-engine-v2-results'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 26893a95ef2ab60fc212742610e2287e9c2e54bb
+          ref: 019ea9d1e1f53f8a6a3d6fe295ac13077ee4727e
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -34,6 +36,7 @@ jobs:
         with:
           node-version: '22'
       - name: Validate exact smoke candidate and prepare isolated checkout
+        id: validate
         run: |
           request=.request/tools/development-engine-v2/qa/dynamic-candidate.json
           node --input-type=module - "$request" <<'JS'
@@ -41,13 +44,21 @@ jobs:
           const candidate = JSON.parse(await readFile(process.argv[2], 'utf8'));
           const path = 'src/admin/Settings.tsx';
           const source = await readFile('.candidate/' + path, 'utf8');
-          if (candidate.batchId !== '900' || candidate.position !== 1 ||
-              Object.keys(candidate.files ?? {}).length !== 1 ||
-              candidate.files[path] !== source + '\n// Synthetic browser smoke fixture only.\n') {
+          const value = candidate.files?.[path];
+          const suffix = typeof value === 'string' && value.startsWith(source) ? value.slice(source.length) : '';
+          const valid = candidate.batchId === '900' ? suffix === '\n// Synthetic browser smoke fixture only.\n' : candidate.batchId === '901' && /^\n\/\/ [A-Za-z0-9][A-Za-z0-9 .,]{7,119}\n$/.test(suffix);
+          if (!valid || candidate.position !== 1 || Object.keys(candidate.files ?? {}).length !== 1) {
             throw Error('Unexpected activation candidate');
           }
           JS
-          node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" tools/development-engine-v2/requests/dynamic-browser-smoke-approval.json .candidate
+          batch=$(node -p "JSON.parse(require('fs').readFileSync('$request','utf8')).batchId")
+          case "$batch" in
+            900) approval=dynamic-browser-smoke-approval.json ;;
+            901) approval=batch-901-approval.json ;;
+            *) exit 1 ;;
+          esac
+          node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
+          echo "batch=$batch" >> "$GITHUB_OUTPUT"
       - name: Install locked dependencies and browser
         run: |
           npm --prefix .candidate ci --no-audit --no-fund
@@ -79,5 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUEST_SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
+          BATCH: ${{ needs.browser.outputs.batch }}
         run: |
-          gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch 900 position 1 passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
+          case "$BATCH" in 900|901) ;; *) exit 1 ;; esac
+          gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch $BATCH position 1 passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
