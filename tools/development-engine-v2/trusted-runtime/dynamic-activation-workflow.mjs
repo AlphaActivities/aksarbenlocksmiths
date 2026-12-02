@@ -1,7 +1,10 @@
 import { Buffer } from 'node:buffer';
 import { WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 import postgres from 'postgres';
-import approved from '../requests/dynamic-browser-smoke-approval.json';
+import approved900 from '../requests/dynamic-browser-smoke-approval.json';
+import approved901 from '../requests/batch-901-approval.json';
+import { proposeSmokeComment } from './batch-901-proposal.mjs';
+const approvalFor = id => { if (id === '900') return approved900; if (id === '901') return approved901; throw Error('Unapproved batch'); };
 import { validateIntake } from '../dynamic-intake.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
@@ -27,12 +30,12 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
     });
   }
 
-  submit(envelope) { return scopedDynamicGitHub(this.env, approved, reviewed).submit(envelope); }
-  poll(request) { return scopedDynamicGitHub(this.env, approved, reviewed).poll(request); }
+  submit(envelope) { return scopedDynamicGitHub(this.env, approvalFor(envelope.batchId), reviewed).submit(envelope); }
+  poll(request, batchId) { return scopedDynamicGitHub(this.env, approvalFor(batchId), reviewed).poll(request); }
 
-  async confirm({ position, base, candidate, receipt }) {
+  async confirm({ position, base, candidate, receipt }, batchId) {
     const digest = await pilotCandidateDigest(candidate);
-    const result = await this.poll({ position, base, digest, sha: receipt.sha });
+    const result = await this.poll({ position, base, digest, sha: receipt.sha }, batchId);
     if (result.state !== 'passed' || result.receipt.runId !== receipt.runId ||
         result.receipt.digest !== digest) throw Error('Activation acceptance changed');
     // The quarantine commit is the smoke output. No application ref is writable here.
@@ -43,8 +46,10 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
 export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1' ||
-        event.instanceId !== 'alpha-v2-activation-900-v1') throw Error('Activation invocation rejected');
+        !['alpha-v2-activation-900-v1','alpha-v2-activation-901-v1'].includes(event.instanceId)) throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
+    const approved = approvalFor(manifest.batchId);
+    if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
     validateIntake(manifest, approved);
 
     const useQueue = async operation => {
@@ -63,16 +68,17 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         claimExpected: position => useQueue(queue => queue.claimExpected(position)),
         finish: (claim, result) => useQueue(queue => queue.finish(claim, result))
       },
-      transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request) },
+      transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request, manifest.batchId) },
       ports: {
         readDevelopment: () => git.readSource(),
         propose: ({ base, files }) => {
+          if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           const source = files[path];
           // Use a short unique anchor to stay within the shared proposal limits.
           const tail = source.slice(-256);
           return { base, edits: [{ path, before: tail, after: tail + comment }] };
         },
-        publishAccepted: input => git.confirm(input)
+        publishAccepted: input => git.confirm(input, manifest.batchId)
       }
     });
   }
