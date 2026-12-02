@@ -1,0 +1,18 @@
+name: Alpha V2 Batch 901 checks
+on:
+  push:
+    branches: [dev/alpha-v2-batch901]
+permissions:
+  contents: read
+jobs:
+  proposal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/development-engine-v2/trusted-runtime/batch-901-proposal.test.mjs
