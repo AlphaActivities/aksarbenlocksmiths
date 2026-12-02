@@ -16,3 +16,14 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tools/development-engine-v2/trusted-runtime/batch-901-proposal.test.mjs
+      - name: Build private executor bundle
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          node --check trusted-bundle.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-batch901-private-bundle
+          path: tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs
+          retention-days: 1
