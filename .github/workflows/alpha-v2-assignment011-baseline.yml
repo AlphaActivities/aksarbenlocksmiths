@@ -1,0 +1,41 @@
+name: Assignment 011 isolated notification baseline
+on:
+  push:
+    branches: [qa/alpha-v2-assignment011]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6a0fd394602146f3de79e955143d5b39c0c14a5b
+          path: .candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and browser
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build isolated fixture
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Exercise notification baseline scenarios
+        run: |
+          mkdir -p .candidate/scripts
+          cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          for scenario in healthy denied unsupported push-disabled pending-worker; do
+            ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-baseline.mjs .candidate 9
+          done
