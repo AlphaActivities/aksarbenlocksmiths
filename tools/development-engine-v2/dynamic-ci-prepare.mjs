@@ -1,3 +1,4 @@
+import {assertAssignment011Candidate} from './assignment011-scope.mjs';
 import {execFileSync} from 'node:child_process';
 import {lstat,readFile,writeFile,realpath} from 'node:fs/promises';
 import {resolve,join,sep} from 'node:path';
@@ -8,6 +9,7 @@ const approved=JSON.parse(await readFile(approvalPath,'utf8'));
 const envelope=await validateDynamicEnvelope(JSON.parse(await readFile(requestPath,'utf8')),approved);
 const git=(...args)=>execFileSync('git',args,{cwd:app,encoding:'utf8'}).trim();
 if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Error('Unclean or incorrect source');
+assertAssignment011Candidate({base:envelope.base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate:envelope.files});
 for(const [path,content] of Object.entries(envelope.files)){
  const target=join(app,path);
  if(!(await lstat(target)).isFile()||await realpath(target)!==target||!target.startsWith(app+sep))throw Error('Unsafe candidate target');
