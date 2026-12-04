@@ -1,0 +1,20 @@
+{
+  "batchId": "011",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Repair notification registration recovery when service worker readiness never resolves, only in pinned Settings.tsx.",
+      "acceptance": "Healthy and pending-worker browser recovery gates pass at 390, 820 and 1440 pixels; timeout recovery within 12 seconds without device registration.",
+      "dependsOn": []
+    }
+  ]
+}
