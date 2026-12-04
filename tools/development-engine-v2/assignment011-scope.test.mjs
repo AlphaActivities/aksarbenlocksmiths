@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assertAssignment011Candidate as check} from './assignment011-scope.mjs';
+const base='a'.repeat(40);
+const candidate={'src/admin/Settings.tsx':'export const repaired = true;'};
+const input={base,expectedBase:base,candidate};
+test('accepts scoped candidate',()=>assert.equal(check(input),true));
+test('rejects wrong base',()=>assert.throws(()=>check({...input,base:'b'.repeat(40)})));
+test('rejects malformed expected base',()=>assert.throws(()=>check({...input,base:'bad',expectedBase:'bad'})));
+test('rejects additional files',()=>assert.throws(()=>check({...input,candidate:{...candidate,'src/admin/admin.css':'body {}'}})));
+test('rejects wrong file',()=>assert.throws(()=>check({...input,candidate:{'src/admin/admin.css':'body {}'}})));
+test('rejects empty content',()=>assert.throws(()=>check({...input,candidate:{'src/admin/Settings.tsx':' '}})));
