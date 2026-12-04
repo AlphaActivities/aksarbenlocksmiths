@@ -39,3 +39,7 @@ jobs:
           for scenario in healthy denied unsupported push-disabled pending-worker; do
             ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-baseline.mjs .candidate 9
           done
+      - name: Exercise functional recovery gate against unchanged application
+        run: |
+          ALPHA_NOTIFICATION_SCENARIO=healthy node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+          ALPHA_NOTIFICATION_SCENARIO=pending-worker node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
