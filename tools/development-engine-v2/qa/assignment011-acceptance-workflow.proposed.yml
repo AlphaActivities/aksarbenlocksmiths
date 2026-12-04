@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 11f44475e6c5457520f7387876176ebc1fff88ca
+          ref: 019ea9d1e1f53f8a6a3d6fe295ac13077ee4727e
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -58,6 +58,10 @@ jobs:
             011) approval=assignment011-approval.json ;;
             *) exit 1 ;;
           esac
+          if [ "$batch" = '011' ]; then
+            git fetch --no-tags origin 11f44475e6c5457520f7387876176ebc1fff88ca
+            git checkout --detach 11f44475e6c5457520f7387876176ebc1fff88ca
+          fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
       - name: Install locked dependencies and browser
