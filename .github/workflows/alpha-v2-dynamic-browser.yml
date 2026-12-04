@@ -22,6 +22,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           path: .request
+      - uses: actions/checkout@v4
+        with:
+          ref: 11f44475e6c5457520f7387876176ebc1fff88ca
+          persist-credentials: false
+          path: .functional
       - name: Validate pinned fixture source
         env:
           SOURCE_SHA: 6a0fd394602146f3de79e955143d5b39c0c14a5b
@@ -35,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate exact smoke candidate and prepare isolated checkout
+      - name: Validate authorized candidate and prepare isolated checkout
         id: validate
         run: |
           request=.request/tools/development-engine-v2/qa/dynamic-candidate.json
@@ -47,7 +52,7 @@ jobs:
           const value = candidate.files?.[path];
           const suffix = typeof value === 'string' && value.startsWith(source) ? value.slice(source.length) : '';
           const valid = candidate.batchId === '900' ? suffix === '\n// Synthetic browser smoke fixture only.\n' : candidate.batchId === '901' && /^\n\/\/ [A-Za-z0-9][A-Za-z0-9 .,]{7,119}\n$/.test(suffix);
-          if (!valid || candidate.position !== 1 || Object.keys(candidate.files ?? {}).length !== 1) {
+          if ((!valid && candidate.batchId !== '011') || candidate.position !== 1 || Object.keys(candidate.files ?? {}).length !== 1) {
             throw Error('Unexpected activation candidate');
           }
           JS
@@ -55,8 +60,13 @@ jobs:
           case "$batch" in
             900) approval=dynamic-browser-smoke-approval.json ;;
             901) approval=batch-901-approval.json ;;
+            011) approval=assignment011-approval.json ;;
             *) exit 1 ;;
           esac
+          if [ "$batch" = '011' ]; then
+            test "$(git -C .functional rev-parse HEAD)" = 11f44475e6c5457520f7387876176ebc1fff88ca
+            cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
+          fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
       - name: Install locked dependencies and browser
@@ -77,6 +87,11 @@ jobs:
           mkdir -p .candidate/scripts
           cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
+          if [ '${{ steps.validate.outputs.batch }}' = '011' ]; then
+            for scenario in healthy pending-worker; do
+              ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+            done
+          fi
   receipt:
     needs: browser
     if: github.ref == 'refs/heads/dev/development-engine-v2-results' && needs.browser.result == 'success'
@@ -92,5 +107,5 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           BATCH: ${{ needs.browser.outputs.batch }}
         run: |
-          case "$BATCH" in 900|901) ;; *) exit 1 ;; esac
+          case "$BATCH" in 900|901|011) ;; *) exit 1 ;; esac
           gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch $BATCH position 1 passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
