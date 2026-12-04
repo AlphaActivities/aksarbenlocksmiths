@@ -22,6 +22,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           path: .request
+      - uses: actions/checkout@v4
+        with:
+          ref: 11f44475e6c5457520f7387876176ebc1fff88ca
+          persist-credentials: false
+          path: .functional
       - name: Validate pinned fixture source
         env:
           SOURCE_SHA: 6a0fd394602146f3de79e955143d5b39c0c14a5b
@@ -59,8 +64,8 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ]; then
-            git fetch --no-tags origin 11f44475e6c5457520f7387876176ebc1fff88ca
-            git checkout --detach 11f44475e6c5457520f7387876176ebc1fff88ca
+            test "$(git -C .functional rev-parse HEAD)" = 11f44475e6c5457520f7387876176ebc1fff88ca
+            cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
