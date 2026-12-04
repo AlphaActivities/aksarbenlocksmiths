@@ -1,3 +1,4 @@
+import {assertAssignment011Candidate} from '../assignment011-scope.mjs';
 import {validateIntake} from '../dynamic-intake.mjs';
 import {applyProposal,allowedPaths} from '../batch-001-executor.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
@@ -11,6 +12,7 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  const output=applyProposal(files,proposal,base);
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
+ assertAssignment011Candidate({base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate});
  const digest=await pilotCandidateDigest(candidate);
  const receipt=await ports.testCandidate({position,base,candidate,digest});
  if(receipt?.passed!==true||receipt.digest!==digest||receipt.base!==base||receipt.position!==position||!sha(receipt.sha)||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||JSON.stringify(receipt.widths)!=='[390,820,1440]'||receipt.notificationsPassed!==true||!receipt.evidence)throw Error('Candidate acceptance rejected');
