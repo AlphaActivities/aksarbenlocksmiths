@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify assignment 011 candidate scope
+        run: node --test tools/development-engine-v2/assignment011-scope.test.mjs
       - name: Install locked dependencies and browser
         run: |
           npm --prefix .candidate ci --no-audit --no-fund
