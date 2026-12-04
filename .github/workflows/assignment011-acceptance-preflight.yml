@@ -1,0 +1,31 @@
+name: Assignment 011 acceptance preflight
+on:
+  push:
+    branches: [qa/alpha-v2-assignment011]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 11f44475e6c5457520f7387876176ebc1fff88ca
+          path: .functional
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned functional acceptance inputs
+        run: |
+          test "$(git -C .functional rev-parse HEAD)" = 11f44475e6c5457520f7387876176ebc1fff88ca
+          test -f .functional/tools/development-engine-v2/requests/assignment011-approval.json
+          test -f .functional/tools/development-engine-v2/assignment011-repair-acceptance.mjs
+          node --check .functional/tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+          node --test .functional/tools/development-engine-v2/assignment011-proposal.test.mjs
+      - name: Parse proposed workflow
+        run: |
+          ruby -e 'require "yaml"; x=YAML.load_file("tools/development-engine-v2/qa/assignment011-acceptance-workflow.proposed.yml"); abort unless x.fetch("jobs").keys.sort == ["browser","receipt"]'
