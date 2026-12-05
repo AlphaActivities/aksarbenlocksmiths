@@ -102,6 +102,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       manifest, approved, position, step,
       queue: {
         claimExpected: position => useQueue(queue => queue.claimExpected(position)),
+        readVerified: position => useQueue(queue => queue.readVerified(position)),
         finish: (claim, result) => useQueue(queue => queue.finish(claim, result))
       },
       transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request, manifest.batchId) },
@@ -119,6 +120,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           return { base, edits: [{ path, before: tail, after: tail + (manifest.batchId==='903'?'\n// Alpha V2 isolated sequential validation 903 position '+position+'.\n':manifest.batchId==='902'?'\n// Alpha V2 staging validation 902.\n':comment) }] };
         },
         publishAccepted: input => git.confirm(input, manifest.batchId),
+        readStagingReceipt: commit => git.stagingReceipt(commit),
         publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
         awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
