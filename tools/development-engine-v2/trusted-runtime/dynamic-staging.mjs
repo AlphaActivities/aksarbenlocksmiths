@@ -34,6 +34,9 @@ export async function readStagingReceipt(request,commit){
  const version=/^aksarben-admin-review ([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}) access=required$/.exec(s.description??'')?.[1];
  const runId=/^https:\/\/github\.com\/AlphaActivities\/aksarbenlocksmiths\/actions\/runs\/([1-9][0-9]*)$/.exec(s.target_url??'')?.[1];
  if(!version||!Number.isSafeInteger(Number(runId))||!runId)throw Error('Invalid staging receipt');
+ const run=await request(repo+'/actions/runs/'+runId);
+ if(run.status!=='completed')return {state:'pending'};
+ if(run.id!==Number(runId)||run.head_sha!==commit||run.head_branch!==branch||run.path!=='.github/workflows/cloudflare-staging.yml'||run.event!=='push'||run.conclusion!=='success'||run.repository?.full_name!=='AlphaActivities/aksarbenlocksmiths')throw Error('Staging workflow identity mismatch');
  return {state:'verified',sha:commit,version,runId:Number(runId)};
 }
 
