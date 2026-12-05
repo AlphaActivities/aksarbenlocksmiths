@@ -74,7 +74,7 @@ export default function Settings({ userId }: { userId: string }) {
         throw new Error(
           "Notifications are blocked. Change this app’s permission in your device settings.",
         );
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await (async () => { let timer: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Service worker timed out. Please try again.")), 8000); })]); } finally { if (timer !== undefined) clearTimeout(timer); } })();
       const key = keyBytes(data.vapid_public_key);
       let subscription = await registration.pushManager.getSubscription();
       const current = subscription?.options.applicationServerKey;
