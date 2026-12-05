@@ -25,8 +25,16 @@ export async function runDynamicAssignment({manifest,approved,position,queue,por
  // No publication until the independently accepted candidate is pinned.
  const published=await runStep('publish',()=>ports.publishAccepted({position,base:source.sha,candidate:result.candidate,receipt:result.receipt}));
  if(published?.verified!==true||published.digest!==result.receipt.digest||!(/^[a-f0-9]{40}$/).test(published.sha??''))throw Error('Publication not verified');
+ let staging;
+ if(ports.publishStaging||ports.awaitStaging){
+  if(typeof ports.publishStaging!=='function'||typeof ports.awaitStaging!=='function')throw Error('Incomplete staging ports');
+  const promoted=await runStep('staging-publish',()=>ports.publishStaging({position,base:source.sha,candidate:result.candidate,receipt:result.receipt}));
+  if(promoted.digest!==result.receipt.digest||!(/^[a-f0-9]{40}$/).test(promoted.sha??''))throw Error('Invalid staging promotion');
+  staging=await ports.awaitStaging(promoted.sha);
+  if(staging.state!=='verified'||staging.sha!==promoted.sha)throw Error('Staging not verified');
+ }
  await runStep('finish',()=>queue.finish(claim,{status:'verified',evidence:JSON.stringify({
-  runId:result.receipt.runId, requestSha:result.receipt.sha, base:source.sha, sha:published.sha, digest:published.digest
+  runId:result.receipt.runId, requestSha:result.receipt.sha, base:source.sha, sha:published.sha, digest:published.digest, ...(staging?{staging}:{})
  })}));
- return {status:'verified',position,sha:published.sha};
+ return {status:'verified',position,sha:staging?.sha??published.sha};
 }
