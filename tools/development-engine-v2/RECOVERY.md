@@ -172,3 +172,10 @@ GitHub private build run `47468571982`, job `145511332416`, passed 156 of 156 fo
 Cloudflare private Worker version 53 `64feed61-35a4-4acc-a725-616eb13e9094` was activated at 100 percent, deployment `eff3c5a0-baef-48c4-8feb-d0dac84d8201`. Exact version binding comparison preserved all 11 pre-existing bindings. Both workers.dev and preview URLs remain disabled. No new paid infrastructure was created.
 
 Important limits: the scoped AI code generation route passed mock-based and contract tests, but no novel Batch 002 AI candidate has been tested end to end. The existing results-branch GitHub browser workflow must be upgraded to use the new guarded CI source and an actual immutable Batch 002 approval before any real Batch 002 task is released. No authoritative list of its other nine assignments is on record, so no Batch 002 record or tasks were provisioned. Do not manufacture those assignments or claim Batch 002 complete. The separate Assignment 011 staging repair remains previously verified, without implying an iPhone device confirmation.
+
+
+## Browser workflow readiness confirmation
+
+The final Assignment 011 baseline run `47468571857` completed successfully, including its browser scenario jobs. The 156-test private executor build `47468571982` and acceptance preflight `47468571913` also succeeded. All three checks are green for the reviewed implementation source `b9a602a63259fe0e69d55cec25b85cac55a78dab`.
+
+The quarantined results-branch browser acceptance workflow was advanced in isolated commit `10ff3d3f817869625eca7f2c292673b3e00d0836` to pin the same reviewed functional code, without adding any new batch authorization or touching client application refs. Its current allowlist still excludes Batch 002 until a complete real approval manifest exists. A future Batch 002 acceptance run with the new scoped AI mode has not yet been performed.
