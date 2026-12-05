@@ -12,7 +12,20 @@ export async function runDynamicAssignment({manifest,approved,position,queue,por
  const acceptance = durableAcceptancePorts({step,transport,batchId:approved.batchId,position});
  const runStep = (name, operation) => step.do(prefix + '-' + name, once, operation);
  const claim=await runStep('claim',()=>queue.claimExpected(position));
- if(!claim)throw Error('Assignment unavailable');
+ if(!claim){
+  if(typeof queue.readVerified!=='function')throw Error('Assignment unavailable');
+  const saved=await runStep('read-verified',()=>queue.readVerified(position));
+  const sha=/^[a-f0-9]{40}$/, digest=/^[a-f0-9]{64}$/;
+  if(!saved||!sha.test(saved.requestSha??'')||!sha.test(saved.base??'')||saved.sha!==saved.requestSha||!digest.test(saved.digest??'')||!Number.isSafeInteger(saved.runId)||saved.runId<1)throw Error('Assignment unavailable or invalid receipt');
+  const proof=await runStep('recheck-verified',()=>transport.poll({position,base:saved.base,digest:saved.digest,sha:saved.requestSha}));
+  if(proof?.state!=='passed'||proof.receipt?.runId!==saved.runId||proof.receipt?.sha!==saved.requestSha||proof.receipt?.base!==saved.base||proof.receipt?.digest!==saved.digest||proof.receipt?.position!==position)throw Error('Recovered acceptance mismatch');
+  if(ports.publishStaging||ports.awaitStaging){
+   if(typeof ports.readStagingReceipt!=='function'||saved.staging?.state!=='verified'||!sha.test(saved.staging.sha??''))throw Error('Missing recovered staging proof');
+   const staging=await runStep('recheck-staging',()=>ports.readStagingReceipt(saved.staging.sha));
+   if(staging?.state!=='verified'||staging.sha!==saved.staging.sha)throw Error('Recovered staging mismatch');
+  }else if(saved.staging)throw Error('Unexpected recovered staging');
+  return {status:'verified',position,sha:saved.staging?.sha??saved.sha};
+ }
  const source=await runStep('source',()=>ports.readDevelopment(position));
  // The acceptance adapter owns its submission and polling steps.
  const result=await executeDynamicCandidate({
