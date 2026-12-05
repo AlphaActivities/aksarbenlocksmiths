@@ -41,7 +41,21 @@ jobs:
           for scenario in healthy denied unsupported push-disabled pending-worker; do
             ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-baseline.mjs .candidate 9
           done
-      - name: Exercise functional recovery gate against unchanged application
+      - uses: actions/checkout@v4
+        with:
+          ref: 96ffd7b688db135e916e13b51918e625183147c6
+          path: .repaired
+          persist-credentials: false
+      - name: Build corrected staging fixture
         run: |
-          ALPHA_NOTIFICATION_SCENARIO=healthy node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
-          ALPHA_NOTIFICATION_SCENARIO=pending-worker node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+          npm --prefix .repaired ci --no-audit --no-fund
+          cd .repaired
+          npm exec --no -- tsc -p tsconfig.crm.json
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Exercise functional recovery gate against corrected staging
+        run: |
+          mkdir -p .repaired/scripts
+          cp scripts/authenticated-crm-fixture.mjs .repaired/scripts/authenticated-crm-fixture.mjs
+          ALPHA_NOTIFICATION_SCENARIO=healthy node tools/development-engine-v2/assignment011-repair-acceptance.mjs .repaired 9
+          ALPHA_NOTIFICATION_SCENARIO=pending-worker node tools/development-engine-v2/assignment011-repair-acceptance.mjs .repaired 9
