@@ -24,7 +24,12 @@ async function approvalFor(env,id) {
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned approval unavailable');
       return JSON.parse(Buffer.from(file.content,'base64').toString('utf8'));
     }));
-  return (await read(id)).manifest;
+  const {manifest} = await read(id);
+  for (const task of manifest.tasks) {
+    if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
+    else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
+  }
+  return manifest;
 }
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
