@@ -1,5 +1,6 @@
 import {assertAssignment011Candidate} from '../assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from '../approved-patch.mjs';
+import {approvedAnchorForTask,assertScopedAnchorCandidate} from '../approved-ai-anchor.mjs';
 import {validateIntake} from '../dynamic-intake.mjs';
 import {applyProposal,allowedPaths} from '../batch-001-executor.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
@@ -15,6 +16,8 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
  if(approvedPatchForTask(approved,position)){
  assertApprovedPatchCandidate({approved,position,base,files,candidate});
+ }else if(approvedAnchorForTask(approved,position)){
+ assertScopedAnchorCandidate({approved,position,base,files,candidate});
  }else if(approved.batchId==='903'){
  const path='src/admin/Settings.tsx';
  if(base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf'||position<1||position>2||Object.keys(candidate).join(',')!==path||candidate[path]!==files[path]+'\n// Alpha V2 isolated sequential validation 903 position '+position+'.\n')throw Error('Batch 903 exact comment scope rejected');
