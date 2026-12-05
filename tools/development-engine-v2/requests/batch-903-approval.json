@@ -1,0 +1,28 @@
+{
+  "batchId": "903",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Append only the exact nonfunctional comment Alpha V2 isolated sequential validation 903 position 1. to Settings.tsx at pinned commit 8933908a8e6e7e72982985b4efb07d1fb1842eaf.",
+      "acceptance": "Exact comment-only candidate, independent TypeScript, CRM and browser acceptance at 390, 820 and 1440 pixels; quarantine only, no staging publication.",
+      "dependsOn": []
+    },
+    {
+      "position": 2,
+      "objective": "Append only the exact nonfunctional comment Alpha V2 isolated sequential validation 903 position 2. to Settings.tsx at pinned commit 8933908a8e6e7e72982985b4efb07d1fb1842eaf.",
+      "acceptance": "Exact comment-only candidate, independent TypeScript, CRM and browser acceptance at 390, 820 and 1440 pixels; quarantine only, no staging publication.",
+      "dependsOn": [
+        1
+      ]
+    }
+  ]
+}
