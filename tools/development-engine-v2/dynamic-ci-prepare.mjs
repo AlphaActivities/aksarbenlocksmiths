@@ -1,4 +1,5 @@
 import {assertAssignment011Candidate} from './assignment011-scope.mjs';
+import {approvedPatchForTask, assertApprovedPatchCandidate} from './approved-patch.mjs';
 import {execFileSync} from 'node:child_process';
 import {lstat,readFile,writeFile,realpath} from 'node:fs/promises';
 import {resolve,join,sep} from 'node:path';
@@ -9,13 +10,17 @@ const approved=JSON.parse(await readFile(approvalPath,'utf8'));
 const envelope=await validateDynamicEnvelope(JSON.parse(await readFile(requestPath,'utf8')),approved);
 const git=(...args)=>execFileSync('git',args,{cwd:app,encoding:'utf8'}).trim();
 if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Error('Unclean or incorrect source');
-if(approved.batchId==='903'){
+if(approvedPatchForTask(approved,envelope.position)){
+ const files=Object.fromEntries(await Promise.all(Object.keys(envelope.files).map(async path=>[path,await readFile(join(app,path),'utf8')])));
+ assertApprovedPatchCandidate({approved,position:envelope.position,base:envelope.base,files,candidate:envelope.files});
+}else if(approved.batchId==='903'){
  const path='src/admin/Settings.tsx';
  if(envelope.base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf'||![1,2].includes(envelope.position)||Object.keys(envelope.files).join(',')!==path||envelope.files[path]!==await readFile(join(app,path),'utf8')+'\n// Alpha V2 isolated sequential validation 903 position '+envelope.position+'.\n')throw Error('Batch 903 exact comment scope rejected');
 }else if(approved.batchId==='902'){
  const path='src/admin/Settings.tsx';
  if(envelope.base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf'||Object.keys(envelope.files).join(',')!==path||envelope.files[path]!==await readFile(join(app,path),'utf8')+'\n// Alpha V2 staging validation 902.\n')throw Error('Batch 902 exact comment scope rejected');
-}else assertAssignment011Candidate({base:envelope.base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate:envelope.files});
+}else if(['900','901','011'].includes(approved.batchId)) assertAssignment011Candidate({base:envelope.base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate:envelope.files});
+else throw Error('Unapproved candidate without an execution plan');
 for(const [path,content] of Object.entries(envelope.files)){
  const target=join(app,path);
  if(!(await lstat(target)).isFile()||await realpath(target)!==target||!target.startsWith(app+sep))throw Error('Unsafe candidate target');
