@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runDynamicAssignment} from './trusted-runtime/dynamic-assignment.mjs';
+const approved=JSON.parse(readFileSync(new URL('./requests/assignment011-approval.json',import.meta.url),'utf8'));
+const base='6a0fd394602146f3de79e955143d5b39c0c14a5b',path='src/admin/Settings.tsx',anchor='const registration = await navigator.serviceWorker.ready;',sha='a'.repeat(40),stagingSha='b'.repeat(40);
+function fixture(){let proof;const events=[];const input={manifest:approved,approved,position:1,step:{do:async(_,opts,fn)=>fn(),sleep:async()=>{}},queue:{claimExpected:async()=>({lease:'test'}),finish:async(_,r)=>{events.push('finish');assert.equal(JSON.parse(r.evidence).staging.sha,stagingSha);}},transport:{submit:async e=>{proof={...e,sha,passed:true,runId:123,widths:[390,820,1440],notificationsPassed:true,evidence:'test'};return proof;},poll:async()=>({state:'passed',receipt:proof})},ports:{readDevelopment:async()=>({sha:base,files:{[path]:anchor}}),propose:async()=>({base,edits:[{path,before:anchor,after:anchor+' // repair'}]}),publishAccepted:async()=>({verified:true,sha,digest:proof.digest}),publishStaging:async()=>{events.push('publish');return {sha:stagingSha,digest:proof.digest};},awaitStaging:async()=>{events.push('deploy');return {state:'verified',sha:stagingSha};}}};return {input,events};}
+test('queue finishes only after staging receipt',async()=>{const {input,events}=fixture();assert.equal((await runDynamicAssignment(input)).sha,stagingSha);assert.deepEqual(events,['publish','deploy','finish']);});
+test('failed staging never finishes queue',async()=>{const {input,events}=fixture();input.ports.awaitStaging=async()=>{throw Error('deployment failed');};await assert.rejects(runDynamicAssignment(input),/deployment failed/);assert.deepEqual(events,['publish']);});
+test('wrong staging receipt never finishes queue',async()=>{const {input,events}=fixture();input.ports.awaitStaging=async()=>({state:'verified',sha});await assert.rejects(runDynamicAssignment(input),/Staging not verified/);assert.deepEqual(events,['publish']);});
