@@ -11,6 +11,14 @@ function canonical(value) {
   return value;
 }
 
+export function assertExactApproval(submitted, approved) {
+  const actual = canonical(submitted);
+  const pinned = canonical(approved);
+  validateIntake(actual, pinned);
+  if (JSON.stringify(actual) !== JSON.stringify(pinned)) throw Error('Submitted manifest differs from approval');
+  return pinned;
+}
+
 // Both readers must be bound to trusted control-plane services. The request
 // supplies neither the approval revision nor the contents of that approval.
 export async function resolveDynamicApproval(input, { readRegisteredCommit, readPinnedApproval }) {
@@ -21,9 +29,5 @@ export async function resolveDynamicApproval(input, { readRegisteredCommit, read
   const path = 'tools/development-engine-v2/requests/batch-' + batchId + '-approval.json';
   const approval = await readPinnedApproval({ commit, path });
   if (approval?.commit !== commit) throw Error('Approval revision mismatch');
-  const submitted = canonical(input);
-  const approved = canonical(approval.manifest);
-  validateIntake(submitted, approved);
-  if (JSON.stringify(submitted) !== JSON.stringify(approved)) throw Error('Submitted manifest differs from approval');
-  return { commit, manifest: approved };
+  return { commit, manifest: assertExactApproval(input, approval.manifest) };
 }
