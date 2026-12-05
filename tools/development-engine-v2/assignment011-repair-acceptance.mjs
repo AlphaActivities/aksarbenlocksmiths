@@ -94,6 +94,9 @@ src = src.replace("      await page.goto(origin + '/admin/leads/' + recordId)", 
       });
       assert(improvement.height>=48 && improvement.weight>=700 && improvement.visible,'Batch 904 visual improvement missing');
       ` : ''}
+      ${process.env.ALPHA_BATCH905 === '1' ? `
+      assert(await register.evaluate(button => button.classList.contains('c1-enrollment-action') && button.getBoundingClientRect().height >= 48 && button.getBoundingClientRect().right <= innerWidth),'Batch 905 coordinated style missing');
+      ` : ''}
       const secondary = await page.getByRole('button',{name:'Refresh status',exact:true}).evaluate(button => {
         const style = getComputedStyle(button);
         return { background:style.backgroundColor,weight:style.fontWeight };
