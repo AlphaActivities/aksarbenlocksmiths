@@ -20,6 +20,13 @@ export function dynamicQueue(sql, approved) {
         return {batchId:id,client:'mike',position,lease:r.lease};
       });
     },
+    async readVerified(position) {
+      if(!Number.isInteger(position)||position<1||position>manifest.tasks.length) throw Error('Invalid position');
+      const rows=await sql`select * from engine_v2.dynamic_verified(${id},${position})`;
+      if(!rows.length)return null;
+      if(rows.length!==1||rows[0].batch_id!==id||rows[0].task_position!==position||typeof rows[0].evidence!=='string')throw Error('Verified receipt mismatch');
+      return JSON.parse(rows[0].evidence);
+    },
     async finish(claim,result) {
       if(claim.batchId!==id||claim.client!=='mike'||!Number.isInteger(claim.position)||claim.position<1||claim.position>manifest.tasks.length||typeof claim.lease!=='string'||!claim.lease||!['verified','blocked'].includes(result.status)||typeof result.evidence!=='string'||!result.evidence.trim())throw Error('Invalid completion');
       const rows=await sql`select engine_v2.dynamic_finish(${id},${claim.position},${claim.lease}::uuid,${result.status},${result.evidence}) as accepted`;
