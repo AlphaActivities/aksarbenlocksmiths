@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: c60623efd5dde7aff4274cc4dabcb71dcb4d7f16
+          ref: b9a602a63259fe0e69d55cec25b85cac55a78dab
           persist-credentials: false
           path: .functional
       - name: Validate pinned fixture source
@@ -76,7 +76,7 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = c60623efd5dde7aff4274cc4dabcb71dcb4d7f16
+            test "$(git -C .functional rev-parse HEAD)" = b9a602a63259fe0e69d55cec25b85cac55a78dab
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
