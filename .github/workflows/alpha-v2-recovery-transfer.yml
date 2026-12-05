@@ -1,0 +1,35 @@
+name: Alpha V2 recovery artifact transfer preflight
+on:
+  push:
+    branches: [qa/alpha-v2-duplicate-recovery]
+    paths: [.github/workflows/alpha-v2-recovery-transfer.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha-v2-recovery-private-bundle
+          run-id: 47553405972
+          github-token: ${{ github.token }}
+          path: bundle
+      - name: Verify original bundle
+        working-directory: bundle
+        run: |
+          sha256sum -c trusted-bundle.sha256
+          node --check trusted-bundle.mjs
+      - name: Verify existing Cloudflare access without writes
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -eu
+          test -n "$CF_TOKEN"
+          test "$CF_ACCOUNT" = ea4a4dad50a39fabf0db657c6788f924
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/alpha-v2-trusted-runner/settings")
+          echo "Private executor settings HTTP $code"
+          test "$code" = 200
