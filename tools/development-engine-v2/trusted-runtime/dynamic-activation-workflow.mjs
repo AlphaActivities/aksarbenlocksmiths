@@ -101,7 +101,8 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
     const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId));
-    if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
+    const requiredInstanceId = manifest.batchId === '906' ? 'alpha-v2-activation-906-v2' : 'alpha-v2-activation-' + manifest.batchId + '-v1';
+    if (event.instanceId !== requiredInstanceId) throw Error('Instance mismatch');
     validateIntake(manifest, approved);
     if (!approvedBatches.has(manifest.batchId)) assertExactApproval(manifest, approved);
     if(manifest.batchId==='002')requireBatch002ReleaseReady(manifest,approved);
