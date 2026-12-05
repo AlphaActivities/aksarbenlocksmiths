@@ -1,0 +1,37 @@
+import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
+const repo='/repos/AlphaActivities/aksarbenlocksmiths';
+const branch='preview/cloudflare',path='src/admin/Settings.tsx';
+const sha=/^[a-f0-9]{40}$/;
+export async function publishDynamicStaging({request,approved,base,candidate,receipt,verifyAcceptance,verifyGuards}){
+ if(approved?.batchId!=='011'||approved.client!=='mike'||approved.policy?.productionAllowed!==false||approved.policy?.stagingOnlyAfterTests!==true||receipt?.position!==1||receipt.base!==base||!sha.test(base)||!sha.test(receipt.sha??'')||Object.keys(candidate??{}).join(',')!==path)throw Error('Staging scope rejected');
+ const digest=await pilotCandidateDigest(candidate);
+ if(receipt.digest!==digest||receipt.passed!==true)throw Error('Exact candidate required');
+ await verifyGuards();
+ const verified=await verifyAcceptance({position:1,base,digest,sha:receipt.sha});
+ if(verified.state!=='passed'||verified.receipt.runId!==receipt.runId||verified.receipt.digest!==digest)throw Error('Acceptance mismatch');
+ const ref=repo+'/git/ref/heads/'+branch;
+ const head=async()=>{const r=await request(ref);if(r.ref!=='refs/heads/'+branch||!sha.test(r.object?.sha??''))throw Error('Invalid staging ref');return r.object.sha;};
+ if(await head()!==base)throw Error('Staging base moved');
+ const parent=await request(repo+'/git/commits/'+base);
+ if(parent.sha!==base||!sha.test(parent.tree?.sha??''))throw Error('Invalid parent');
+ const tree=await request(repo+'/git/trees','POST',{base_tree:parent.tree.sha,tree:[{path,content:candidate[path],mode:'100644',type:'blob'}]});
+ if(!sha.test(tree.sha??'')||tree.sha===parent.tree.sha)throw Error('Invalid tree');
+ const commit=await request(repo+'/git/commits','POST',{message:'[skip netlify] Alpha V2 verified dynamic staging candidate',tree:tree.sha,parents:[base]});
+ if(!sha.test(commit.sha??'')||commit.tree?.sha!==tree.sha||commit.parents?.length!==1||commit.parents[0].sha!==base)throw Error('Invalid commit');
+ if(await head()!==base)throw Error('Staging base moved');
+ try{await request(repo+'/git/refs/heads/'+branch,'PATCH',{sha:commit.sha,force:false});}catch{if(await head()!==commit.sha)throw Error('Staging publication uncertain');}
+ if(await head()!==commit.sha)throw Error('Staging ref mismatch');
+ return {sha:commit.sha,digest};
+}
+export async function readStagingReceipt(request,commit){
+ if(!sha.test(commit??''))throw Error('Invalid staging commit');
+ const statuses=await request(repo+'/commits/'+commit+'/statuses?per_page=50');
+ if(!Array.isArray(statuses))throw Error('Invalid statuses');
+ const s=statuses.find(x=>x.context==='alpha-v2/mike-private-staging'&&x.creator?.login==='github-actions[bot]');
+ if(!s||s.state==='pending')return {state:'pending'};
+ if(s.state!=='success')throw Error('Staging deployment failed');
+ const version=/^aksarben-admin-review ([a-f0-9-]{36}) access=required$/.exec(s.description??'')?.[1];
+ const runId=/^https:\/\/github\.com\/AlphaActivities\/aksarbenlocksmiths\/actions\/runs\/([1-9][0-9]*)$/.exec(s.target_url??'')?.[1];
+ if(!version||!Number.isSafeInteger(Number(runId))||!runId)throw Error('Invalid staging receipt');
+ return {state:'verified',sha:commit,version,runId:Number(runId)};
+}
