@@ -11,9 +11,9 @@ export async function proposeAssignment011({ai,freePlanConfirmed,base,files}){
  assertAssignment011Candidate({base,expectedBase,candidate:files});
  const source=files[path];
  if(!source.includes(anchor)||source.indexOf(anchor)!==source.lastIndexOf(anchor))throw Error('Expected unique readiness anchor');
- const result=await ai.run('@cf/qwen/qwen2.5-coder-32b-instruct',{messages:[{role:'system',content:'Return only JSON with timeoutMs (integer 1000 to 9000, recommended 8000) and message (under 120 characters, must include timed out and try again). Select parameters for a service worker readiness timeout. Trusted code implements the rejection and cleanup. Do not generate code.'},{role:'user',content:JSON.stringify({exactAnchor:anchor,objective:'Recover within 12 seconds without late registration'})}],max_tokens:256});
- const raw=result?.response;
- if(typeof raw!=='string'||raw.length>2000)throw Error('Invalid AI response');
+ const result=await ai.run('@cf/qwen/qwen2.5-coder-32b-instruct',{messages:[{role:'system',content:'Return only JSON with timeoutMs (integer 1000 to 9000, recommended 8000) and message (under 120 characters, must include timed out and try again). Select parameters for a service worker readiness timeout. Trusted code implements the rejection and cleanup. Do not generate code.'},{role:'user',content:JSON.stringify({exactAnchor:anchor,objective:'Recover within 12 seconds without late registration'})}],max_tokens:1024});
+ const raw=typeof result?.response==='string'?result.response:result?.response&&typeof result.response==='object'?JSON.stringify(result.response):null;
+ if(typeof raw!=='string'||raw.length>8000)throw Error('Invalid AI response');
  const trimmed=raw.trim();
  const fenced=trimmed.match(/^\x60\x60\x60(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60\x60\x60$/i);
  const parsed=JSON.parse(fenced?fenced[1]:trimmed);
