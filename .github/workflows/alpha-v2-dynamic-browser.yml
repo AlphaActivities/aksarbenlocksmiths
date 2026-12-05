@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: b9a602a63259fe0e69d55cec25b85cac55a78dab
+          ref: 4bbf3d68abb6af6ae4945ea6d7b4d8d94bc7221b
           persist-credentials: false
           path: .functional
       - name: Validate pinned fixture source
@@ -39,6 +39,7 @@ jobs:
           batch=$(node -p "JSON.parse(require('fs').readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8')).batchId")
           case "$batch" in
             902|903) echo "sha=8933908a8e6e7e72982985b4efb07d1fb1842eaf" >> "$GITHUB_OUTPUT" ;;
+            904) echo "sha=96ffd7b688db135e916e13b51918e625183147c6" >> "$GITHUB_OUTPUT" ;;
             900|901|011) echo "sha=6a0fd394602146f3de79e955143d5b39c0c14a5b" >> "$GITHUB_OUTPUT" ;;
             *) exit 1 ;;
           esac
@@ -62,7 +63,7 @@ jobs:
           const value = candidate.files?.[path];
           const suffix = typeof value === 'string' && value.startsWith(source) ? value.slice(source.length) : '';
           const valid = candidate.batchId === '903' ? [1,2].includes(candidate.position) && suffix === '\n// Alpha V2 isolated sequential validation 903 position '+candidate.position+'.\n' : candidate.batchId === '902' ? suffix === '\n// Alpha V2 staging validation 902.\n' : candidate.batchId === '900' ? suffix === '\n// Synthetic browser smoke fixture only.\n' : candidate.batchId === '901' && /^\n\/\/ [A-Za-z0-9][A-Za-z0-9 .,]{7,119}\n$/.test(suffix);
-          if ((!valid && candidate.batchId !== '011') || (candidate.batchId !== '903' && candidate.position !== 1) || Object.keys(candidate.files ?? {}).length !== 1) {
+          if ((!valid && candidate.batchId !== '011' && candidate.batchId !== '904') || (candidate.batchId !== '903' && candidate.position !== 1) || Object.keys(candidate.files ?? {}).length !== 1) {
             throw Error('Unexpected activation candidate');
           }
           JS
@@ -73,10 +74,11 @@ jobs:
             011) approval=assignment011-approval.json ;;
             902) approval=batch-902-approval.json ;;
             903) approval=batch-903-approval.json ;;
+            904) approval=batch-904-approval.json ;;
             *) exit 1 ;;
           esac
-          if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = b9a602a63259fe0e69d55cec25b85cac55a78dab
+          if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ]; then
+            test "$(git -C .functional rev-parse HEAD)" = 4bbf3d68abb6af6ae4945ea6d7b4d8d94bc7221b
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
@@ -101,9 +103,9 @@ jobs:
           mkdir -p .candidate/scripts
           cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
-          if [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ]; then
+          if [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ] || [ '${{ steps.validate.outputs.batch }}' = '904' ]; then
             for scenario in healthy pending-worker; do
-              ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+              ALPHA_BATCH904="${{ steps.validate.outputs.batch == '904' && '1' || '0' }}" ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
             done
           fi
   receipt:
@@ -127,5 +129,5 @@ jobs:
             gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=failure -f context=alpha-v2/dynamic-browser -f description="Independent acceptance failed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
             exit 0
           fi
-          case "$BATCH" in 900|901|011|902|903) ;; *) exit 1 ;; esac
+          case "$BATCH" in 900|901|011|902|903|904) ;; *) exit 1 ;; esac
           gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch $BATCH position $POSITION passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
