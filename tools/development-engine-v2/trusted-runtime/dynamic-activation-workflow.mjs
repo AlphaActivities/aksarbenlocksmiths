@@ -12,6 +12,8 @@ const approvedBatches = new Map([approved900, approved901, approved011, approved
 const approvalFor = id => { const approved = approvedBatches.get(id); if (!approved) throw Error('Unapproved batch'); return approved; };
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
+import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
+import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
@@ -30,9 +32,9 @@ const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' }
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
   readSource(batchId,position) {
-    const plan=approvedPatchForTask(approvalFor(batchId),position);
+    const plan=approvedPatchForTask(approvalFor(batchId),position)??approvedAnchorForTask(approvalFor(batchId),position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
-    const sourcePaths=plan?[...new Set(plan.edits.map(edit=>edit.path))]:[path];
+    const sourcePaths=plan?.edits?[...new Set(plan.edits.map(edit=>edit.path))]:plan?.path?[plan.path]:[path];
     return withMikeGitHubInstallation(this.env, async request => {
       const files={};
       for (const filePath of sourcePaths) {
@@ -100,6 +102,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         readDevelopment: () => git.readSource(manifest.batchId,position),
         propose: ({ base, files }) => {
           if (approvedPatchForTask(approved,position)) return approvedPatchProposal({approved,position,base,files});
+          if (approvedAnchorForTask(approved,position)) return proposeScopedAnchor({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
           if (manifest.batchId === '011') return proposeAssignment011({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           const source = files[path];
