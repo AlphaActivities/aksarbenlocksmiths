@@ -7,7 +7,9 @@ export function createPinnedApprovalReader(registry, readFileAtCommit) {
     const commit = entries.get(batchId);
     if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Batch approval is not registered');
     const path = 'tools/development-engine-v2/requests/batch-' + batchId + '-approval.json';
-    const manifest = await readFileAtCommit({ commit, path });
+    const retrieved = await readFileAtCommit({ commit, path });
+    if (retrieved?.commit !== commit) throw Error('Approval revision mismatch');
+    const manifest = retrieved.manifest;
     if (manifest?.batchId !== batchId) throw Error('Approval batch mismatch');
     return resolveDynamicApproval(manifest, {
       readRegisteredCommit: async id => entries.get(id),
