@@ -1,3 +1,4 @@
+import { readFullInstallationEvidence } from './executor-isolation-evidence.mjs';
 import { createPrivateKey, sign } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 
@@ -94,6 +95,29 @@ export async function withMikeGitHubInstallation(env, operation, { fetcher = fet
   } finally {
     await call('/installation/token', access.token, 'DELETE');
   }
+}
+
+// Audit only: mint a full-installation token and revoke it before returning evidence.
+export async function readMikeFullInstallation(env, {fetcher=fetch, now=Date.now()}={}) {
+  const appId=env.GITHUB_APP_ID, installationId=env.GITHUB_APP_INSTALLATION_ID;
+  if(!positiveId(appId)||!positiveId(installationId)||!env.GITHUB_APP_PRIVATE_KEY) throw Error('Missing audit identity');
+  const epoch=Math.floor(now/1000);
+  const unsigned=json64({alg:'RS256',typ:'JWT'})+'.'+json64({iat:epoch-30,exp:epoch+120,iss:String(appId)});
+  const jwt=unsigned+'.'+sign('RSA-SHA256',Buffer.from(unsigned),createPrivateKey(env.GITHUB_APP_PRIVATE_KEY)).toString('base64url');
+  async function request(path,token,method='GET'){
+    const response=await fetcher('https://api.github.com'+path,{method,redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'alpha-v2-isolation-audit'}});
+    if(!response.ok) throw Error('Audit HTTP '+response.status);
+    return response.status===204?null:response.json();
+  }
+  const path='/app/installations/'+installationId;
+  const installation=await request(path,jwt);
+  if(installation.app_id!==Number(appId)||installation.account?.id!==ownerId||installation.suspended_at||installation.repository_selection!=='selected'||installation.permissions?.contents!=='write'||Object.keys(installation.permissions).some(k=>!['contents','metadata'].includes(k))) throw Error('Unexpected audit installation');
+  const access=await request(path+'/access_tokens',jwt,'POST');
+  if(typeof access.token!=='string'||!access.token) throw Error('Missing audit token');
+  try {
+    if(access.permissions?.contents!=='write'||Object.keys(access.permissions).some(k=>!['contents','metadata'].includes(k))) throw Error('Unexpected audit token permissions');
+    return await readFullInstallationEvidence({installation,request:p=>request(p,access.token)});
+  } finally { await request('/installation/token',access.token,'DELETE'); }
 }
 
 export async function verifyMikeProductionGuards(request, appId, reviewed) {
