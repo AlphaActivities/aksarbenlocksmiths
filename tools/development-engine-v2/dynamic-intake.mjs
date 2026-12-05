@@ -1,4 +1,11 @@
 // Isolated intake contract. No execution, credentials or deployment side effects.
+// Structural equivalence is JSON key-order independent, while preserving every value.
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])]));
+  return value;
+}
 export function validateIntake(input, approved) {
   if (!input || !approved || input.batchId !== approved.batchId ||
       input.client !== 'mike' || approved.client !== 'mike' ||
@@ -17,7 +24,7 @@ export function validateIntake(input, approved) {
         typeof t.acceptance !== 'string' || !t.acceptance.trim() || t.acceptance !== a.acceptance ||
         !Array.isArray(t.dependsOn) || t.dependsOn.some(d=>!Number.isInteger(d)||d<1||d>i) ||
         JSON.stringify(t.dependsOn)!==JSON.stringify(a.dependsOn) ||
-        JSON.stringify(t.execution)!==JSON.stringify(a.execution) ||
+        JSON.stringify(canonical(t.execution))!==JSON.stringify(canonical(a.execution)) ||
         JSON.stringify(t.assignmentId)!==JSON.stringify(a.assignmentId)) throw Error('Unapproved task');
   }
   return true;
