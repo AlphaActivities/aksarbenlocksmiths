@@ -8,7 +8,7 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  validateIntake(manifest,approved);
  const task=approved.tasks[position-1];
  if(!Number.isInteger(position)||!task||!sha(base))throw Error('Invalid assignment');
- const proposal=await ports.propose({objective:task.objective,acceptance:task.acceptance,base,files:Object.fromEntries(allowedPaths.map(p=>[p,files[p]]))});
+ const proposal=await ports.propose({objective:task.objective,acceptance:task.acceptance,base,files:Object.fromEntries(allowedPaths.filter(p=>Object.hasOwn(files,p)&&typeof files[p]==='string').map(p=>[p,files[p]]))});
  const output=applyProposal(files,proposal,base);
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
