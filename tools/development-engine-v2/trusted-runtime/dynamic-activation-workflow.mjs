@@ -32,10 +32,15 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
   readSource(batchId,position) {
     const plan=approvedPatchForTask(approvalFor(batchId),position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
+    const sourcePaths=plan?[...new Set(plan.edits.map(edit=>edit.path))]:[path];
     return withMikeGitHubInstallation(this.env, async request => {
-      const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + sourceBase);
-      if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned source unavailable');
-      return { sha: sourceBase, files: { [path]: Buffer.from(file.content, 'base64').toString('utf8') } };
+      const files={};
+      for (const filePath of sourcePaths) {
+        const file=await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + filePath + '?ref=' + sourceBase);
+        if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned source unavailable');
+        files[filePath]=Buffer.from(file.content,'base64').toString('utf8');
+      }
+      return {sha:sourceBase,files};
     });
   }
 
