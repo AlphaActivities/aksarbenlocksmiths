@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {browserPinnedApproval} from './browser-pinned-approval.mjs';
-test('browser rejects unregistered IDs without reading an approval file',async()=>{
-  await assert.rejects(browserPinnedApproval('999999',process.cwd()),/not registered/);
+test('browser rejects unknown IDs when verification key is absent',async()=>{
+  await assert.rejects(browserPinnedApproval('999999',process.cwd()),/Independent approval key not configured/);
 });
-test('browser rejects old allowlist IDs that are not registered in the new registry',async()=>{
-  await assert.rejects(browserPinnedApproval('905',process.cwd()),/not registered/);
+test('browser rejects old allowlist IDs without trusted verification key',async()=>{
+  await assert.rejects(browserPinnedApproval('905',process.cwd()),/Independent approval key not configured/);
 });
