@@ -1,0 +1,30 @@
+name: Alpha V2 906 fingerprint
+on:
+  push:
+    branches: [qa/alpha-v2-flexible-intake]
+    paths: [.github/workflows/alpha-v2-906-fingerprint.yml]
+permissions:
+  contents: read
+jobs:
+  fingerprint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4989598493e939fac05479b55fb825666ab08860
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compute approved candidate fingerprint
+        run: |
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const m=JSON.parse(readFileSync('tools/development-engine-v2/requests/batch-906-approval.json','utf8'));
+          const p=m.tasks[0].execution,e=p.edits[0];
+          const s=execFileSync('git',['show',p.base+':'+e.path],{encoding:'utf8'});
+          if(s.split(e.before).length!==2)throw Error('Anchor mismatch');
+          const files={[e.path]:s.replace(e.before,e.after)};
+          console.log('CANDIDATE_SHA256='+createHash('sha256').update(JSON.stringify(Object.entries(files))).digest('hex'));
+          JS
