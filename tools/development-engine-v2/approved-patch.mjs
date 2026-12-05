@@ -10,7 +10,7 @@ export function approvedPatchForTask(approved, position) {
   const task = approved?.tasks?.[position - 1];
   if (!task || task.position !== position) throw Error('Approved task unavailable');
   const plan = task.execution;
-  if (plan === undefined) return null;
+  if (plan === undefined || plan?.mode === 'scoped-ai-anchor') return null;
   if (!plan || plan.mode !== 'approved-edits' || !commitSha.test(plan.base ?? '') ||
       !Array.isArray(plan.edits) || plan.edits.length < 1 || plan.edits.length > 8 ||
       Object.keys(plan).some(k => !['mode', 'base', 'edits'].includes(k)))
