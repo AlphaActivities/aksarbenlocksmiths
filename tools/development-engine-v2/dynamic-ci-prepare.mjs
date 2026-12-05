@@ -1,5 +1,6 @@
 import {assertAssignment011Candidate} from './assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from './approved-patch.mjs';
+import {approvedAnchorForTask,assertScopedAnchorCandidate} from './approved-ai-anchor.mjs';
 import {execFileSync} from 'node:child_process';
 import {lstat,readFile,writeFile,realpath} from 'node:fs/promises';
 import {resolve,join,sep} from 'node:path';
@@ -13,6 +14,9 @@ if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Er
 if(approvedPatchForTask(approved,envelope.position)){
  const files=Object.fromEntries(await Promise.all(Object.keys(envelope.files).map(async path=>[path,await readFile(join(app,path),'utf8')])));
  assertApprovedPatchCandidate({approved,position:envelope.position,base:envelope.base,files,candidate:envelope.files});
+}else if(approvedAnchorForTask(approved,envelope.position)){
+ const files=Object.fromEntries(await Promise.all(Object.keys(envelope.files).map(async path=>[path,await readFile(join(app,path),'utf8')])));
+ assertScopedAnchorCandidate({approved,position:envelope.position,base:envelope.base,files,candidate:envelope.files});
 }else if(approved.batchId==='903'){
  const path='src/admin/Settings.tsx';
  if(envelope.base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf'||![1,2].includes(envelope.position)||Object.keys(envelope.files).join(',')!==path||envelope.files[path]!==await readFile(join(app,path),'utf8')+'\n// Alpha V2 isolated sequential validation 903 position '+envelope.position+'.\n')throw Error('Batch 903 exact comment scope rejected');
