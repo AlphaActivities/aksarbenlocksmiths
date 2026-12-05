@@ -78,8 +78,11 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     await step.do('verify provisioned activation manifest', once,
       async () => { await useQueue(queue => queue.submit(manifest)); return true; });
     const git = this.ctx.exports.DynamicActivationOperations;
-    return runDynamicAssignment({
-      manifest, approved, position: 1, step,
+    const results = [];
+    for (const task of manifest.tasks) {
+      const position = task.position;
+      const result = await runDynamicAssignment({
+      manifest, approved, position, step,
       queue: {
         claimExpected: position => useQueue(queue => queue.claimExpected(position)),
         finish: (claim, result) => useQueue(queue => queue.finish(claim, result))
@@ -97,8 +100,12 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         },
         publishAccepted: input => git.confirm(input, manifest.batchId),
         publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
-        awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-1',poll:sha=>git.stagingReceipt(sha)}) : undefined
+        awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
-    });
+      });
+      if (result.status !== 'verified' || result.position !== position) throw Error('Sequential assignment not verified');
+      results.push(result);
+    }
+    return results.length === 1 ? results[0] : {status:'verified', results};
   }
 }
