@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { resolveDynamicApproval } from './dynamic-approval-registry.mjs';
+import { resolveDynamicApproval, assertExactApproval } from './dynamic-approval-registry.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../requests/batch-902-approval.json', import.meta.url)));
 const commit = 'a'.repeat(40);
@@ -37,4 +37,13 @@ test('verifies exact approval for all 300 sequential positions and rejects a cha
   const altered = structuredClone(batch);
   altered.tasks[299].acceptance += ' changed';
   await assert.rejects(resolveDynamicApproval(altered, sources), /Unapproved task/);
+});
+
+
+test('live registered intake requires exact canonical approval, rejecting extra and reordered authority', () => {
+  assert.deepEqual(assertExactApproval(structuredClone(manifest), manifest), assertExactApproval(manifest, manifest));
+  assert.throws(() => assertExactApproval({...manifest, injectedAuthority: true}, manifest), /differs from approval/);
+  const changed = structuredClone(manifest);
+  changed.tasks[0].objective += ' unauthorized';
+  assert.throws(() => assertExactApproval(changed,manifest));
 });
