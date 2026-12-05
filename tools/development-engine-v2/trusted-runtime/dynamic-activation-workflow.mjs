@@ -13,7 +13,19 @@ import approved903 from '../requests/batch-903-approval.json';
 import approved904 from '../requests/batch-904-approval.json';
 import approved905 from '../requests/batch-905-approval.json';
 const approvedBatches = new Map([approved900, approved901, approved011, approved902, approved903, approved904, approved905].map(manifest => [manifest.batchId, manifest]));
-const approvalFor = id => { const approved = approvedBatches.get(id); if (!approved) throw Error('Unapproved batch'); return approved; };
+import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
+import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
+async function approvalFor(env,id) {
+  const legacy = approvedBatches.get(id);
+  if (legacy) return legacy;
+  const read = createPinnedApprovalReader(pinnedApprovalCommits, ({commit,path}) =>
+    withMikeGitHubInstallation(env, async request => {
+      const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + commit);
+      if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned approval unavailable');
+      return JSON.parse(Buffer.from(file.content,'base64').toString('utf8'));
+    }));
+  return (await read(id)).manifest;
+}
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
 import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
@@ -36,9 +48,10 @@ const reviewed = {
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
-  readSource(batchId,position) {
-    const execution=approvalFor(batchId).tasks[position-1]?.execution;
-    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution):approvedPatchForTask(approvalFor(batchId),position)??approvedAnchorForTask(approvalFor(batchId),position);
+  async readSource(batchId,position) {
+    const approved=await approvalFor(this.env,batchId);
+    const execution=approved.tasks[position-1]?.execution;
+    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
     const sourcePaths=plan?.targets?plan.targets.map(t=>t.path):plan?.edits?[...new Set(plan.edits.map(edit=>edit.path))]:plan?.path?[plan.path]:[path];
     return withMikeGitHubInstallation(this.env, async request => {
@@ -52,12 +65,13 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
     });
   }
 
-  submit(envelope) { return scopedDynamicGitHub(this.env, approvalFor(envelope.batchId), reviewed).submit(envelope); }
-  poll(request, batchId) { return scopedDynamicGitHub(this.env, approvalFor(batchId), reviewed).poll(request); }
+  async submit(envelope) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId), reviewed).submit(envelope); }
+  async poll(request, batchId) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,batchId), reviewed).poll(request); }
 
-  publishStaging(input,batchId) {
+  async publishStaging(input,batchId) {
+    const approved=await approvalFor(this.env,batchId);
     return withMikeGitHubInstallation(this.env, request => publishDynamicStaging({
-      ...input, request, approved: approvalFor(batchId),
+      ...input, request, approved,
       verifyGuards: () => verifyMikeProductionGuards(request, this.env.GITHUB_APP_ID, reviewed),
       verifyAcceptance: proof => this.poll(proof, batchId)
     }));
@@ -80,7 +94,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
-    const approved = approvalFor(manifest.batchId);
+    const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId));
     if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
     validateIntake(manifest, approved);
     if(manifest.batchId==='002')requireBatch002ReleaseReady(manifest,approved);
