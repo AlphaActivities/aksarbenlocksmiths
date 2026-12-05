@@ -28,8 +28,10 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -eu
-          test -n "$CF_TOKEN"
-          test "$CF_ACCOUNT" = ea4a4dad50a39fabf0db657c6788f924
+          if [ -z "$CF_TOKEN" ]; then echo "Cloudflare token unavailable to this workflow"; exit 1; fi
+          if [ -z "$CF_ACCOUNT" ]; then echo "Cloudflare account secret unavailable to this workflow"; exit 1; fi
+          if [ "$CF_ACCOUNT" != ea4a4dad50a39fabf0db657c6788f924 ]; then echo "Cloudflare account does not match approved executor account"; exit 1; fi
+          echo "Required credential configuration present"
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/alpha-v2-trusted-runner/settings")
           echo "Private executor settings HTTP $code"
           test "$code" = 200
