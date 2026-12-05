@@ -26,3 +26,8 @@ test('registry snapshot cannot be changed by caller after initialization',async(
  registry['902']='b'.repeat(40);
  assert.equal((await read('902')).commit,commit);
 });
+
+test('reader rejects mismatched independently reported revision',async()=>{
+ const read=createPinnedApprovalReader({'902':commit},async()=>({commit:'b'.repeat(40),manifest}));
+ await assert.rejects(read('902'),/Approval revision mismatch/);
+});
