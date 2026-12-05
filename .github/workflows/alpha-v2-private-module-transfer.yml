@@ -1,0 +1,35 @@
+name: Alpha V2 private module transfer
+on:
+  push:
+    branches: [qa/alpha-v2-flexible-intake]
+    paths: [.github/workflows/alpha-v2-private-module-transfer.yml]
+permissions:
+  contents: write
+jobs:
+  private-module:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3cf6db7244e009fc86c8ae164e52f965a4534b98
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce and verify approved immutable module
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=trusted-bundle.mjs
+          node --check trusted-bundle.mjs
+          echo "3a6d8812fe62dfd5649c9cc312c0bd4d300fe638284ff18eba4e627b83a92b33  trusted-bundle.mjs" | sha256sum -c -
+      - name: Create unreferenced Git blob for authenticated connector handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          jq -Rs '{content: ., encoding: "utf-8"}' trusted-bundle.mjs > "$RUNNER_TEMP/module-blob.json"
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/blobs" --input "$RUNNER_TEMP/module-blob.json" --jq '.sha'
+          rm "$RUNNER_TEMP/module-blob.json"
