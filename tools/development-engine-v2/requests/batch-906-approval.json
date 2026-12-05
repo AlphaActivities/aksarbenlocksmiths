@@ -1,0 +1,31 @@
+{
+  "batchId": "906",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Append a harmless synthetic verification comment to Settings.tsx only.",
+      "acceptance": "Exact approved patch and existing authenticated browser fixture checks at 390, 820 and 1440 pixels. Quarantine only; no staging or production publication.",
+      "dependsOn": [],
+      "execution": {
+        "mode": "approved-edits",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "edits": [
+          {
+            "path": "src/admin/Settings.tsx",
+            "before": "e for every device. Offline access to customer records\n              is disabled.\n            </p>\n          </section>\n        </>\n      )}\n    </section>\n  );\n}\n\n// Alpha V2 staging validation 902.\n",
+            "after": "e for every device. Offline access to customer records\n              is disabled.\n            </p>\n          </section>\n        </>\n      )}\n    </section>\n  );\n}\n\n// Alpha V2 staging validation 902.\n\n// Alpha V2 registered approval validation 906.\n"
+          }
+        ]
+      }
+    }
+  ]
+}
