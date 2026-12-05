@@ -1,0 +1,18 @@
+name: Alpha V2 flexible intake checks
+on:
+  push:
+    branches: [qa/alpha-v2-flexible-intake]
+permissions:
+  contents: read
+jobs:
+  approval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/development-engine-v2/trusted-runtime/dynamic-approval-registry.test.mjs tools/development-engine-v2/trusted-runtime/pinned-approval-reader.test.mjs
