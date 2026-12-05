@@ -7,7 +7,8 @@ import { proposeSmokeComment } from './batch-901-proposal.mjs';
 import approved011 from '../requests/assignment011-approval.json';
 import { proposeAssignment011 } from './assignment011-proposal.mjs';
 import approved902 from '../requests/batch-902-approval.json';
-const approvalFor = id => { if(id==='902')return approved902; if (id === '011') return approved011; if (id === '900') return approved900; if (id === '901') return approved901; throw Error('Unapproved batch'); };
+const approvedBatches = new Map([approved900, approved901, approved011, approved902].map(manifest => [manifest.batchId, manifest]));
+const approvalFor = id => { const approved = approvedBatches.get(id); if (!approved) throw Error('Unapproved batch'); return approved; };
 import { validateIntake } from '../dynamic-intake.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
@@ -61,8 +62,7 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
 
 export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
-    if (this.env.WORKERS_FREE_CONFIRMED !== '1' ||
-        !['alpha-v2-activation-900-v1','alpha-v2-activation-901-v1','alpha-v2-activation-011-v1','alpha-v2-activation-902-v1'].includes(event.instanceId)) throw Error('Activation invocation rejected');
+    if (this.env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
     const approved = approvalFor(manifest.batchId);
     if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
