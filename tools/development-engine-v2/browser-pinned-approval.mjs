@@ -9,7 +9,7 @@ export async function browserPinnedApproval(batchId, trustedCheckout) {
     const value = execFileSync('git',['show',commit+':'+path],{
       cwd:trustedCheckout,encoding:'utf8',maxBuffer:4*1024*1024
     });
-    return JSON.parse(value);
+    return {commit,manifest:JSON.parse(value)};
   });
   return read(batchId);
 }
