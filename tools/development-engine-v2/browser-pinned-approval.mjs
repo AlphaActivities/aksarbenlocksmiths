@@ -4,7 +4,8 @@ import {pinnedApprovalCommits} from './trusted-runtime/pinned-approval-commits.m
 
 // Run from independently pinned functional checkout, not the candidate checkout.
 export async function browserPinnedApproval(batchId, trustedCheckout) {
-  const read = createPinnedApprovalReader(pinnedApprovalCommits, async ({commit,path}) => {
+  const approvedSnapshot = Object.freeze({...pinnedApprovalCommits});
+  const read = createPinnedApprovalReader(approvedSnapshot, async ({commit,path}) => {
     const value = execFileSync('git',['show',commit+':'+path],{
       cwd:trustedCheckout,encoding:'utf8',maxBuffer:4*1024*1024
     });
