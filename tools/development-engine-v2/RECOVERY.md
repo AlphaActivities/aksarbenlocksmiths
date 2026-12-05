@@ -231,3 +231,12 @@ References:
 https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments
 https://developers.cloudflare.com/workers/configuration/secrets/
 https://developers.cloudflare.com/fundamentals/api/get-started/create-token/
+
+
+## December 5 signer environment smoke
+
+Dedicated public signer repo: `AlphaActivities/alpha-v2-independent-signer`. GitHub REST confirms environment `alpha-v2-signing` (ID `29712493640`), required reviewer `AlphaActivities`, `can_admins_bypass: false`, and the single allowed branch `main` (policy `69682388`). Prevent self-review is off. Main ruleset `28835341` requires pull requests and approval of the latest push by a different person.
+
+The harmless fixture workflow was installed on `qa/signer-environment-smoke` in commit `df5bbd9673196da76cb0979a2f58eddd9d34e672` and proposed for main via PR `https://github.com/AlphaActivities/alpha-v2-independent-signer/pull/1`. Push-triggered run `47576594447`, job `145851191451`, was denied by GitHub specifically because the QA branch is not permitted in this environment. No job steps ran. The workflow uses no token permissions and emits presence only, with no secret value or signing operation.
+
+Pending: a reviewer other than the latest pusher must approve the PR before it is merged through the existing branch rule. Owner must set a disposable, noncredential value in environment secret `ALPHA_V2_SIGNER_SMOKE_SENTINEL`. The main push will launch the smoke; verify it waits for environment review, the bypass setting remains disabled, and after operator approval the presence-only step succeeds. Delete the disposable fixture afterward. Live approval and live administrator-bypass behavior are not yet tested; the saved bypass configuration is verified. No private signing key was generated or installed. The signed-in browser session was not accessible to this turn and no environment secret administration tool was available. The broad connector still has access to the signer repository, so this smoke is not evidence that all automation principals are excluded; verify the executor installation scope before permanent provisioning.
