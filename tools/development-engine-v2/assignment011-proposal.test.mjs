@@ -27,3 +27,6 @@ test('shared executor passes only present authorized source to proposal',async()
  }}}),e=>e===stop);
  assert.equal(reached,true);
 });
+
+test('accepts exact JSON fence',async()=>{const edits=[{before:'await worker.ready',after:'await boundedReady(worker.ready)'}];const ai={run:async()=>({response:'\x60\x60\x60json\n'+JSON.stringify({edits})+'\n\x60\x60\x60'})};assert.deepEqual(await proposeAssignment011({...input,ai}),{base,edits:edits.map(e=>({...e,path}))});});
+test('rejects prose around JSON fence',async()=>{const ai={run:async()=>({response:'Here is JSON:\n\x60\x60\x60json\n{}\n\x60\x60\x60'})};await assert.rejects(proposeAssignment011({...input,ai}));});
