@@ -3,7 +3,8 @@ const repo='/repos/AlphaActivities/aksarbenlocksmiths';
 const branch='preview/cloudflare',path='src/admin/Settings.tsx';
 const sha=/^[a-f0-9]{40}$/;
 export async function publishDynamicStaging({request,approved,base,candidate,receipt,verifyAcceptance,verifyGuards}){
- if(approved?.batchId!=='011'||approved.client!=='mike'||approved.policy?.productionAllowed!==false||approved.policy?.stagingOnlyAfterTests!==true||receipt?.position!==1||receipt.base!==base||!sha.test(base)||!sha.test(receipt.sha??'')||Object.keys(candidate??{}).join(',')!==path)throw Error('Staging scope rejected');
+ if(!['011','902'].includes(approved?.batchId)||approved.client!=='mike'||approved.policy?.productionAllowed!==false||approved.policy?.stagingOnlyAfterTests!==true||receipt?.position!==1||receipt.base!==base||!sha.test(base)||!sha.test(receipt.sha??'')||Object.keys(candidate??{}).join(',')!==path)throw Error('Staging scope rejected');
+ if(approved.batchId==='902'&&base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf')throw Error('Batch 902 base rejected');
  const digest=await pilotCandidateDigest(candidate);
  if(receipt.digest!==digest||receipt.passed!==true)throw Error('Exact candidate required');
  await verifyGuards();
