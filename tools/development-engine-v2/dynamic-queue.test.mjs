@@ -12,3 +12,29 @@ test('reject out of range',async()=>{const {queue,calls}=fixture([]);await asser
 test('finish verified claim',async()=>{const {queue}=fixture([{accepted:true}]);await queue.finish({batchId:'002',client:'mike',position:1,lease:'lease'},{status:'verified',evidence:'receipt'})});
 test('reject missing evidence',async()=>{const {queue,calls}=fixture([]);await assert.rejects(queue.finish({batchId:'002',client:'mike',position:1,lease:'lease'},{status:'verified',evidence:''}));assert.equal(calls.length,0)});
 test('reject stale completion',async()=>{const {queue}=fixture([{accepted:false}]);await assert.rejects(queue.finish({batchId:'002',client:'mike',position:1,lease:'lease'},{status:'verified',evidence:'receipt'}))});
+
+test('repeated identical submission does not claim or finish',async()=>{
+ const {queue,calls}=fixture([{accepted:true}]);
+ await queue.submit(manifest);await queue.submit(structuredClone(manifest));
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(c=>c.query.includes('dynamic_submit')));
+ assert.deepEqual(calls[0].values,calls[1].values);
+});
+test('duplicate claimant cannot acquire an already claimed position',async()=>{
+ let claimed=false;
+ const sql=async(strings,...values)=>{
+  assert.ok(strings.join('?').includes('dynamic_claim'));
+  if(claimed)return [];
+  claimed=true;return [{batch_id:'002',task_position:1,lease:'first-lease'}];
+ };
+ sql.begin=async fn=>fn(sql);
+ const queue=dynamicQueue(sql,manifest);
+ const results=await Promise.all([queue.claimExpected(1),queue.claimExpected(1)]);
+ assert.equal(results.filter(Boolean).length,1);
+ assert.equal(results.find(Boolean).lease,'first-lease');
+});
+test('changed objective cannot reuse an approved batch identifier',async()=>{
+ const {queue,calls}=fixture([{accepted:true}]);
+ const changed=structuredClone(manifest);changed.tasks[0].objective='Different objective';
+ await assert.rejects(queue.submit(changed));assert.equal(calls.length,0);
+});
