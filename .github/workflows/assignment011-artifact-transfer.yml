@@ -1,0 +1,20 @@
+name: Assignment 011 artifact transfer
+on:
+  push:
+    branches: [qa/alpha-v2-assignment011]
+    paths: [.github/workflows/assignment011-artifact-transfer.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Retrieve exact existing archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/AlphaActivities/aksarbenlocksmiths/actions/artifacts/15808885448/zip > artifact.zip
+          echo 'c6d1adaf490e245e03a7c2815d888eb6badc93789ca431968b57ce77b308420b  artifact.zip' | sha256sum -c -
+          base64 -w 120 artifact.zip | sed 's/^/ALPHA_ARCHIVE_CHUNK:/'
