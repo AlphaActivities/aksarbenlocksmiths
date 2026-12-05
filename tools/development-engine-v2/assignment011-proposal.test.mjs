@@ -22,3 +22,5 @@ test('shared executor reaches proposal',async()=>{const approved=JSON.parse(read
 const execute=ready=>{const js=readinessRepair(params.timeoutMs,params.message).replace(': ReturnType<typeof setTimeout> | undefined','').replace('Promise<never>','Promise');return new (Object.getPrototypeOf(async function(){}).constructor)('navigator',js+'return registration;')({serviceWorker:{ready}});};
 test('healthy readiness resolves',async()=>assert.equal(await execute(Promise.resolve('registration')),'registration'));
 test('stalled readiness actually rejects',async()=>assert.rejects(execute(new Promise(()=>{})),/timed out/));
+
+test('accepts structured inference response',()=>proposeAssignment011({...input,ai:{run:async()=>({response:params})}}));
