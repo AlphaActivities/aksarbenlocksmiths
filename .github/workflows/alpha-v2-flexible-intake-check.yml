@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tools/development-engine-v2/dynamic-intake.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-approval-registry.test.mjs tools/development-engine-v2/trusted-runtime/pinned-approval-reader.test.mjs tools/development-engine-v2/trusted-runtime/reusable-approval-reader.test.mjs tools/development-engine-v2/trusted-runtime/signed-approval-entry.test.mjs tools/development-engine-v2/trusted-runtime/signed-reusable-approval.test.mjs tools/development-engine-v2/trusted-runtime/approval-signing.test.mjs
+      - run: node --test tools/development-engine-v2/dynamic-intake.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-approval-registry.test.mjs tools/development-engine-v2/trusted-runtime/pinned-approval-reader.test.mjs tools/development-engine-v2/trusted-runtime/reusable-approval-reader.test.mjs tools/development-engine-v2/trusted-runtime/signed-approval-entry.test.mjs tools/development-engine-v2/trusted-runtime/signed-reusable-approval.test.mjs tools/development-engine-v2/trusted-runtime/approval-signing.test.mjs tools/development-engine-v2/trusted-runtime/github-signed-registry.test.mjs
       - name: Compile integrated Worker without deployment
         working-directory: tools/development-engine-v2/trusted-runtime
         run: |
