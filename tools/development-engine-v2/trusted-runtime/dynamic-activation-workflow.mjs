@@ -22,7 +22,7 @@ async function approvalFor(env,id) {
     withMikeGitHubInstallation(env, async request => {
       const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + commit);
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned approval unavailable');
-      return JSON.parse(Buffer.from(file.content,'base64').toString('utf8'));
+      return {commit,manifest:JSON.parse(Buffer.from(file.content,'base64').toString('utf8'))};
     }));
   const {manifest} = await read(id);
   for (const task of manifest.tasks) {
