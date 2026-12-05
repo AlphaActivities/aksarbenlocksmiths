@@ -51,6 +51,39 @@ jobs:
             if not exists(select 1 from engine_v2.dynamic_claim('002',2)) then raise exception 'next claim'; end if;
           end $$;
           SQL
+      - name: Verify 300 sequential claims and duplicate recovery in disposable Postgres
+        env:
+          PGPASSWORD: local-test-only
+        run: |
+          node --test tools/development-engine-v2/trusted-runtime/dynamic-approval-registry.test.mjs
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          insert into engine_v2.dynamic_batches values ('300','{"fixture":true}');
+          insert into engine_v2.dynamic_tasks(batch_id,task_position,dependencies)
+          select '300',i,case when i=1 then '{}'::integer[] else array[i-1] end from generate_series(1,300) i;
+          set role alpha_v2_runner;
+          do $$ declare p integer; l uuid; proof text; begin
+            if not engine_v2.dynamic_submit('300','{"fixture":true}')
+              or engine_v2.dynamic_submit('300','{"fixture":false}') then raise exception 'manifest authorization'; end if;
+            for p in 1..300 loop
+              if p < 300 and exists(select 1 from engine_v2.dynamic_claim('300',p+1)) then
+                raise exception 'out of order: %',p+1;
+              end if;
+              select lease into l from engine_v2.dynamic_claim('300',p);
+              if l is null then raise exception 'missing lease: %',p; end if;
+              proof := 'synthetic receipt ' || p;
+              if not engine_v2.dynamic_finish('300',p,l,'verified',proof) then raise exception 'finish: %',p; end if;
+              if exists(select 1 from engine_v2.dynamic_claim('300',p))
+                or not exists(select 1 from engine_v2.dynamic_verified('300',p) where evidence=proof) then
+                raise exception 'duplicate recovery: %',p;
+              end if;
+            end loop;
+          end $$;
+          reset role;
+          do $$ begin
+            if (select count(*) from engine_v2.dynamic_tasks where batch_id='300' and status='verified' and lease is null)<>300
+              then raise exception 'expected 300 verified positions'; end if;
+          end $$;
+          SQL
       - name: Build recovery executor without deploying
         working-directory: tools/development-engine-v2/trusted-runtime
         run: |
