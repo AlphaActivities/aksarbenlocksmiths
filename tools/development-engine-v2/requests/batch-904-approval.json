@@ -12,8 +12,8 @@
   "tasks": [
     {
       "position": 1,
-      "objective": "Improve the notification enrollment button visual prominence using only a static inline style on its opening tag. Preserve the existing disabled expression and click handler verbatim. No other changes.",
-      "acceptance": "At 390, 820 and 1440 pixels the button has minimum height 48px, font weight at least 700, and remains fully visible without horizontal overflow. Existing healthy and pending-worker regression tests must pass. Quarantine only.",
+      "objective": "Improve the notification enrollment button visual prominence using only a static inline style on its opening tag. Preserve the existing disabled expression and click handler verbatim. No other changes. The generated JSX must use style={{minHeight: 48, fontWeight: 700}} directly before disabled on the same button, and must not change the existing disabled expression or onClick handler.",
+      "acceptance": "At 390, 820 and 1440 pixels the button has minimum height 48px, font weight at least 700, and remains fully visible without horizontal overflow. Existing healthy and pending-worker regression tests must pass. Quarantine only. Exact style properties and preserved handler are independently validated.",
       "dependsOn": [],
       "execution": {
         "mode": "scoped-ai-anchor",
