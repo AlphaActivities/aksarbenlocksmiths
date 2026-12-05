@@ -19,7 +19,13 @@ const status={context:'alpha-v2/mike-private-staging',creator:{login:'github-act
 test('pending receipt',async()=>assert.deepEqual(await readStagingReceipt(async()=>[],commit),{state:'pending'}));
 test('reject failed receipt',()=>assert.rejects(readStagingReceipt(async()=>[{...status,state:'failure'}],commit)));
 test('ignore spoofed receipt',async()=>assert.deepEqual(await readStagingReceipt(async()=>[{...status,creator:{login:'other'}}],commit),{state:'pending'}));
-test('verify exact staging receipt',async()=>assert.equal((await readStagingReceipt(async()=>[status],commit)).runId,123));
+const run={id:123,status:'completed',head_sha:commit,head_branch:'preview/cloudflare',path:'.github/workflows/cloudflare-staging.yml',event:'push',conclusion:'success',repository:{full_name:'AlphaActivities/aksarbenlocksmiths'}};
+const receiptRequest=override=>async p=>p.includes('/actions/runs/')?{...run,...override}:[status];
+test('verify exact staging receipt',async()=>assert.equal((await readStagingReceipt(receiptRequest({}),commit)).runId,123));
+test('reject wrong workflow',()=>assert.rejects(readStagingReceipt(receiptRequest({path:'.github/workflows/other.yml'}),commit)));
+test('reject wrong commit',()=>assert.rejects(readStagingReceipt(receiptRequest({head_sha:base}),commit)));
+test('reject unsuccessful run',()=>assert.rejects(readStagingReceipt(receiptRequest({conclusion:'failure'}),commit)));
+test('wait for incomplete run',async()=>assert.deepEqual(await readStagingReceipt(receiptRequest({status:'in_progress'}),commit),{state:'pending'}));
 
 test('durable polling waits then verifies',async()=>{let n=0,sleeps=0;const step={do:async(_,opts,fn)=>fn(),sleep:async()=>{sleeps++;}};const result=await awaitStagingReceipt({step,commit,prefix:'test',poll:async()=>++n===2?{state:'verified',sha:commit}:{state:'pending'}});assert.equal(result.sha,commit);assert.equal(sleeps,1);});
 test('polling rejects wrong commit',()=>assert.rejects(awaitStagingReceipt({step:{do:async(_,opts,fn)=>fn()},commit,prefix:'test',poll:async()=>({state:'verified',sha:base})})));
