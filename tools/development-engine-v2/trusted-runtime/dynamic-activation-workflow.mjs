@@ -11,6 +11,7 @@ import approved903 from '../requests/batch-903-approval.json';
 const approvedBatches = new Map([approved900, approved901, approved011, approved902, approved903].map(manifest => [manifest.batchId, manifest]));
 const approvalFor = id => { const approved = approvedBatches.get(id); if (!approved) throw Error('Unapproved batch'); return approved; };
 import { validateIntake } from '../dynamic-intake.mjs';
+import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
@@ -28,8 +29,9 @@ const reviewed = {
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
-  readSource(batchId) {
-    const sourceBase=['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base;
+  readSource(batchId,position) {
+    const plan=approvedPatchForTask(approvalFor(batchId),position);
+    const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
     return withMikeGitHubInstallation(this.env, async request => {
       const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + sourceBase);
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned source unavailable');
@@ -90,8 +92,9 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request, manifest.batchId) },
       ports: {
-        readDevelopment: () => git.readSource(manifest.batchId),
+        readDevelopment: () => git.readSource(manifest.batchId,position),
         propose: ({ base, files }) => {
+          if (approvedPatchForTask(approved,position)) return approvedPatchProposal({approved,position,base,files});
           if (manifest.batchId === '011') return proposeAssignment011({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           const source = files[path];
