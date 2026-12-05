@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {executeDynamicCandidate} from './trusted-runtime/dynamic-candidate.mjs';
+const approved=JSON.parse(readFileSync(new URL('./requests/batch-902-approval.json',import.meta.url),'utf8'));
+const base='8933908a8e6e7e72982985b4efb07d1fb1842eaf',path='src/admin/Settings.tsx',source='export const fixture = true;\n',suffix='\n// Alpha V2 staging validation 902.\n';
+const stop=new Error('acceptance reached');
+const run=(after,sha=base)=>executeDynamicCandidate({manifest:approved,approved,position:1,base:sha,files:{[path]:source},ports:{propose:async()=>({base:sha,edits:[{path,before:source,after}]}),testCandidate:async()=>{throw stop;}}});
+test('exact comment reaches acceptance',()=>assert.rejects(run(source+suffix),e=>e===stop));
+test('functional modification rejected',()=>assert.rejects(run(source.replace('true','false')+suffix),/exact comment scope rejected/));
+test('wrong source rejected',()=>assert.rejects(run(source+suffix,'a'.repeat(40)),/exact comment scope rejected/));
+test('different comment rejected',()=>assert.rejects(run(source+'\n// other\n'),/exact comment scope rejected/));
