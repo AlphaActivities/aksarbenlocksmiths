@@ -23,3 +23,5 @@ jobs:
           ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=trusted-bundle.mjs
           node --check trusted-bundle.mjs
           node --test dynamic-assignment.test.mjs dynamic-approval-registry.test.mjs pinned-approval-reader.test.mjs
+      - name: Verify independent browser authorization rejects unregistered requests
+        run: node --test tools/development-engine-v2/browser-pinned-approval.test.mjs
