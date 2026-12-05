@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3cf6db7244e009fc86c8ae164e52f965a4534b98
+          ref: 72f260bcb3df49bacc14f605df5f2f731bc453c5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -24,7 +24,7 @@ jobs:
           npm ci --no-audit --no-fund
           ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=trusted-bundle.mjs
           node --check trusted-bundle.mjs
-          echo "3a6d8812fe62dfd5649c9cc312c0bd4d300fe638284ff18eba4e627b83a92b33  trusted-bundle.mjs" | sha256sum -c -
+          echo "f187b08a489001920de1b1dfbbc28fd1c5ee572c3dcd15c0acb2d34e702e521e  trusted-bundle.mjs" | sha256sum -c -
       - name: Create unreferenced Git blob for authenticated connector handoff
         env:
           GH_TOKEN: ${{ github.token }}
