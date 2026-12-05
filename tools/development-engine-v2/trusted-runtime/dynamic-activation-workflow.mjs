@@ -6,7 +6,8 @@ import approved901 from '../requests/batch-901-approval.json';
 import { proposeSmokeComment } from './batch-901-proposal.mjs';
 import approved011 from '../requests/assignment011-approval.json';
 import { proposeAssignment011 } from './assignment011-proposal.mjs';
-const approvalFor = id => { if (id === '011') return approved011; if (id === '900') return approved900; if (id === '901') return approved901; throw Error('Unapproved batch'); };
+import approved902 from '../requests/batch-902-approval.json';
+const approvalFor = id => { if(id==='902')return approved902; if (id === '011') return approved011; if (id === '900') return approved900; if (id === '901') return approved901; throw Error('Unapproved batch'); };
 import { validateIntake } from '../dynamic-intake.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
@@ -25,22 +26,23 @@ const reviewed = {
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
-  readSource() {
+  readSource(batchId) {
+    const sourceBase=batchId==='902'?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base;
     return withMikeGitHubInstallation(this.env, async request => {
-      const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + base);
+      const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + sourceBase);
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned source unavailable');
-      return { sha: base, files: { [path]: Buffer.from(file.content, 'base64').toString('utf8') } };
+      return { sha: sourceBase, files: { [path]: Buffer.from(file.content, 'base64').toString('utf8') } };
     });
   }
 
   submit(envelope) { return scopedDynamicGitHub(this.env, approvalFor(envelope.batchId), reviewed).submit(envelope); }
   poll(request, batchId) { return scopedDynamicGitHub(this.env, approvalFor(batchId), reviewed).poll(request); }
 
-  publishStaging(input) {
+  publishStaging(input,batchId) {
     return withMikeGitHubInstallation(this.env, request => publishDynamicStaging({
-      ...input, request, approved: approved011,
+      ...input, request, approved: approvalFor(batchId),
       verifyGuards: () => verifyMikeProductionGuards(request, this.env.GITHUB_APP_ID, reviewed),
-      verifyAcceptance: proof => this.poll(proof, '011')
+      verifyAcceptance: proof => this.poll(proof, batchId)
     }));
   }
   stagingReceipt(commit) {
@@ -60,7 +62,7 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
 export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1' ||
-        !['alpha-v2-activation-900-v1','alpha-v2-activation-901-v1','alpha-v2-activation-011-v1'].includes(event.instanceId)) throw Error('Activation invocation rejected');
+        !['alpha-v2-activation-900-v1','alpha-v2-activation-901-v1','alpha-v2-activation-011-v1','alpha-v2-activation-902-v1'].includes(event.instanceId)) throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
     const approved = approvalFor(manifest.batchId);
     if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
@@ -84,18 +86,18 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request, manifest.batchId) },
       ports: {
-        readDevelopment: () => git.readSource(),
+        readDevelopment: () => git.readSource(manifest.batchId),
         propose: ({ base, files }) => {
           if (manifest.batchId === '011') return proposeAssignment011({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           const source = files[path];
           // Use a short unique anchor to stay within the shared proposal limits.
           const tail = source.slice(-256);
-          return { base, edits: [{ path, before: tail, after: tail + comment }] };
+          return { base, edits: [{ path, before: tail, after: tail + (manifest.batchId==='902'?'\n// Alpha V2 staging validation 902.\n':comment) }] };
         },
         publishAccepted: input => git.confirm(input, manifest.batchId),
-        publishStaging: manifest.batchId === '011' ? input => git.publishStaging(input) : undefined,
-        awaitStaging: manifest.batchId === '011' ? commit => awaitStagingReceipt({step,commit,prefix:'batch-011-position-1',poll:sha=>git.stagingReceipt(sha)}) : undefined
+        publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
+        awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-1',poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
     });
   }
