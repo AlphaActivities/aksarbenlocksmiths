@@ -14,6 +14,7 @@ import approved904 from '../requests/batch-904-approval.json';
 import approved905 from '../requests/batch-905-approval.json';
 const approvedBatches = new Map([approved900, approved901, approved011, approved902, approved903, approved904, approved905].map(manifest => [manifest.batchId, manifest]));
 import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
+import { assertExactApproval } from './dynamic-approval-registry.mjs';
 import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
 async function approvalFor(env,id) {
   const legacy = approvedBatches.get(id);
@@ -102,6 +103,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId));
     if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
     validateIntake(manifest, approved);
+    if (!approvedBatches.has(manifest.batchId)) assertExactApproval(manifest, approved);
     if(manifest.batchId==='002')requireBatch002ReleaseReady(manifest,approved);
 
     const useQueue = async operation => {
