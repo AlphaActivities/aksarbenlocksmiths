@@ -17,7 +17,8 @@ export function validateIntake(input, approved) {
         typeof t.acceptance !== 'string' || !t.acceptance.trim() || t.acceptance !== a.acceptance ||
         !Array.isArray(t.dependsOn) || t.dependsOn.some(d=>!Number.isInteger(d)||d<1||d>i) ||
         JSON.stringify(t.dependsOn)!==JSON.stringify(a.dependsOn) ||
-        JSON.stringify(t.execution)!==JSON.stringify(a.execution)) throw Error('Unapproved task');
+        JSON.stringify(t.execution)!==JSON.stringify(a.execution) ||
+        JSON.stringify(t.assignmentId)!==JSON.stringify(a.assignmentId)) throw Error('Unapproved task');
   }
   return true;
 }
