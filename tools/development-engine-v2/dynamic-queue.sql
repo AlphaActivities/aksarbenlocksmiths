@@ -38,3 +38,13 @@ returns boolean language sql security definer set search_path=pg_catalog as $$
 $$;
 revoke all on function engine_v2.dynamic_submit(text,jsonb),engine_v2.dynamic_claim(text,integer),engine_v2.dynamic_finish(text,integer,uuid,text,text) from public,anon,authenticated;
 grant execute on function engine_v2.dynamic_submit(text,jsonb),engine_v2.dynamic_claim(text,integer),engine_v2.dynamic_finish(text,integer,uuid,text,text) to alpha_v2_runner;
+
+-- Read only verified receipts, never expose active leases.
+create function engine_v2.dynamic_verified(p_id text,p_position integer)
+returns table(batch_id text,task_position integer,evidence text)
+language sql security definer set search_path=pg_catalog as $$
+ select t.batch_id,t.task_position,t.evidence from engine_v2.dynamic_tasks t
+ where t.batch_id=p_id and t.task_position=p_position and t.status='verified' and t.lease is null
+$$;
+revoke all on function engine_v2.dynamic_verified(text,integer) from public,anon,authenticated;
+grant execute on function engine_v2.dynamic_verified(text,integer) to alpha_v2_runner;
