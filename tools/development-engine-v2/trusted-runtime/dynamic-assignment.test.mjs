@@ -7,3 +7,37 @@ test('ordered verified execution',async()=>{const f=fixture();assert.equal((awai
 for(const [name,change] of Object.entries({unapproved:f=>f.manifest.tasks[0].objective='other',unavailable:f=>f.queue.claimExpected=async()=>null,source:f=>f.ports.readDevelopment=async()=>{throw Error('source')},proposal:f=>f.ports.propose=async()=>{throw Error('proposal')},acceptance:f=>f.transport.poll=async()=>({state:'failed'})})){test('stop before publish '+name,async()=>{const f=fixture();change(f);await assert.rejects(runDynamicAssignment(f));assert.ok(!f.calls.includes('publish'));assert.ok(!f.calls.includes('finish'))})}
 test('unverified publication cannot finish',async()=>{const f=fixture();f.ports.publishAccepted=async()=>({verified:false});await assert.rejects(runDynamicAssignment(f));assert.ok(!f.calls.includes('finish'))});
 test('wrong publication digest cannot finish',async()=>{const f=fixture();f.ports.publishAccepted=async()=>({verified:true,digest:'wrong',sha:base});await assert.rejects(runDynamicAssignment(f));assert.ok(!f.calls.includes('finish'))});
+
+function recoveryFixture(){
+ const f=fixture(), saved={runId:1,requestSha:'b'.repeat(40),base,sha:'b'.repeat(40),digest:'d'.repeat(64)};
+ f.queue.claimExpected=async()=>null;f.queue.readVerified=async()=>saved;
+ f.transport.submit=async()=>{throw Error('Duplicate submit')};
+ f.ports.readDevelopment=async()=>{throw Error('Duplicate source read')};
+ f.ports.propose=async()=>{throw Error('Duplicate proposal')};
+ f.ports.publishAccepted=async()=>{throw Error('Duplicate publication')};
+ f.queue.finish=async()=>{throw Error('Duplicate finish')};
+ return {f,saved};
+}
+test('recover verified assignment without repeating writes',async()=>{
+ const {f,saved}=recoveryFixture();
+ assert.deepEqual(await runDynamicAssignment(f),{status:'verified',position:1,sha:saved.sha});
+ assert.deepEqual(f.calls,['batch-002-position-1-claim','batch-002-position-1-read-verified','batch-002-position-1-recheck-verified']);
+});
+for(const [name,change] of Object.entries({
+ missing:({f})=>f.queue.readVerified=async()=>null,
+ malformed:({saved})=>saved.digest='invalid',
+ wrongRun:({saved})=>saved.runId=2,
+ pending:({f})=>f.transport.poll=async()=>({state:'pending'}),
+ failed:({f})=>f.transport.poll=async()=>({state:'failed'}),
+ wrongPublication:({saved})=>saved.sha='c'.repeat(40),
+ missingStaging:({f})=>f.ports.publishStaging=async()=>{}
+})){test('reject recovery '+name,async()=>{const x=recoveryFixture();change(x);await assert.rejects(runDynamicAssignment(x.f))})}
+test('recover staging only with independent matching receipt',async()=>{
+ const {f,saved}=recoveryFixture();saved.staging={state:'verified',sha:'e'.repeat(40)};
+ f.ports.publishStaging=async()=>{throw Error('Duplicate staging')};
+ f.ports.awaitStaging=async()=>{throw Error('Duplicate staging wait')};
+ f.ports.readStagingReceipt=async()=>saved.staging;
+ assert.equal((await runDynamicAssignment(f)).sha,saved.staging.sha);
+ f.ports.readStagingReceipt=async()=>({state:'verified',sha:base});
+ await assert.rejects(runDynamicAssignment(f));
+});
