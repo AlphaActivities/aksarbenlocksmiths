@@ -7,7 +7,8 @@ import { proposeSmokeComment } from './batch-901-proposal.mjs';
 import approved011 from '../requests/assignment011-approval.json';
 import { proposeAssignment011 } from './assignment011-proposal.mjs';
 import approved902 from '../requests/batch-902-approval.json';
-const approvedBatches = new Map([approved900, approved901, approved011, approved902].map(manifest => [manifest.batchId, manifest]));
+import approved903 from '../requests/batch-903-approval.json';
+const approvedBatches = new Map([approved900, approved901, approved011, approved902, approved903].map(manifest => [manifest.batchId, manifest]));
 const approvalFor = id => { const approved = approvedBatches.get(id); if (!approved) throw Error('Unapproved batch'); return approved; };
 import { validateIntake } from '../dynamic-intake.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
@@ -28,7 +29,7 @@ const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' }
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
   readSource(batchId) {
-    const sourceBase=batchId==='902'?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base;
+    const sourceBase=['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base;
     return withMikeGitHubInstallation(this.env, async request => {
       const file = await request('/repos/AlphaActivities/aksarbenlocksmiths/contents/' + path + '?ref=' + sourceBase);
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned source unavailable');
@@ -96,7 +97,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           const source = files[path];
           // Use a short unique anchor to stay within the shared proposal limits.
           const tail = source.slice(-256);
-          return { base, edits: [{ path, before: tail, after: tail + (manifest.batchId==='902'?'\n// Alpha V2 staging validation 902.\n':comment) }] };
+          return { base, edits: [{ path, before: tail, after: tail + (manifest.batchId==='903'?'\n// Alpha V2 isolated sequential validation 903 position '+position+'.\n':manifest.batchId==='902'?'\n// Alpha V2 staging validation 902.\n':comment) }] };
         },
         publishAccepted: input => git.confirm(input, manifest.batchId),
         publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
