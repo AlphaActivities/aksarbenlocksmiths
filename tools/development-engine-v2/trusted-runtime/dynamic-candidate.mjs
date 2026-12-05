@@ -12,7 +12,10 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  const output=applyProposal(files,proposal,base);
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
- assertAssignment011Candidate({base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate});
+ if(approved.batchId==='902'){
+ const path='src/admin/Settings.tsx';
+ if(base!=='8933908a8e6e7e72982985b4efb07d1fb1842eaf'||Object.keys(candidate).join(',')!==path||candidate[path]!==files[path]+'\n// Alpha V2 staging validation 902.\n')throw Error('Batch 902 exact comment scope rejected');
+ }else assertAssignment011Candidate({base,expectedBase:'6a0fd394602146f3de79e955143d5b39c0c14a5b',candidate});
  const digest=await pilotCandidateDigest(candidate);
  const receipt=await ports.testCandidate({position,base,candidate,digest});
  if(receipt?.passed!==true||receipt.digest!==digest||receipt.base!==base||receipt.position!==position||!sha(receipt.sha)||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||JSON.stringify(receipt.widths)!=='[390,820,1440]'||receipt.notificationsPassed!==true||!receipt.evidence)throw Error('Candidate acceptance rejected');
