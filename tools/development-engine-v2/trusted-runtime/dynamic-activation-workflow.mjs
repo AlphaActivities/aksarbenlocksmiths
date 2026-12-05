@@ -13,6 +13,7 @@ import approved903 from '../requests/batch-903-approval.json';
 import approved904 from '../requests/batch-904-approval.json';
 import approved905 from '../requests/batch-905-approval.json';
 const approvedBatches = new Map([approved900, approved901, approved011, approved902, approved903, approved904, approved905].map(manifest => [manifest.batchId, manifest]));
+import {createGitHubSignedRegistry} from './github-signed-registry.mjs';
 import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
 import { assertExactApproval } from './dynamic-approval-registry.mjs';
 import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
@@ -25,7 +26,15 @@ async function approvalFor(env,id) {
       if (file.type !== 'file' || file.encoding !== 'base64') throw Error('Pinned approval unavailable');
       return {commit,manifest:JSON.parse(Buffer.from(file.content,'base64').toString('utf8'))};
     }));
-  const {manifest} = await read(id);
+  const signedRead = () => {
+    if (!env.ALPHA_APPROVAL_PUBLIC_KEY) throw Error('Independent approval key not configured');
+    return createGitHubSignedRegistry({
+      publicKey:env.ALPHA_APPROVAL_PUBLIC_KEY,
+      readContents:({repository,path,ref})=>withMikeGitHubInstallation(env,request=>
+        request('/repos/'+repository+'/contents/'+path+'?ref='+encodeURIComponent(ref)))
+    })(id);
+  };
+  const {manifest} = await (Object.hasOwn(pinnedApprovalCommits,id) ? read(id) : signedRead());
   for (const task of manifest.tasks) {
     if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
     else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
