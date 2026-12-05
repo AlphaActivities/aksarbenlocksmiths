@@ -74,3 +74,15 @@ test('independent browser receipt is still mandatory after AI candidate validati
  ports.testCandidate=async()=>({passed:false});
  await assert.rejects(executeDynamicCandidate({manifest:structuredClone(approved),approved,position:1,base,files:{[path]:source},ports}),/acceptance rejected/);
 });
+
+import approval904 from './requests/batch-904-approval.json' with {type:'json'};
+test('Batch 904 is a pinned independently approved AI styling task',()=>{
+ const plan=approvedAnchorForTask(approval904,1);
+ assert.equal(plan.base,'96ffd7b688db135e916e13b51918e625183147c6');
+ assert.equal(plan.path,'src/admin/Settings.tsx');
+ assert(plan.anchor.includes('onClick={() => {'));
+ assert.equal(validateIntake(structuredClone(approval904),approval904),true);
+ const replacement=plan.anchor.replace('<button disabled=','<button style={{minHeight: 48, fontWeight: 700}} disabled=');
+ const source='start\n'+plan.anchor+'\nfinish';
+ assert.equal(assertScopedAnchorCandidate({approved:approval904,position:1,base:plan.base,files:{[plan.path]:source},candidate:{[plan.path]:source.replace(plan.anchor,replacement)}}),true);
+});
