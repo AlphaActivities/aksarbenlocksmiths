@@ -51,3 +51,18 @@ jobs:
             if not exists(select 1 from engine_v2.dynamic_claim('002',2)) then raise exception 'next claim'; end if;
           end $$;
           SQL
+      - name: Build recovery executor without deploying
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=trusted-bundle.mjs
+          node --check trusted-bundle.mjs
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const source = readFileSync('trusted-bundle.mjs', 'utf8'); for (const name of ['PilotBatchWorkflow', 'PilotGitHubOperations', 'DynamicActivationWorkflow', 'DynamicActivationOperations']) if (!new RegExp(' as ' + name + '(?:,|})').test(source)) throw Error('Missing Worker export: ' + name)"
+          sha256sum trusted-bundle.mjs > trusted-bundle.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-recovery-private-bundle
+          path: |
+            tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs
+            tools/development-engine-v2/trusted-runtime/trusted-bundle.sha256
+          retention-days: 1
