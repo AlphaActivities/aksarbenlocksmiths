@@ -1,0 +1,36 @@
+{
+  "batchId": "905",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Give the enrollment button a dedicated class c1-enrollment-action and update its existing CSS rule to target that class and provide a 48px minimum touch height. Preserve the disabled expression, click handler, palette, border and weight. No other changes.",
+      "acceptance": "Independent browser checks at 390, 820 and 1440 pixels verify the dedicated class, minimum 48px height and existing healthy and pending-worker notification behavior. Quarantine only.",
+      "dependsOn": [],
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "targets": [
+          {
+            "path": "src/admin/Settings.tsx",
+            "anchor": "<button disabled={registrationPending || busy || !supported || permission === \"denied\" || !data.push_enabled} onClick={() => {",
+            "maxReplacementChars": 300
+          },
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-settings .c1-device-settings .c1-actions > button:first-of-type { border: 2px solid currentColor; border-radius: 10px; font-weight: 700; min-height: 44px; }",
+            "maxReplacementChars": 400
+          }
+        ]
+      }
+    }
+  ]
+}
