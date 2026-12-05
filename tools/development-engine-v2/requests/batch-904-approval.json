@@ -1,0 +1,27 @@
+{
+  "batchId": "904",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "objective": "Improve the notification enrollment button visual prominence using only a static inline style on its opening tag. Preserve the existing disabled expression and click handler verbatim. No other changes.",
+      "acceptance": "At 390, 820 and 1440 pixels the button has minimum height 48px, font weight at least 700, and remains fully visible without horizontal overflow. Existing healthy and pending-worker regression tests must pass. Quarantine only.",
+      "dependsOn": [],
+      "execution": {
+        "mode": "scoped-ai-anchor",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "path": "src/admin/Settings.tsx",
+        "anchor": "<button disabled={registrationPending || busy || !supported || permission === \"denied\" || !data.push_enabled} onClick={() => {",
+        "maxReplacementChars": 500
+      }
+    }
+  ]
+}
