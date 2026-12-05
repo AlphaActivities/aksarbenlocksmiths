@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publishDynamicStaging,readStagingReceipt} from './trusted-runtime/dynamic-staging.mjs';
+import {publishDynamicStaging,readStagingReceipt,awaitStagingReceipt} from './trusted-runtime/dynamic-staging.mjs';
 import {pilotCandidateDigest} from './trusted-runtime/pilot-ci-adapter.mjs';
 const base='a'.repeat(40),commit='b'.repeat(40),tree='c'.repeat(40),parentTree='d'.repeat(40),candidate={'src/admin/Settings.tsx':'verified source'};
 const approved={batchId:'011',client:'mike',policy:{productionAllowed:false,stagingOnlyAfterTests:true}};
@@ -20,3 +20,7 @@ test('pending receipt',async()=>assert.deepEqual(await readStagingReceipt(async(
 test('reject failed receipt',()=>assert.rejects(readStagingReceipt(async()=>[{...status,state:'failure'}],commit)));
 test('ignore spoofed receipt',async()=>assert.deepEqual(await readStagingReceipt(async()=>[{...status,creator:{login:'other'}}],commit),{state:'pending'}));
 test('verify exact staging receipt',async()=>assert.equal((await readStagingReceipt(async()=>[status],commit)).runId,123));
+
+test('durable polling waits then verifies',async()=>{let n=0,sleeps=0;const step={do:async(_,opts,fn)=>fn(),sleep:async()=>{sleeps++;}};const result=await awaitStagingReceipt({step,commit,prefix:'test',poll:async()=>++n===2?{state:'verified',sha:commit}:{state:'pending'}});assert.equal(result.sha,commit);assert.equal(sleeps,1);});
+test('polling rejects wrong commit',()=>assert.rejects(awaitStagingReceipt({step:{do:async(_,opts,fn)=>fn()},commit,prefix:'test',poll:async()=>({state:'verified',sha:base})})));
+test('polling stops at deadline',async()=>{let n=0;await assert.rejects(awaitStagingReceipt({step:{do:async(_,opts,fn)=>fn(),sleep:async()=>{}},commit,prefix:'test',poll:async()=>{n++;return {state:'pending'};}}));assert.equal(n,20);});
