@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditExecutorIsolation} from './executor-isolation-audit.mjs';
+const installation={repositorySelection:'selected',complete:true,repositoryIds:[1031468590],permissions:{contents:'write',metadata:'read'}};
+const policy={effectivePolicyVerified:true,canManageGitHubCredentials:false,canModifyIndependentSigner:false};
+const run=(i=installation,p=policy)=>auditExecutorIsolation({signerRepositoryId:999,readInstallation:async()=>i,readCloudflarePolicy:async()=>p});
+test('verified narrow permissions pass',async()=>assert.deepEqual(await run(),{github:true,cloudflare:true,passed:true}));
+test('signer included fails',async()=>assert.equal((await run({...installation,repositoryIds:[1031468590,999]})).passed,false));
+test('incomplete installation list fails',async()=>assert.equal((await run({...installation,complete:false})).passed,false));
+test('extra permissions fail',async()=>assert.equal((await run({...installation,permissions:{...installation.permissions,administration:'write'}})).passed,false));
+test('token validity alone fails',async()=>assert.equal((await run(installation,{active:true})).passed,false));
+test('indirect signer access fails',async()=>assert.equal((await run(installation,{...policy,canModifyIndependentSigner:true})).passed,false));
