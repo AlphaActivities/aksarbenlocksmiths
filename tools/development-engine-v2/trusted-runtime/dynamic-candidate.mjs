@@ -1,3 +1,4 @@
+import {assertMultiCandidate} from '../approved-ai-multi.mjs';
 import {assertAssignment011Candidate} from '../assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from '../approved-patch.mjs';
 import {approvedAnchorForTask,assertScopedAnchorCandidate} from '../approved-ai-anchor.mjs';
@@ -14,7 +15,9 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  const output=applyProposal(files,proposal,base);
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
- if(approvedPatchForTask(approved,position)){
+ if(task.execution?.mode==='scoped-ai-multi'){
+ assertMultiCandidate({plan:task.execution,base,files,candidate});
+ }else if(approvedPatchForTask(approved,position)){
  assertApprovedPatchCandidate({approved,position,base,files,candidate});
  }else if(approvedAnchorForTask(approved,position)){
  assertScopedAnchorCandidate({approved,position,base,files,candidate});
