@@ -13,6 +13,7 @@ const approvalFor = id => { const approved = approvedBatches.get(id); if (!appro
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
 import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
+import {requireBatch002ReleaseReady} from '../batch002-release-gate.mjs';
 import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
@@ -77,6 +78,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     const approved = approvalFor(manifest.batchId);
     if (event.instanceId !== 'alpha-v2-activation-' + manifest.batchId + '-v1') throw Error('Instance mismatch');
     validateIntake(manifest, approved);
+    if(manifest.batchId==='002')requireBatch002ReleaseReady(manifest,approved);
 
     const useQueue = async operation => {
       const sql = postgres(this.env.ALPHA_V2_QUEUE.connectionString, {
