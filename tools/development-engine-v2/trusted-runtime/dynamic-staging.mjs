@@ -30,8 +30,18 @@ export async function readStagingReceipt(request,commit){
  const s=statuses.find(x=>x.context==='alpha-v2/mike-private-staging'&&x.creator?.login==='github-actions[bot]');
  if(!s||s.state==='pending')return {state:'pending'};
  if(s.state!=='success')throw Error('Staging deployment failed');
- const version=/^aksarben-admin-review ([a-f0-9-]{36}) access=required$/.exec(s.description??'')?.[1];
+ const version=/^aksarben-admin-review ([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}) access=required$/.exec(s.description??'')?.[1];
  const runId=/^https:\/\/github\.com\/AlphaActivities\/aksarbenlocksmiths\/actions\/runs\/([1-9][0-9]*)$/.exec(s.target_url??'')?.[1];
  if(!version||!Number.isSafeInteger(Number(runId))||!runId)throw Error('Invalid staging receipt');
  return {state:'verified',sha:commit,version,runId:Number(runId)};
+}
+
+export async function awaitStagingReceipt({step,poll,commit,prefix}){
+ for(let i=0;i<20;i++){
+  const result=await step.do(prefix+'-staging-poll-'+i,{retries:{limit:0,delay:'1 second'},timeout:'60 seconds'},()=>poll(commit));
+  if(result.state==='verified'&&result.sha===commit)return result;
+  if(result.state!=='pending')throw Error('Unexpected staging receipt');
+  if(i<19)await step.sleep(prefix+'-staging-wait-'+i,'30 seconds');
+ }
+ throw Error('Staging receipt deadline exceeded');
 }
