@@ -69,3 +69,11 @@ test('supports indexed approved positions through 300 without inventing approval
  assert.equal(approvedPatchForTask(approved,300).base,base);
  assert.throws(()=>approvedPatchForTask(approved,301));
 });
+
+test('two authorized files are checked together without allowing unrelated modifications',()=>{
+ const approved=approval(),css='src/admin/admin.css';
+ approved.tasks[0].execution.edits.push({path:css,before:'button{color:#fff}',after:'button{color:#fff;font-weight:600}'});
+ const files={[path]:old,[css]:'button{color:#fff}'};
+ assert.equal(assertApprovedPatchCandidate({approved,position:1,base,files,candidate:{[path]:'corrected unique anchor',[css]:'button{color:#fff;font-weight:600}'}}),true);
+ assert.throws(()=>assertApprovedPatchCandidate({approved,position:1,base,files,candidate:{[path]:'corrected unique anchor',[css]:'button{color:#f00;font-weight:600}'}}));
+});
