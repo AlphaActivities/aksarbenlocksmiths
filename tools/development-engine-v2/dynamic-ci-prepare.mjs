@@ -1,3 +1,4 @@
+import {assertMultiCandidate,validateMultiPlan} from './approved-ai-multi.mjs';
 import {assertAssignment011Candidate} from './assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from './approved-patch.mjs';
 import {approvedAnchorForTask,assertScopedAnchorCandidate} from './approved-ai-anchor.mjs';
@@ -11,7 +12,12 @@ const approved=JSON.parse(await readFile(approvalPath,'utf8'));
 const envelope=await validateDynamicEnvelope(JSON.parse(await readFile(requestPath,'utf8')),approved);
 const git=(...args)=>execFileSync('git',args,{cwd:app,encoding:'utf8'}).trim();
 if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Error('Unclean or incorrect source');
-if(approvedPatchForTask(approved,envelope.position)){
+const plan=approved.tasks[envelope.position-1]?.execution;
+if(plan?.mode==='scoped-ai-multi'){
+ validateMultiPlan(plan);
+ const files=Object.fromEntries(await Promise.all(plan.targets.map(async ({path})=>[path,await readFile(join(app,path),'utf8')])));
+ assertMultiCandidate({plan,base:envelope.base,files,candidate:envelope.files});
+}else if(approvedPatchForTask(approved,envelope.position)){
  const files=Object.fromEntries(await Promise.all(Object.keys(envelope.files).map(async path=>[path,await readFile(join(app,path),'utf8')])));
  assertApprovedPatchCandidate({approved,position:envelope.position,base:envelope.base,files,candidate:envelope.files});
 }else if(approvedAnchorForTask(approved,envelope.position)){
