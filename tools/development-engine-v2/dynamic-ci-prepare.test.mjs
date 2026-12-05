@@ -14,8 +14,9 @@ async function fixture(t){
  git('init');git('config','user.email','fixture@example.invalid');git('config','user.name','Fixture');
  await writeFile(join(app,'src/admin/Settings.tsx'),'old');await writeFile(join(app,'src/admin/admin.css'),'a{color:#fff}');
  git('add','.');git('commit','-m','fixture');
- const approved={batchId:'002',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair',acceptance:'Verified',dependsOn:[]}]};
- const envelope={kind:'alpha-v2-dynamic-test',batchId:'002',client:'mike',position:1,base:git('rev-parse','HEAD'),files:{'src/admin/Settings.tsx':'new'}};
+ const source=git('rev-parse','HEAD');
+ const approved={batchId:'002',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair',acceptance:'Verified',dependsOn:[],execution:{mode:'approved-edits',base:source,edits:[{path:'src/admin/Settings.tsx',before:'old',after:'new'}]}}]};
+ const envelope={kind:'alpha-v2-dynamic-test',batchId:'002',client:'mike',position:1,base:source,files:{'src/admin/Settings.tsx':'new'}};
  return {app,envelope,run:async()=>{envelope.digest=await pilotCandidateDigest(envelope.files);await writeFile(join(root,'request.json'),JSON.stringify(envelope));await writeFile(join(root,'approval.json'),JSON.stringify(approved));execFileSync(process.execPath,[script,join(root,'request.json'),join(root,'approval.json'),app],{stdio:'pipe'})}};
 }
 test('apply exact approved candidate',async t=>{const f=await fixture(t);await f.run();assert.equal(await readFile(join(f.app,'src/admin/Settings.tsx'),'utf8'),'new')});
