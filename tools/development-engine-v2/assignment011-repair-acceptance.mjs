@@ -87,6 +87,13 @@ src = src.replace("      await page.goto(origin + '/admin/leads/' + recordId)", 
         return { minTarget:button.getBoundingClientRect().height, border:parseFloat(style.borderTopWidth),
           radius:parseFloat(style.borderTopLeftRadius), background:style.backgroundColor, weight:style.fontWeight };
       });
+      ${process.env.ALPHA_BATCH904 === '1' ? `
+      const improvement = await register.evaluate(button => {
+        const r = button.getBoundingClientRect();
+        return {height:r.height,weight:Number(getComputedStyle(button).fontWeight),visible:r.left>=0&&r.right<=innerWidth};
+      });
+      assert(improvement.height>=48 && improvement.weight>=700 && improvement.visible,'Batch 904 visual improvement missing');
+      ` : ''}
       const secondary = await page.getByRole('button',{name:'Refresh status',exact:true}).evaluate(button => {
         const style = getComputedStyle(button);
         return { background:style.backgroundColor,weight:style.fontWeight };
