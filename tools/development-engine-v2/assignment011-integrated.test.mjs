@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {executeDynamicCandidate} from './trusted-runtime/dynamic-candidate.mjs';
 const base='6a0fd394602146f3de79e955143d5b39c0c14a5b';
 const settings='src/admin/Settings.tsx', css='src/admin/admin.css';
-const approved={batchId:'002',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair notification recovery',acceptance:'Recovery verified',dependsOn:[]}]};
+const approved={batchId:'011',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair notification recovery',acceptance:'Recovery verified',dependsOn:[]}]};
 for(const [name,source,path] of [['wrong source','a'.repeat(40),settings],['wrong file',base,css],['allowed candidate',base,settings]]){
  test(name,async()=>{
  let called=false;
