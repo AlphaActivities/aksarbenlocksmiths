@@ -11,7 +11,8 @@ import { validateIntake } from '../dynamic-intake.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
-import { withMikeGitHubInstallation } from './mike-github-identity.mjs';
+import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
+import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
 import { pilotCandidateDigest } from './pilot-ci-adapter.mjs';
 
 const base = '6a0fd394602146f3de79e955143d5b39c0c14a5b';
@@ -34,6 +35,17 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
 
   submit(envelope) { return scopedDynamicGitHub(this.env, approvalFor(envelope.batchId), reviewed).submit(envelope); }
   poll(request, batchId) { return scopedDynamicGitHub(this.env, approvalFor(batchId), reviewed).poll(request); }
+
+  publishStaging(input) {
+    return withMikeGitHubInstallation(this.env, request => publishDynamicStaging({
+      ...input, request, approved: approved011,
+      verifyGuards: () => verifyMikeProductionGuards(request, this.env.GITHUB_APP_ID, reviewed),
+      verifyAcceptance: proof => this.poll(proof, '011')
+    }));
+  }
+  stagingReceipt(commit) {
+    return withMikeGitHubInstallation(this.env, request => readStagingReceipt(request, commit));
+  }
 
   async confirm({ position, base, candidate, receipt }, batchId) {
     const digest = await pilotCandidateDigest(candidate);
@@ -81,7 +93,9 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           const tail = source.slice(-256);
           return { base, edits: [{ path, before: tail, after: tail + comment }] };
         },
-        publishAccepted: input => git.confirm(input, manifest.batchId)
+        publishAccepted: input => git.confirm(input, manifest.batchId),
+        publishStaging: manifest.batchId === '011' ? input => git.publishStaging(input) : undefined,
+        awaitStaging: manifest.batchId === '011' ? commit => awaitStagingReceipt({step,commit,prefix:'batch-011-position-1',poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
     });
   }
