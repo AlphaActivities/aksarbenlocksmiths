@@ -10,7 +10,9 @@ export async function proposeAssignment011({ai,freePlanConfirmed,base,files}){
  max_tokens:4096});
  const raw=result?.response;
  if(typeof raw!=='string'||raw.length>24000)throw Error('Invalid AI response');
- const parsed=JSON.parse(raw.trim());
+ const trimmed=raw.trim();
+ const fenced=trimmed.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+ const parsed=JSON.parse(fenced?fenced[1]:trimmed);
  if(!Array.isArray(parsed.edits)||parsed.edits.length<1||parsed.edits.length>8)throw Error('Invalid repair edits');
  let candidate=source;
  const edits=parsed.edits.map(({before,after})=>{
