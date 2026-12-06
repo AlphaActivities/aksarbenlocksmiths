@@ -1,3 +1,4 @@
+import {createSignedApprovalLookup} from './signed-approval-entry.mjs';
 import {createIndependentApprovalAgreement} from './independent-approval-agreement.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,10 @@ test('protected main rejects unknown identifier and retrieves approved synthetic
  assert.equal(await read('999999999999'),null);
  const commit='b6698fc7d43c1747b4a6bad768ebb81320c04169';
  assert.equal(await read('907'),commit);
- const agree=createIndependentApprovalAgreement({readIndependentCommit:read,readSignedApproval:async()=>({commit,manifest:{batchId:'907'}})});
+ const entry={version:1,repository:'AlphaActivities/aksarbenlocksmiths',batchId:'907',commit,signature:'ZfMt2rxy+8t5NXpSXVOggojgQjjh5NeQvyCszCLIwwHbTYVCdET228ekU38kZOX+oZJAdcSAEXc+GOvCWMVtDw=='};
+ const publicKey='-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----';
+ const lookup=createSignedApprovalLookup({repository:entry.repository,publicKey,readEntry:async()=>entry});
+ const agree=createIndependentApprovalAgreement({readIndependentCommit:read,readSignedApproval:async id=>({commit:await lookup(id),manifest:{batchId:id}})});
  assert.equal((await agree('907')).commit,commit);
  const disagree=createIndependentApprovalAgreement({readIndependentCommit:read,readSignedApproval:async()=>({commit:'0'.repeat(40),manifest:{batchId:'907'}})});
  await assert.rejects(()=>disagree('907'),/disagreement/);
