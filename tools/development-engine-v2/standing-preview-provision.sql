@@ -50,7 +50,7 @@ begin
   end loop;
   execution:=task->'execution';
   mode:=execution->>'mode';
-  if coalesce(execution->>'base','') !~ '^[a-f0-9]{40} then raise exception 'Standing preview base invalid'; end if;
+  if coalesce(execution->>'base','') !~ '^[a-f0-9]{40}$' then raise exception 'Standing preview base invalid'; end if;
   if mode='scoped-ai-multi' then
    if coalesce(jsonb_typeof(execution->'targets'),'null')<>'array' then raise exception 'Standing targets invalid'; end if;
    target_count:=jsonb_array_length(execution->'targets');
@@ -105,58 +105,3 @@ end
 $fn$;
 revoke all on function engine_v2.standing_preview_register(text,jsonb) from public,anon,authenticated,alpha_v2_runner;
 grant execute on function engine_v2.standing_preview_register(text,jsonb) to alpha_v2_standing_provisioner;
- then raise exception 'Standing preview base invalid'; end if;
-  if mode='scoped-ai-multi' then
-   if coalesce(jsonb_typeof(execution->'targets'),'null')<>'array' then raise exception 'Standing targets invalid'; end if;
-   target_count:=jsonb_array_length(execution->'targets');
-   if target_count<>2 then raise exception 'Standing AI target limit'; end if;
-   for target in select value from jsonb_array_elements(execution->'targets') loop
-    if target->>'path' not in ('src/admin/Entrance.tsx','src/admin/admin.css')
-      or length(target->>'anchor') not between 12 and 500
-      or (target->>'maxReplacementChars')::int not between 100 and 4000 then
-      raise exception 'Standing AI target rejected';
-    end if;
-    total_size:=total_size+(target->>'maxReplacementChars')::int;
-   end loop;
-   if (select count(distinct x->>'path') from jsonb_array_elements(execution->'targets') x)<>2
-     then raise exception 'Duplicate standing target'; end if;
-  elsif mode='approved-edits' then
-   if coalesce(jsonb_typeof(execution->'edits'),'null')<>'array' then raise exception 'Standing edits invalid'; end if;
-   target_count:=jsonb_array_length(execution->'edits');
-   if target_count<1 or target_count>4 then raise exception 'Standing patch count rejected'; end if;
-   for target in select value from jsonb_array_elements(execution->'edits') loop
-    if target->>'path' not in ('src/admin/Entrance.tsx','src/admin/admin.css')
-      or length(coalesce(target->>'before',''))<1
-      or length(coalesce(target->>'after',''))<1
-      or target->>'before'=target->>'after'
-      or length(target->>'after')>4000 then
-     raise exception 'Standing patch rejected';
-    end if;
-    total_size:=total_size+length(target->>'before')+length(target->>'after');
-   end loop;
-   if (select count(distinct x->>'path') from jsonb_array_elements(execution->'edits') x)<>target_count
-     then raise exception 'Duplicate standing patch'; end if;
-  else
-   raise exception 'Standing preview execution mode refused';
-  end if;
- end loop;
- if total_size>12000 then raise exception 'Standing preview size limit'; end if;
- insert into engine_v2.dynamic_batches(batch_id,manifest)
- values(p_id,p_manifest) on conflict(batch_id) do nothing;
- if not exists(select 1 from engine_v2.dynamic_batches where batch_id=p_id and manifest=p_manifest)
-   then raise exception 'Standing immutable manifest conflict'; end if;
- position_count:=0;
- for task in select value from jsonb_array_elements(p_manifest->'tasks') loop
-  position_count:=position_count+1;
-  select array(select value::integer from jsonb_array_elements_text(task->'dependsOn')) into deps;
-  insert into engine_v2.dynamic_tasks(batch_id,task_position,dependencies)
-  values(p_id,position_count,deps) on conflict(batch_id,task_position) do nothing;
-  select dependencies into previous_deps from engine_v2.dynamic_tasks
-  where batch_id=p_id and task_position=position_count;
-  if previous_deps is distinct from deps then raise exception 'Standing task conflict'; end if;
- end loop;
- return true;
-end
-$fn$;
-revoke all on function engine_v2.standing_preview_register(text,jsonb) from public,anon,authenticated;
-grant execute on function engine_v2.standing_preview_register(text,jsonb) to alpha_v2_runner;
