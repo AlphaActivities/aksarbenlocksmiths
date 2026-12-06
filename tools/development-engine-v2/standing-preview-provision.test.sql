@@ -1,4 +1,5 @@
 -- Disposable Postgres regression test. Never connects to a client database.
+set role alpha_v2_runner;
 do $test$
 declare accepted boolean;
 begin
