@@ -16,7 +16,7 @@ const plan={mode:'scoped-ai-multi',base:'a'.repeat(40),targets:[
 ]};
 const task={objective:'Make Mike entrance bell visual treatment clearer',acceptance:'Browser acceptance at 390 820 1440, quarantine until private staging',dependsOn:[],execution:plan};
 const manifest=prepareAssignmentDraft({batchId:'911',client:'mike',tasks:[task]}).manifest;
-const entry=grant=>({grant,signature:sign(null,Buffer.from(JSON.stringify(grant)),keys.privateKey).toString('base64')});
+const entry=grant=>({grant,signature:sign(null,Buffer.from(JSON.stringify(['alpha-v2-standing-preview',1,grant])),keys.privateKey).toString('base64')});
 const args=(overrides={})=>({entry:entry(grant),publicKey,revocationLedger:{version:1,revokedIds:[]},manifest,now,expectedFingerprint,...overrides});
 test('existing bounded AI mode is now available through draft intake',()=>{assert.equal(manifest.tasks[0].execution.mode,'scoped-ai-multi');assert.equal(manifest.policy.productionAllowed,false);assert.equal(prepareAssignmentDraft({batchId:'913',client:'mike',tasks:[task]}).authorizationRequired,true);});
 test('valid independently signed standing grant accepts only safe private preview',()=>{assert.equal(checkStandingGrant(grant,now),true);assert.equal(checkStandingAssignment(grant,manifest,now),true);assert.deepEqual(verifyStandingAuthorization(args()),{authorized:true,grantId:'mike-private-preview-v1',batchId:'911',productionAllowed:false});});
