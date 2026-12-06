@@ -140,12 +140,17 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     };
     await step.do('verify provisioned activation manifest', once,
       async () => { await useQueue(queue => queue.submit(manifest)); return true; });
+    const signedBrowserScope=manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
+      approved.tasks.length<=2&&approved.tasks.every(task=>
+        task.execution?.mode==='scoped-ai-multi' &&
+        task.execution.targets.every(t=>['src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)));
     const git = this.ctx.exports.DynamicActivationOperations;
     const results = [];
     for (const task of manifest.tasks) {
       const position = task.position;
       const result = await runDynamicAssignment({
       manifest, approved, position, step,
+      standingManifest:signedBrowserScope?manifest:null,
       queue: {
         claimExpected: position => useQueue(queue => queue.claimExpected(position)),
         readVerified: position => useQueue(queue => queue.readVerified(position)),
