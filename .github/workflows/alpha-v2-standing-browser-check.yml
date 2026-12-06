@@ -15,6 +15,7 @@ on:
       - tools/development-engine-v2/requests/batch-911-standing-preview.json
       - tools/development-engine-v2/dynamic-ci-prepare.mjs
       - tools/development-engine-v2/standing-entrance-visual.mjs
+      - tools/development-engine-v2/trusted-runtime/standing-preview-live.mjs
       - tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
       - tools/development-engine-v2/trusted-runtime/standing-preview-live.mjs
       - tools/development-engine-v2/trusted-runtime/standing-preview-live.test.mjs
