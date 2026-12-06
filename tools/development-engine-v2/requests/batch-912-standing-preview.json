@@ -1,0 +1,36 @@
+{
+  "batchId": "912",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "objective": "Corrective design for Mike's private loading screen. Retain the existing OUTER <span className=\"c1-launch-bell\"> exactly as is. Change ONLY the anchored inner Bell/attention text into: <span className=\"c1-launch-bell-icon\"><Bell size={26} aria-hidden=\"true\" /><span className=\"c1-launch-bell-count\">{attention > 99 ? \"99+\" : attention}</span></span><span className=\"c1-launch-bell-message\">{attention} active {attention === 1 ? \"notification\" : \"notifications\"}</span>. Do not add ANY other element with class c1-launch-bell or change existing conditional/greeting/skip logic. In CSS KEEP gold bell color exactly #e4c48d, style a red #a92f30 count badge positioned on icon, and a rounded pill with border color exactly #e4c48d and dark background #17233a. CSS should use class c1-launch-bell-icon, c1-launch-bell-count, c1-launch-bell-message, animate a gentle rotation of the SVG and disable animation for prefers-reduced-motion. In CSS, REPLACE ONLY the existing anchor rule with a block preserving '.c1-launch-bell svg { flex: none; color: #e4c48d; }' and appending these styles. Never add extra colors/imports outside permitted anchors. Do not use a constant dark color for the SVG. No production or customer data changes.",
+      "acceptance": "Exact gold SVG color rgb(228,196,141), red badge rgb(169,47,48), pill border gold rgb(228,196,141), actual badge and text for 0/1/3/105 attention, capped 99+, single wrapper, smooth ringing, reduced motion respected, viewport width <= 390, 820 and 1440, original notification/CRM tests pass. Independent authenticated visual browser approval required before any private staging publication. Do not bypass test if failed. No Netlify production, no spending.",
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "targets": [
+          {
+            "path": "src/admin/Entrance.tsx",
+            "anchor": "<Bell size={16} aria-hidden=\"true\" /> {attention} need attention",
+            "maxReplacementChars": 1000
+          },
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-launch-bell svg { flex: none; color: #e4c48d; }",
+            "maxReplacementChars": 1900
+          }
+        ]
+      }
+    }
+  ]
+}
