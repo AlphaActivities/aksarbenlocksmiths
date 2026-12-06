@@ -1,0 +1,41 @@
+name: Alpha V2 standing preview database checks
+on:
+  push:
+    branches: [feat/alpha-v2-standing-preview]
+  pull_request:
+    paths:
+      - tools/development-engine-v2/standing-preview-provision.sql
+      - tools/development-engine-v2/standing-preview-provision.test.sql
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Create disposable restricted roles
+        env:
+          PGPASSWORD: local-test-only
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c 'create schema engine_v2; create role anon; create role authenticated; create role alpha_v2_runner; grant usage on schema engine_v2 to alpha_v2_runner;'
+      - name: Load existing queue and new additive provisioner
+        env:
+          PGPASSWORD: local-test-only
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/dynamic-queue.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/standing-preview-provision.sql
+      - name: Validate safe staging registration and reject unsafe requests
+        env:
+          PGPASSWORD: local-test-only
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/standing-preview-provision.test.sql

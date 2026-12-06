@@ -16,7 +16,7 @@ export function validatePilot(manifest) {
  for(let i=0;i<10;i++){const t=manifest.tasks[i];if(t.position!==i+1||t.objective!==objectives[i]||JSON.stringify(t.dependsOn)!==JSON.stringify(i?[i]:[]))throw Error('Unexpected pilot task');}
  return true;
 }
-export const allowedPaths=Object.freeze(['src/admin/Settings.tsx','src/admin/admin.css']);
+export const allowedPaths=Object.freeze(['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css']);
 export function validateProposal(proposal,base){
  if(!/^[a-f0-9]{40}$/.test(base)||proposal?.base!==base||!Array.isArray(proposal.edits)||!proposal.edits.length||proposal.edits.length>8)throw Error('Invalid proposal');
  let size=0;
