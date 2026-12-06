@@ -61,3 +61,29 @@ test('isolated immutable signed registry agrees with protected main',async()=>{
  assert.equal(approval.commit,'b6698fc7d43c1747b4a6bad768ebb81320c04169');
  assert.equal(approval.manifest.policy.productionAllowed,false);
 });
+
+test('production browser verifier accepts isolated signed registry through real transport',async()=>{
+ const {browserPinnedApproval}=await import('../browser-pinned-approval.mjs');
+ const original=globalThis.fetch;
+ const old=process.env.ALPHA_APPROVAL_PUBLIC_KEY;
+ try {
+ process.env.ALPHA_APPROVAL_PUBLIC_KEY='-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----';
+ globalThis.fetch=async (url,options)=>{
+  if(url.startsWith('https://raw.githubusercontent.com/'))return original(url,options);
+  const u=new URL(url);
+  assert.equal(u.origin,'https://api.github.com');
+  const prefix='/repos/AlphaActivities/aksarbenlocksmiths/contents/';
+  assert.ok(u.pathname.startsWith(prefix));
+  const path=u.pathname.slice(prefix.length);
+  const ref=u.searchParams.get('ref');
+  const pinned=ref==='refs/heads/alpha-v2-approval-registry'?'c6630e5b5a79579f27abe26997288ffec581be8d':ref;
+  assert.match(pinned,/^[a-f0-9]{40}$/);
+  const response=await original('https://raw.githubusercontent.com/AlphaActivities/aksarbenlocksmiths/'+pinned+'/'+path,{redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)return response;
+  return Response.json({type:'file',encoding:'base64',content:Buffer.from(await response.arrayBuffer()).toString('base64')});
+ };
+ const approval=await browserPinnedApproval('907',process.cwd());
+ assert.equal(approval.commit,'b6698fc7d43c1747b4a6bad768ebb81320c04169');
+ assert.equal(approval.manifest.policy.productionAllowed,false);
+ }finally{globalThis.fetch=original;if(old===undefined)delete process.env.ALPHA_APPROVAL_PUBLIC_KEY;else process.env.ALPHA_APPROVAL_PUBLIC_KEY=old;}
+});
