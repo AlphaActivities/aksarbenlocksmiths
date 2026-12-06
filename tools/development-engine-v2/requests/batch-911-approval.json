@@ -1,0 +1,36 @@
+{
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "execution": {
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "mode": "approved-edits",
+        "edits": [
+          {
+            "path": "src/admin/Entrance.tsx",
+            "before": "<Bell size={16} aria-hidden=\"true\" /> {attention} need attention",
+            "after": "<span className=\"c1-launch-bell-icon\" aria-hidden=\"true\">\n              <Bell size={26} strokeWidth={1.8} />\n              <span className=\"c1-launch-bell-count\">{attention > 99 ? \"99+\" : attention}</span>\n            </span>\n            <span className=\"c1-launch-bell-message\">{attention} active {attention === 1 ? \"notification\" : \"notifications\"}</span>"
+          },
+          {
+            "path": "src/admin/admin.css",
+            "before": ".c1-launch-bell svg { flex: none; color: #e4c48d; }",
+            "after": ".c1-launch-bell svg { flex: none; color: #e4c48d; }\n.c1-launch-bell-icon { position: relative; display: inline-flex; flex: none; margin-right: 8px; }\n.c1-launch-bell-icon svg { transform-origin: 50% 0; animation: c1-notification-ring .65s 1s ease-in-out both; }\n.c1-launch-bell-count { position: absolute; top: -6px; right: -10px; min-width: 19px; height: 19px; padding: 0 3px; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; background: #a92f30; color: white; font-size: 10px; font-weight: 700; }\n.c1-launch-bell-message { border: 1px solid #e4c48d99; border-radius: 999px; padding: 5px 10px; color: #e4c48d; background: #17233a; }\n@keyframes c1-notification-ring { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(12deg); } 40%, 80% { transform: rotate(-12deg); } }"
+          }
+        ]
+      },
+      "objective": "Improve Mike's entrance notification styling only, retaining attention count logic and intro timing.",
+      "acceptance": "Exact approved patch; independent browser fixture at 390, 820 and 1440 pixels; verify positive counts, singular/plural, 99+ badge, zero/null hidden, reduced motion and skip, no overlap. Quarantine until visual acceptance and separate staging authorization; no production publication."
+    }
+  ],
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "batchId": "911"
+}
