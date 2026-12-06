@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: 2db3a6406be8cb7b6ab920d90bab1738298cdb41
+          ref: 3aa794edafaffa885522ac0ca72fd048f02adfc6
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -38,7 +38,6 @@ jobs:
         id: source
         env:
           ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_PERMANENT_APPROVAL_PUBLIC_KEY }}
-          ALPHA_INDEPENDENT_APPROVAL_COMMITS: ${{ vars.ALPHA_INDEPENDENT_APPROVAL_COMMITS }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           batch=$(node -p "JSON.parse(require('fs').readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8')).batchId")
@@ -88,13 +87,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = 2db3a6406be8cb7b6ab920d90bab1738298cdb41
+            test "$(git -C .functional rev-parse HEAD)" = 3aa794edafaffa885522ac0ca72fd048f02adfc6
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = 2db3a6406be8cb7b6ab920d90bab1738298cdb41
+            test "$(git -C .functional rev-parse HEAD)" = 3aa794edafaffa885522ac0ca72fd048f02adfc6
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
