@@ -36,6 +36,9 @@ jobs:
           test "$SOURCE_SHA" = 6a0fd394602146f3de79e955143d5b39c0c14a5b
       - name: Select independently pinned source
         id: source
+        env:
+          ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_APPROVAL_PUBLIC_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           batch=$(node -p "JSON.parse(require('fs').readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8')).batchId")
           case "$batch" in
