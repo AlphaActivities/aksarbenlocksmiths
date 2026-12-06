@@ -1,0 +1,36 @@
+{
+  "batchId": "911",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "objective": "Make Mike's entrance notification match Missy's premium feel while keeping Aksarben's dark and gold branding. Within ONLY the supplied two exact source anchors, show a larger 26px gold animated bell, a red #a92f30 compact badge for the count (cap visually at 99+), and a rounded gold-bordered pill displaying the existing attention count with natural singular/plural 'active notification(s)'. Keep original positive-count conditional, data access, greeting timing, skip button, screen reader semantics and reduced motion. Use no new CSS colors except #a92f30 and #17233a. Do not change notification logic, global layout, or production.",
+      "acceptance": "Independently run CRM TypeScript and tests, authenticated browser acceptance at 390/820/1440 pixels, and visual checks: large gold bell, red count badge, gold-bordered pill, original count remains correct, singular/plural, 99+ badge, intro animation respects reduced motion, zero/null stays hidden, no overlap on iPhone. Fail closed if appearance is unverified. Publish only to private Cloudflare staging after all tests and live revocation recheck. Never publish Netlify production.",
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "targets": [
+          {
+            "path": "src/admin/Entrance.tsx",
+            "anchor": "<Bell size={16} aria-hidden=\"true\" /> {attention} need attention",
+            "maxReplacementChars": 1000
+          },
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-launch-bell svg { flex: none; color: #e4c48d; }",
+            "maxReplacementChars": 1900
+          }
+        ]
+      }
+    }
+  ]
+}
