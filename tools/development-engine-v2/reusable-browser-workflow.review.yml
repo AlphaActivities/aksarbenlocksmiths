@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: 3cf6db7244e009fc86c8ae164e52f965a4534b98
+          ref: 9ed99680cb22fd5a239bcd0355361fa0c493acc3
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -84,13 +84,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = 3cf6db7244e009fc86c8ae164e52f965a4534b98
+            test "$(git -C .functional rev-parse HEAD)" = 9ed99680cb22fd5a239bcd0355361fa0c493acc3
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = 3cf6db7244e009fc86c8ae164e52f965a4534b98
+            test "$(git -C .functional rev-parse HEAD)" = 9ed99680cb22fd5a239bcd0355361fa0c493acc3
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
@@ -114,7 +114,7 @@ jobs:
           mkdir -p .candidate/scripts
           cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
-          if [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ] || [ '${{ steps.validate.outputs.batch }}' = '904' ] || [ '${{ steps.validate.outputs.batch }}' = '905' ] || [ '${{ steps.validate.outputs.batch }}' = '906' ]; then
+          if [ -f "$RUNNER_TEMP/registered-approval.json" ] || [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ] || [ '${{ steps.validate.outputs.batch }}' = '904' ] || [ '${{ steps.validate.outputs.batch }}' = '905' ] || [ '${{ steps.validate.outputs.batch }}' = '906' ]; then
             for scenario in healthy pending-worker; do
               ALPHA_BATCH905="${{ steps.validate.outputs.batch == '905' && '1' || '0' }}" ALPHA_BATCH904="${{ steps.validate.outputs.batch == '904' && '1' || '0' }}" ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
             done
