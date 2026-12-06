@@ -1,4 +1,5 @@
 import {validateMultiPlan,multiCandidate} from '../approved-ai-multi.mjs';
+import {checkMikeBellPreview} from './mike-bell-visual-contract.mjs';
 export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position,base,files}){
  if(freePlanConfirmed!==true||typeof ai?.run!=='function')throw Error('Free AI binding required');
  const task=approved.tasks[position-1],plan=validateMultiPlan(task.execution);
@@ -15,7 +16,7 @@ export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position
   const feedback=attempt===0?undefined:{
     previousAttemptRejected:true,
     reason:lastError,
-    reminder:'Use the exact red #a92f30 as badge background, gold #e4c48d as bell and pill border, no additional outer c1-launch-bell wrapper.'
+    reminder:'Use red #a92f30 on badge background, gold #e4c48d on bell and rounded pill border. Position c1-launch-bell-icon relative and badge absolute, animate SVG except reduced motion, size Bell 26, no duplicate outer c1-launch-bell wrapper.'
   };
   const result=await ai.run('@cf/qwen/qwen2.5-coder-32b-instruct',{
     messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify({objective:task.objective,acceptance:task.acceptance,targets,...(feedback?{feedback}:{})})}],
@@ -25,18 +26,7 @@ export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position
    const raw=typeof result?.response==='string'?result.response:JSON.stringify(result?.response);
    if(typeof raw!=='string'||raw.length>16000)throw Error('Invalid AI response');
    const replacements=JSON.parse(raw);
-   if(mikeEntrance){
-    const css=replacements['src/admin/admin.css'];
-    const markup=replacements['src/admin/Entrance.tsx'];
-    if(typeof css!=='string'||typeof markup!=='string' ||
-      !/\.c1-launch-bell-count\s*\{[^}]*background(?:-color)?\s*:\s*#a92f30\s*;/i.test(css) ||
-      !/\.c1-launch-bell svg\s*\{[^}]*color\s*:\s*#e4c48d\s*;/i.test(css) ||
-      !/\.c1-launch-bell-message\s*\{[^}]*border[^;]*#e4c48d/i.test(css) ||
-      !markup.includes('c1-launch-bell-count') ||
-      !markup.includes('c1-launch-bell-message') ||
-      /className\s*=\s*["']c1-launch-bell["']/.test(markup))
-      throw Error('AI entrance styling failed preflight gold/red/pill or duplicate wrapper rules');
-   }
+   if(mikeEntrance)checkMikeBellPreview(replacements);
    multiCandidate({plan,base,files,replacements});
    return {base,edits:plan.targets.map(t=>({path:t.path,before:t.anchor,after:replacements[t.path]}))};
   }catch(error){
