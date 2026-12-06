@@ -16,3 +16,27 @@ test('original failed Batch912 background inversion rejected before acceptance',
 test('AI cannot introduce duplicate outer notification wrapper',async()=>{let wrong=structuredClone(valid);wrong['src/admin/Entrance.tsx']='<span className="c1-launch-bell">'+wrong['src/admin/Entrance.tsx']+'</span>';await assert.rejects(propose(wrong),/preflight/);});
 test('AI cannot replace gold SVG rule with dark color',async()=>{let wrong=structuredClone(valid);wrong['src/admin/admin.css']=wrong['src/admin/admin.css'].replace('#e4c48d;','#17233a;');await assert.rejects(propose(wrong),/preflight/);});
 test('AI cannot remove gold pill border',async()=>{let wrong=structuredClone(valid);wrong['src/admin/admin.css']=wrong['src/admin/admin.css'].replace('border: 1px solid #e4c48d','border: 1px solid #17233a');await assert.rejects(propose(wrong),/preflight/);});
+
+test('AI autonomously corrects previously rejected red badge on second bounded attempt',async()=>{
+ let count=0,secondPrompt='';
+ const bad=structuredClone(valid);
+ bad['src/admin/admin.css']=bad['src/admin/admin.css'].replace('background-color: #a92f30','background-color: #17233a');
+ const ai={run:async(_model,options)=>{
+  count++;
+  if(count===2)secondPrompt=JSON.stringify(options.messages);
+  return {response:JSON.stringify(count===1?bad:valid)};
+ }};
+ const result=await proposeScopedMulti({ai,freePlanConfirmed:true,approved,position:1,base,files});
+ assert.equal(count,2);
+ assert.equal(result.edits.length,2);
+ assert.match(secondPrompt,/previousAttemptRejected/);
+ assert.match(secondPrompt,/gold/);
+});
+test('bounded autonomous correction refuses all three invalid candidates',async()=>{
+ let count=0;
+ const bad=structuredClone(valid);
+ bad['src/admin/admin.css']=bad['src/admin/admin.css'].replace('background-color: #a92f30','background-color: #17233a');
+ const ai={run:async()=>{count++;return {response:JSON.stringify(bad)}}};
+ await assert.rejects(proposeScopedMulti({ai,freePlanConfirmed:true,approved,position:1,base,files}),/bounded correction attempts/);
+ assert.equal(count,3);
+});
