@@ -342,3 +342,21 @@ Cloudflare instance `alpha-v2-activation-909-v1` completed on 2026-12-06 at 03:5
 GitHub browser acceptance run `47605056238` passed the independent signed source gate, exact candidate validation, authenticated browser checks at widths 390, 820 and 1440, and cumulative notification checks. Browser job `145941669724` and receipt job `145942119711` both succeeded. Exact commit status `alpha-v2/dynamic-browser` is success. Cloudflare's verified browser receipt matched GitHub and the candidate.
 
 Alpha Dev Supabase `engine_v2.dynamic_tasks` shows batch 909 position 1 verified with its lease released. The fresh durable receipt matches the GitHub run, request SHA, result SHA, base and digest, and its approval row matches manifest commit `03f22b47d1827294bff60f52fb3cb7964704b114`. No staging publication evidence exists for this quarantine-only test. The permanent independent authorization path is operational for the synthetic workflow. The private executor, key and protected signing environment were preserved. No client assignments were released, no verified components were rebuilt, and no production changes or additional spending occurred.
+
+## Reusable draft intake and protected signing preparation
+
+Resumed from `f467ae24572af266d3d2f61e3b7a4ffaca8c8206`. Implemented `assignment-intake-handoff.mjs` at `7d6011543750d861c569faafab6aefa9dc56e152` and its CLI integration suite at `0334fa96d4a697dd3d72e2dad06c28d856dac5f4`, both on `qa/alpha-v2-flexible-intake`. The handoff requires a validated unauthorized draft and verifies that the exact manifest is present at the expected path in a full immutable Git commit. It produces a two-file signer review request. Generated workflows can be dispatched only for signer main, use the existing protected environment, assert the exact protected registration and permanent public key fingerprint, and emit only a public signature receipt. Neither CLI writes to a remote, approves, signs, queues or executes an assignment during preparation.
+
+Run from a checkout root with the chosen full manifest commit fetched:
+
+```sh
+node tools/development-engine-v2/assignment-intake-cli.mjs input.json draft.json
+node tools/development-engine-v2/assignment-intake-handoff.mjs manifest draft.json PATH_TO_NEW_APPROVAL_MANIFEST
+# Commit and publish the manifest to a review branch before preparing the signer request.
+node tools/development-engine-v2/assignment-intake-handoff.mjs signing-request draft.json signer-request.json FULL_COMMIT_SHA
+node --test tools/development-engine-v2/assignment-intake-handoff.test.mjs
+```
+
+All three targeted local tests passed. They cover actual CLI invocation and exclusive output, rejection of fabricated draft status, mutable references and modified committed content, generated workflow rejection of a wrong key, and verification of a synthetic signature against an independent registration with a temporary test key. Verified both committed source files match the tested versions byte for byte. No existing component was rebuilt.
+
+Synthetic batch 910 has one comment-only edit, with one exact source anchor verified. Published its isolated immutable manifest at `ea35703ab5bbbe07192f13fcab962b4dfb7e2d99` on `qa/alpha-v2-intake-910`, fetched that actual Git commit, and ran the new handoff against it. Both generated signer files were verified byte for byte on signer draft PR https://github.com/AlphaActivities/alpha-v2-independent-signer/pull/7 at `1f78af640360b8554bf8b811f420443802dcd05c`. The PR remains draft. Neither independent registration on signer main nor the permanent signing job was executed for 910. Supabase confirmed no queue or released approval row exists for 910. The permanent key, signer environment, private executor and production were untouched. No real assignments were released and additional spending was zero.
