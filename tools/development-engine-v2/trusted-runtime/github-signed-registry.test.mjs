@@ -23,3 +23,20 @@ test('missing registry entry never retrieves approval source',async()=>{
  await assert.rejects(read(batchId),/not registered/);
  assert.equal(calls,1);
 });
+
+test('two consecutive synthetic registry approvals resolve independently and reject tampering',async()=>{
+ const ids=['907','908'];
+ const entries=new Map(ids.map((id,i)=>[id,signApprovalEntry({repository,batchId:id,commit:String(i+1).repeat(40)},privateKey)]));
+ const calls=[];
+ const read=createGitHubSignedRegistry({publicKey,readContents:async req=>{
+  calls.push(req);
+  if(req.ref.startsWith('refs/')) return encode(entries.get(req.path.match(/(\d+)\.json$/)[1]));
+  const id=req.path.match(/batch-(\d+)-approval/)[1];
+  return encode({...manifest,batchId:id});
+ }});
+ for(const id of ids) assert.equal((await read(id)).commit,entries.get(id).commit);
+ assert.equal(calls.length,4);
+ entries.set('908',{...entries.get('908'),commit:'f'.repeat(40)});
+ await assert.rejects(read('908'),/Invalid approval signature/);
+ assert.equal(calls.length,5);
+});
