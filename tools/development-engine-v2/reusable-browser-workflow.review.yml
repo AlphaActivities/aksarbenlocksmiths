@@ -37,7 +37,7 @@ jobs:
       - name: Select independently pinned source
         id: source
         env:
-          ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_APPROVAL_PUBLIC_KEY }}
+          ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_PERMANENT_APPROVAL_PUBLIC_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           batch=$(node -p "JSON.parse(require('fs').readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8')).batchId")
