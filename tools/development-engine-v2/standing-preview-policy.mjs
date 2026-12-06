@@ -10,7 +10,7 @@ const expectedPaths=['src/admin/Entrance.tsx','src/admin/admin.css'];
 const grantKeys=['allowedModes','allowedPaths','client','expiresAt','grantId','issuedAt','maxTasks','repository','rules','version'];
 const ruleKeys=['additionalSpend','autonomousExecutionRequired','noLiveCustomerDataWrites','productionAllowed','stagingOnlyAfterTests','stopOnUnverifiedFailure'];
 function exactKeys(o,keys){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===keys.slice().sort().join(',');}
-function validTime(s){return typeof s==='string'&&/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s));}
+function validTime(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s));}
 export function checkStandingGrant(grant,now=new Date()){
  if(!exactKeys(grant,grantKeys)||grant.version!==1||grant.grantId!=='mike-private-preview-v1'||grant.repository!=='AlphaActivities/aksarbenlocksmiths'||grant.client!=='mike')throw Error('Standing grant identity rejected');
  if(!Array.isArray(grant.allowedPaths)||JSON.stringify(grant.allowedPaths)!==JSON.stringify(expectedPaths)||JSON.stringify(grant.allowedModes)!==JSON.stringify(['scoped-ai-multi','approved-edits'])||!Number.isInteger(grant.maxTasks)||grant.maxTasks<1||grant.maxTasks>3)throw Error('Standing grant scope rejected');
