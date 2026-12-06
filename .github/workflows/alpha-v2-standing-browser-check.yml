@@ -9,6 +9,9 @@ on:
       - tools/development-engine-v2/browser-registered-candidate.mjs
       - tools/development-engine-v2/trusted-runtime/dynamic-durable-ports.mjs
       - tools/development-engine-v2/trusted-runtime/dynamic-assignment.mjs
+      - tools/development-engine-v2/trusted-runtime/standing-staging.mjs
+      - tools/development-engine-v2/standing-staging.test.mjs
+      - tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
   pull_request:
     paths:
       - tools/development-engine-v2/browser-standing-approval.mjs
@@ -27,9 +30,11 @@ jobs:
         with:
           node-version: '22'
       - name: Verify real protected signature and fail-closed rejection cases
-        run: node --test tools/development-engine-v2/browser-standing-approval.test.mjs tools/development-engine-v2/standing-preview-policy.test.mjs
+        run: node --test tools/development-engine-v2/browser-standing-approval.test.mjs tools/development-engine-v2/standing-staging.test.mjs tools/development-engine-v2/standing-preview-policy.test.mjs
       - name: Check browser resolver and durable handoff syntax
         run: |
           node --check tools/development-engine-v2/browser-registered-candidate.mjs
           node --check tools/development-engine-v2/trusted-runtime/dynamic-durable-ports.mjs
           node --check tools/development-engine-v2/trusted-runtime/dynamic-assignment.mjs
+          node --check tools/development-engine-v2/trusted-runtime/standing-staging.mjs
+          node --check tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
