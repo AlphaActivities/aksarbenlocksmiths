@@ -1,6 +1,9 @@
 -- Proposed additive migration, NOT applied to an existing database.
 -- The Worker must verify the current signed standing grant and revocation ledger
 -- before invoking this function. SQL alone is NOT a substitute for that check.
+-- A separate NOLOGIN role prevents the existing runner from self-registering.
+create role alpha_v2_standing_provisioner nologin;
+grant usage on schema engine_v2 to alpha_v2_standing_provisioner;
 create function engine_v2.standing_preview_register(p_id text,p_manifest jsonb) returns boolean
 language plpgsql security definer set search_path=pg_catalog as $fn$
 declare
@@ -100,8 +103,8 @@ begin
  return true;
 end
 $fn$;
-revoke all on function engine_v2.standing_preview_register(text,jsonb) from public,anon,authenticated;
-grant execute on function engine_v2.standing_preview_register(text,jsonb) to alpha_v2_runner;
+revoke all on function engine_v2.standing_preview_register(text,jsonb) from public,anon,authenticated,alpha_v2_runner;
+grant execute on function engine_v2.standing_preview_register(text,jsonb) to alpha_v2_standing_provisioner;
  then raise exception 'Standing preview base invalid'; end if;
   if mode='scoped-ai-multi' then
    if coalesce(jsonb_typeof(execution->'targets'),'null')<>'array' then raise exception 'Standing targets invalid'; end if;
