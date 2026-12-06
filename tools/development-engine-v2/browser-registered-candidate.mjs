@@ -1,9 +1,12 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {browserPinnedApproval} from './browser-pinned-approval.mjs';
+import {verifyStandingBrowserCandidate} from './browser-standing-approval.mjs';
 import {validateDynamicEnvelope} from './trusted-runtime/dynamic-ci-adapter.mjs';
 
 export async function resolveBrowserCandidate(candidate, trustedCheckout, readApproval=browserPinnedApproval) {
-  const {manifest,commit}=await readApproval(candidate.batchId,trustedCheckout);
+  const {manifest,commit}=candidate?.standingManifest
+    ?await verifyStandingBrowserCandidate(candidate)
+    :await readApproval(candidate.batchId,trustedCheckout);
   await validateDynamicEnvelope(candidate,manifest);
   const task=manifest.tasks[candidate.position-1];
   const base=task.execution?.base;
