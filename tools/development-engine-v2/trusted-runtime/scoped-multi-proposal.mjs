@@ -29,12 +29,12 @@ export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position
     const css=replacements['src/admin/admin.css'];
     const markup=replacements['src/admin/Entrance.tsx'];
     if(typeof css!=='string'||typeof markup!=='string' ||
-      !/\\.c1-launch-bell-count\\s*\\{[^}]*background(?:-color)?\\s*:\\s*#a92f30\\s*;/i.test(css) ||
-      !/\\.c1-launch-bell svg\\s*\\{[^}]*color\\s*:\\s*#e4c48d\\s*;/i.test(css) ||
-      !/\\.c1-launch-bell-message\\s*\\{[^}]*border[^;]*#e4c48d/i.test(css) ||
+      !/\.c1-launch-bell-count\s*\{[^}]*background(?:-color)?\s*:\s*#a92f30\s*;/i.test(css) ||
+      !/\.c1-launch-bell svg\s*\{[^}]*color\s*:\s*#e4c48d\s*;/i.test(css) ||
+      !/\.c1-launch-bell-message\s*\{[^}]*border[^;]*#e4c48d/i.test(css) ||
       !markup.includes('c1-launch-bell-count') ||
       !markup.includes('c1-launch-bell-message') ||
-      /className\\s*=\\s*["']c1-launch-bell["']/.test(markup))
+      /className\s*=\s*["']c1-launch-bell["']/.test(markup))
       throw Error('AI entrance styling failed preflight gold/red/pill or duplicate wrapper rules');
    }
    multiCandidate({plan,base,files,replacements});
