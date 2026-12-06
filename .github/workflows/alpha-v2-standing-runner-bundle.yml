@@ -6,6 +6,8 @@ on:
       - .github/workflows/alpha-v2-standing-runner-bundle.yml
       - tools/development-engine-v2/trusted-runtime/standing-preview-live.mjs
       - tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+      - tools/development-engine-v2/trusted-runtime/dynamic-assignment.mjs
+      - tools/development-engine-v2/trusted-runtime/scoped-multi-proposal.mjs
       - tools/development-engine-v2/trusted-runtime/standing-staging.mjs
 permissions:
   contents: write
