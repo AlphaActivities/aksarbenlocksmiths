@@ -44,13 +44,15 @@ try{
           const icon=el.querySelector('svg');
           const bs=getComputedStyle(badge),ps=getComputedStyle(pill);
           return {left:b.left,right:b.right,iconWidth:icon?.getBoundingClientRect().width,
-            badgeColor:bs.backgroundColor,border:parseFloat(ps.borderTopWidth),radius:parseFloat(ps.borderTopLeftRadius),
+            badgeColor:bs.backgroundColor,border:parseFloat(ps.borderTopWidth),radius:parseFloat(ps.borderTopLeftRadius),bellColor:icon?getComputedStyle(icon).color:'',pillBorderColor:ps.borderTopColor,
             animation:icon?getComputedStyle(icon).animationName:'none',pillRight:pill?.getBoundingClientRect().right};
         });
         assert(geometry.left>=0&&geometry.right<=width+1&&geometry.pillRight<=width+1,'Entrance badge overflows viewport');
         assert(geometry.iconWidth>=24,'Notification bell is too small');
         assert.equal(geometry.badgeColor,'rgb(169, 47, 48)','Notification badge is not approved red');
         assert(geometry.border>=1&&geometry.radius>=12,'Gold notification pill missing');
+        assert.equal(geometry.bellColor,'rgb(228, 196, 141)','Notification bell must remain gold');
+        assert.equal(geometry.pillBorderColor,'rgb(228, 196, 141)','Notification pill border must be gold');
         assert(geometry.animation!=='none','Bell animation missing');
       } else {
         await page.waitForTimeout(1250);
