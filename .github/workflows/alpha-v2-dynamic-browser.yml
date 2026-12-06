@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: 3cf6db7244e009fc86c8ae164e52f965a4534b98
+          ref: 9ed99680cb22fd5a239bcd0355361fa0c493acc3
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -36,6 +36,9 @@ jobs:
           test "$SOURCE_SHA" = 6a0fd394602146f3de79e955143d5b39c0c14a5b
       - name: Select independently pinned source
         id: source
+        env:
+          ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_APPROVAL_PUBLIC_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           batch=$(node -p "JSON.parse(require('fs').readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8')).batchId")
           case "$batch" in
@@ -84,13 +87,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = 3cf6db7244e009fc86c8ae164e52f965a4534b98
+            test "$(git -C .functional rev-parse HEAD)" = 9ed99680cb22fd5a239bcd0355361fa0c493acc3
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = 3cf6db7244e009fc86c8ae164e52f965a4534b98
+            test "$(git -C .functional rev-parse HEAD)" = 9ed99680cb22fd5a239bcd0355361fa0c493acc3
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
@@ -114,7 +117,7 @@ jobs:
           mkdir -p .candidate/scripts
           cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node tools/development-engine-v2/pilot-device-icon-acceptance.mjs .candidate 9
-          if [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ] || [ '${{ steps.validate.outputs.batch }}' = '904' ] || [ '${{ steps.validate.outputs.batch }}' = '905' ] || [ '${{ steps.validate.outputs.batch }}' = '906' ]; then
+          if [ -f "$RUNNER_TEMP/registered-approval.json" ] || [ '${{ steps.validate.outputs.batch }}' = '011' ] || [ '${{ steps.validate.outputs.batch }}' = '902' ] || [ '${{ steps.validate.outputs.batch }}' = '903' ] || [ '${{ steps.validate.outputs.batch }}' = '904' ] || [ '${{ steps.validate.outputs.batch }}' = '905' ] || [ '${{ steps.validate.outputs.batch }}' = '906' ]; then
             for scenario in healthy pending-worker; do
               ALPHA_BATCH905="${{ steps.validate.outputs.batch == '905' && '1' || '0' }}" ALPHA_BATCH904="${{ steps.validate.outputs.batch == '904' && '1' || '0' }}" ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
             done
@@ -141,5 +144,8 @@ jobs:
             gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=failure -f context=alpha-v2/dynamic-browser -f description="Independent acceptance failed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
             exit 0
           fi
-          case "$BATCH" in 900|901|011|902|903|904|905|906) ;; *) exit 1 ;; esac
+          # Browser success requires the trusted approval gate and exact candidate validation.
+          [[ "$BATCH" =~ ^[0-9]{3,12}$ ]] || exit 1
+          [[ "$POSITION" =~ ^[1-9][0-9]{0,2}$ ]] || exit 1
+          (( POSITION <= 300 )) || exit 1
           gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA" -f state=success -f context=alpha-v2/dynamic-browser -f description="Batch $BATCH position $POSITION passed" -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
