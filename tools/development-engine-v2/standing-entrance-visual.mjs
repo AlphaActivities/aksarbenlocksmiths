@@ -47,7 +47,7 @@ try{
             badgeColor:bs.backgroundColor,border:parseFloat(ps.borderTopWidth),radius:parseFloat(ps.borderTopLeftRadius),
             animation:icon?getComputedStyle(icon).animationName:'none',pillRight:pill?.getBoundingClientRect().right};
         });
-        assert(geometry.left>=0&&geometry.right<=innerWidth+1&&geometry.pillRight<=innerWidth+1,'Entrance badge overflows viewport');
+        assert(geometry.left>=0&&geometry.right<=width+1&&geometry.pillRight<=width+1,'Entrance badge overflows viewport');
         assert(geometry.iconWidth>=24,'Notification bell is too small');
         assert.equal(geometry.badgeColor,'rgb(169, 47, 48)','Notification badge is not approved red');
         assert(geometry.border>=1&&geometry.radius>=12,'Gold notification pill missing');
