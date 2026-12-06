@@ -35,3 +35,29 @@ test('protected registration agrees with actual permanent synthetic signature',a
  const agree=createIndependentApprovalAgreement({readIndependentCommit:read,readSignedApproval:async id=>({commit:await lookup(id),manifest:{batchId:id}})});
  assert.equal((await agree('907')).commit,entry.commit);
 });
+
+test('isolated immutable signed registry agrees with protected main',async()=>{
+ const readContents=async ({repository,path,ref})=>{
+  const response=await fetch(`https://api.github.com/repos/${repository}/contents/${path}?ref=${encodeURIComponent(ref)}`,{headers:{Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(response.status===404)return null;
+  if(!response.ok)throw Error('Registry read failed: '+response.status);
+  return response.json();
+ };
+ const repository='AlphaActivities/aksarbenlocksmiths';
+ const publicKey='-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----';
+ const lookup=createSignedApprovalLookup({repository,publicKey,readEntry:async id=>{
+  const file=await readContents({repository,path:'approvals/'+id+'.json',ref:'c6630e5b5a79579f27abe26997288ffec581be8d'});
+  if(!file)return null;
+  assert.equal(file.encoding,'base64');
+  return JSON.parse(Buffer.from(file.content,'base64').toString('utf8'));
+ }});
+ const agree=createIndependentApprovalAgreement({readIndependentCommit:createGitHubIndependentRegistration({readContents}),readSignedApproval:async id=>{
+  const commit=await lookup(id);
+  const file=await readContents({repository,path:'tools/development-engine-v2/requests/batch-'+id+'-approval.json',ref:commit});
+  assert.equal(file.encoding,'base64');
+  return {commit,manifest:JSON.parse(Buffer.from(file.content,'base64').toString('utf8'))};
+ }});
+ const approval=await agree('907');
+ assert.equal(approval.commit,'b6698fc7d43c1747b4a6bad768ebb81320c04169');
+ assert.equal(approval.manifest.policy.productionAllowed,false);
+});
