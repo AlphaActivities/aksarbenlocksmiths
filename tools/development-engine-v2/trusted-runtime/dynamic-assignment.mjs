@@ -26,15 +26,31 @@ export async function runDynamicAssignment({manifest,approved,position,queue,por
   }else if(saved.staging)throw Error('Unexpected recovered staging');
   return {status:'verified',position,sha:saved.staging?.sha??saved.sha};
  }
- const source=await runStep('source',()=>ports.readDevelopment(position));
- // The acceptance adapter owns its submission and polling steps.
- const result=await executeDynamicCandidate({
-  manifest,approved,position,base:source.sha,files:source.files,
-  ports:{
-   propose: input=>runStep('proposal',()=>ports.propose(input)),
-   testCandidate: acceptance.testCandidate
-  }
- });
+ let source;
+ let result;
+ try {
+  source=await runStep('source',()=>ports.readDevelopment(position));
+  // No publication until acceptance. A failed candidate is a blocked task,
+  // not a successful retry and not an orphaned 'running' database lease.
+  result=await executeDynamicCandidate({
+   manifest,approved,position,base:source.sha,files:source.files,
+   ports:{
+    propose: input=>runStep('proposal',()=>ports.propose(input)),
+    testCandidate: acceptance.testCandidate
+   }
+  });
+ } catch(error) {
+  if(typeof queue.fail!=='function')throw error;
+  const failureKind=error?.message==='Acceptance failed'||error?.message==='Acceptance mismatch'?'acceptance_failed':'execution_failed';
+  const detail=JSON.stringify({
+   kind:failureKind, batchId:approved.batchId,position,
+   sourceBase:source?.sha??null,
+   note:'Private candidate was rejected, no staging or production publication',
+   message:String(error?.message??'Unknown failure').slice(0,200)
+  });
+  await runStep('blocked',()=>queue.fail(claim,{status:'blocked',evidence:detail}));
+  return {status:'blocked',position,kind:failureKind};
+ }
  // No publication until the independently accepted candidate is pinned.
  const published=await runStep('publish',()=>ports.publishAccepted({position,base:source.sha,candidate:result.candidate,receipt:result.receipt}));
  if(published?.verified!==true||published.digest!==result.receipt.digest||!(/^[a-f0-9]{40}$/).test(published.sha??''))throw Error('Publication not verified');
