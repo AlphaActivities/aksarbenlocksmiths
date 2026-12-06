@@ -1,5 +1,6 @@
 import {validateMultiPlan} from '../approved-ai-multi.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
+import {approvedStandingManifest} from './standing-preview-live.mjs';
 import { Buffer } from 'node:buffer';
 import { WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 import postgres from 'postgres';
@@ -17,7 +18,7 @@ import {createReusableApprovalReader} from './reusable-approval-reader.mjs';
 import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
 import { assertExactApproval } from './dynamic-approval-registry.mjs';
 import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
-async function approvalFor(env,id) {
+async function approvalFor(env,id,standingSubmitted=null) {
   const legacy = approvedBatches.get(id);
   if (legacy) return legacy;
   const read = createPinnedApprovalReader(pinnedApprovalCommits, ({commit,path}) =>
@@ -40,7 +41,15 @@ async function approvalFor(env,id) {
       return {commit,manifest:JSON.parse(Buffer.from(file.content,'base64').toString('utf8'))};
     })
   });
-  const {manifest} = await (Object.hasOwn(pinnedApprovalCommits,id) ? read(id) : registryRead(id));
+  let manifest;
+  try {
+    const resolved=await (Object.hasOwn(pinnedApprovalCommits,id) ? read(id) : registryRead(id));
+    manifest=resolved.manifest;
+  } catch(error) {
+    if(Object.hasOwn(pinnedApprovalCommits,id)||error?.message!=='Batch approval is not registered'||
+       env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1'||!standingSubmitted)throw error;
+    manifest=await approvedStandingManifest({manifest:standingSubmitted,publicKey:env.ALPHA_V2_STANDING_PUBLIC_KEY});
+  }
   for (const task of manifest.tasks) {
     if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
     else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
@@ -69,8 +78,8 @@ const reviewed = {
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
 export class DynamicActivationOperations extends WorkerEntrypoint {
-  async readSource(batchId,position) {
-    const approved=await approvalFor(this.env,batchId);
+  async readSource(batchId,position,standingSubmitted=null) {
+    const approved=await approvalFor(this.env,batchId,standingSubmitted);
     const execution=approved.tasks[position-1]?.execution;
     const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
@@ -86,8 +95,8 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
     });
   }
 
-  async submit(envelope) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId), reviewed).submit(envelope); }
-  async poll(request, batchId) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,batchId), reviewed).poll(request); }
+  async submit(envelope,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId,standingSubmitted), reviewed).submit(envelope); }
+  async poll(request,batchId,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,batchId,standingSubmitted), reviewed).poll(request); }
 
   async publishStaging(input,batchId) {
     const approved=await approvalFor(this.env,batchId);
@@ -101,9 +110,9 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
     return withMikeGitHubInstallation(this.env, request => readStagingReceipt(request, commit));
   }
 
-  async confirm({ position, base, candidate, receipt }, batchId) {
+  async confirm({ position, base, candidate, receipt }, batchId,standingSubmitted=null) {
     const digest = await pilotCandidateDigest(candidate);
-    const result = await this.poll({ position, base, digest, sha: receipt.sha }, batchId);
+    const result = await this.poll({ position, base, digest, sha: receipt.sha }, batchId,standingSubmitted);
     if (result.state !== 'passed' || result.receipt.runId !== receipt.runId ||
         result.receipt.digest !== digest) throw Error('Activation acceptance changed');
     // The quarantine commit is the smoke output. No application ref is writable here.
@@ -115,7 +124,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
   async run(event, step) {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
-    const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId));
+    const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId,manifest));
     const requiredInstanceId = manifest.batchId === '906' ? 'alpha-v2-activation-906-v2' : 'alpha-v2-activation-' + manifest.batchId + '-v1';
     if (event.instanceId !== requiredInstanceId) throw Error('Instance mismatch');
     validateIntake(manifest, approved);
@@ -142,9 +151,9 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         readVerified: position => useQueue(queue => queue.readVerified(position)),
         finish: (claim, result) => useQueue(queue => queue.finish(claim, result))
       },
-      transport: { submit: envelope => git.submit(envelope), poll: request => git.poll(request, manifest.batchId) },
+      transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
-        readDevelopment: () => git.readSource(manifest.batchId,position),
+        readDevelopment: () => git.readSource(manifest.batchId,position,manifest),
         propose: ({ base, files }) => {
           if(task.execution?.mode==='scoped-ai-multi') return proposeScopedMulti({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
           if (approvedPatchForTask(approved,position)) return approvedPatchProposal({approved,position,base,files});
@@ -156,7 +165,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           const tail = source.slice(-256);
           return { base, edits: [{ path, before: tail, after: tail + (manifest.batchId==='903'?'\n// Alpha V2 isolated sequential validation 903 position '+position+'.\n':manifest.batchId==='902'?'\n// Alpha V2 staging validation 902.\n':comment) }] };
         },
-        publishAccepted: input => git.confirm(input, manifest.batchId),
+        publishAccepted: input => git.confirm(input, manifest.batchId,manifest),
         readStagingReceipt: commit => git.stagingReceipt(commit),
         publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
         awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
