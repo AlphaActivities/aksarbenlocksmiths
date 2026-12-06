@@ -41,3 +41,25 @@ test('recover staging only with independent matching receipt',async()=>{
  f.ports.readStagingReceipt=async()=>({state:'verified',sha:base});
  await assert.rejects(runDynamicAssignment(f));
 });
+
+test('two consecutive isolated batch lifecycles preserve separate receipts',async()=>{
+ const receipts=new Map();
+ for(const batchId of ['907','908']){
+  const f=fixture();
+  f.approved.batchId=batchId; f.manifest.batchId=batchId;
+  f.ports.publishAccepted=async({receipt})=>({verified:true,digest:receipt.digest,sha:receipt.sha});
+  f.queue.finish=async(claim,result)=>{
+   assert.equal(claim.position,1); assert.equal(result.status,'verified');
+   assert.ok(!receipts.has(batchId)); receipts.set(batchId,JSON.parse(result.evidence));
+  };
+  assert.equal((await runDynamicAssignment(f)).status,'verified');
+  assert.ok(receipts.has(batchId));
+ }
+ assert.equal(receipts.size,2);
+ for(const receipt of receipts.values()){
+  assert.equal(receipt.requestSha,receipt.sha);
+  assert.match(receipt.digest,/^[a-f0-9]{64}$/);
+  assert.equal(receipt.runId,1);
+  assert.equal(receipt.staging,undefined);
+ }
+});
