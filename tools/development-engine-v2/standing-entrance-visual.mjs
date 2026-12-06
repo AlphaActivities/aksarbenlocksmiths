@@ -58,7 +58,7 @@ try{
       }
       await page.getByRole('button',{name:'Skip introduction'}).click();
       await page.locator('.c1-entrance').waitFor({state:'hidden'});
-      await wait(page.getByRole('link', { name: 'History' })`;
+      await wait(page.getByRole('link', { name: 'History' }).filter({ visible: true }).first())`;
   const src=fixtureSource.replaceAll('attention: 0','attention: '+count)
     .replace("reducedMotion: 'reduce'","reducedMotion: 'no-preference'")
     .replace(needle,injected);
