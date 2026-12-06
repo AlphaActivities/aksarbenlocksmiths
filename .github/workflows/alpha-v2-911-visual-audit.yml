@@ -50,4 +50,7 @@ jobs:
           (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json)
           (cd .candidate/preview/cloudflare && node prepare.mjs)
       - name: Report real visual acceptance without publishing any status or deploying
-        run: node .qa/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
+        run: |
+          mkdir -p .candidate/scripts
+          cp .qa/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          node .qa/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
