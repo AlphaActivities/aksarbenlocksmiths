@@ -51,7 +51,7 @@ export function verifyStandingAuthorization({entry,publicKey,revocationLedger,ma
  const key=createPublicKey(publicKey);
  const fingerprint=createHash('sha256').update(key.export({type:'spki',format:'der'})).digest('hex');
  if(fingerprint!==expectedFingerprint||!/^([A-Za-z0-9+/]{4}){21}[A-Za-z0-9+/]{2}==$/.test(entry.signature))throw Error('Standing signing key or signature rejected');
- if(!verify(null,Buffer.from(JSON.stringify(entry.grant),'utf8'),key,Buffer.from(entry.signature,'base64')))throw Error('Standing signature verification failed');
+ if(!verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-preview',1,entry.grant]),'utf8'),key,Buffer.from(entry.signature,'base64')))throw Error('Standing signature verification failed');
  if(revocationLedger.revokedIds.includes(entry.grant?.grantId))throw Error('Standing grant revoked');
  checkStandingAssignment(entry.grant,manifest,now);
  return {authorized:true,grantId:entry.grant.grantId,batchId:manifest.batchId,productionAllowed:false};
