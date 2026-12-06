@@ -1,3 +1,4 @@
+import {createIndependentApprovalAgreement} from './trusted-runtime/independent-approval-agreement.mjs';
 import {createGitHubSignedRegistry} from './trusted-runtime/github-signed-registry.mjs';
 import {execFileSync} from 'node:child_process';
 import {createPinnedApprovalReader} from './trusted-runtime/pinned-approval-reader.mjs';
@@ -24,5 +25,9 @@ export async function browserPinnedApproval(batchId, trustedCheckout) {
     if(!response.ok) throw Error('Approval registry read failed: '+response.status);
     return response.json();
   }});
-  return signed(batchId);
+  const registry=process.env.ALPHA_INDEPENDENT_APPROVAL_COMMITS;
+  if(!registry) throw Error('Independent registration snapshot not configured');
+  const snapshot=JSON.parse(registry);
+  if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot)) throw Error('Invalid independent registration snapshot');
+  return createIndependentApprovalAgreement({readSignedApproval:signed,readIndependentCommit:async id=>Object.hasOwn(snapshot,id)?snapshot[id]:null})(batchId);
 }
