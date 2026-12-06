@@ -90,7 +90,7 @@ export default function Entrance({ attention }: { attention: number | null }) {
         <p className="c1-greeting">Welcome to Aksarben</p>
         {greeted && attention !== null && attention > 0 && (
           <span className="c1-launch-bell">
-            <Bell size={16} aria-hidden="true" /> {attention} need attention
+            <span className="c1-launch-bell-icon"><Bell size={26} aria-hidden="true" /><span className="c1-launch-bell-count">{attention > 99 ? '99+' : attention}</span></span><span className="c1-launch-bell-message">{attention} active notification{attention === 1 ? '' : 's'}</span>
           </span>
         )}
         <div className="c1-launch-copy">

@@ -422,6 +422,11 @@ summary {
 .c1-entrance:is(.depart,.fly,.fade) .c1-intro-copy-layer { opacity: 0; pointer-events: none; }
 .c1-launch-bell { display: flex; align-items: center; justify-content: center; gap: .45rem; animation: c1-rise .48s ease-out both; }
 .c1-launch-bell svg { flex: none; color: #e4c48d; }
+.c1-launch-bell-icon { position: relative; display: inline-flex; align-items: center; }
+.c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }
+.c1-launch-bell-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; background-color: #a92f30; color: #fff; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 16px; background-color: #17233a; color: #fff; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .c1-launch-bell-icon svg { animation: none; } }
 .c1-launch-copy { animation: c1-rise .42s 1.05s both; }
 :root[data-c1-ready="true"] .c1-grid > .c1-card {
   animation: c1-rise 0.4s 0.05s both;
