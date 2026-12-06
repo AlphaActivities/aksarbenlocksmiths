@@ -12,19 +12,16 @@ test('browser requires matching signed and independently registered approval',as
  const names=['ALPHA_APPROVAL_PUBLIC_KEY','ALPHA_INDEPENDENT_APPROVAL_COMMITS'];
  const old=names.map(n=>process.env[n]);
  const manifest={...JSON.parse(readFileSync(new URL('../requests/batch-906-approval.json',import.meta.url))),batchId};
- let calls=0;
+ let calls=0,registration=null;
  try {
   process.env[names[0]]=publicKey.export({type:'spki',format:'pem'});
-  globalThis.fetch=async url=>{calls++;const value=url.includes('/approvals/')?entry:manifest;return {ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(value)).toString('base64')})}};
-  delete process.env[names[1]];
-  await assert.rejects(browserPinnedApproval(batchId,'.'),/snapshot not configured/);
-  process.env[names[1]]='{}';
+  globalThis.fetch=async url=>{calls++;const independent=url.includes('/alpha-v2-independent-signer/');if(independent&&!registration)return {status:404};const value=independent?registration:url.includes('/approvals/')?entry:manifest;return {ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(value)).toString('base64')})}};
   await assert.rejects(browserPinnedApproval(batchId,'.'),/Independent approval missing/);
-  assert.equal(calls,0);
-  process.env[names[1]]=JSON.stringify({[batchId]:'b'.repeat(40)});
+  assert.equal(calls,1);
+  registration={version:1,repository:'AlphaActivities/aksarbenlocksmiths',batchId,commit:'b'.repeat(40)};
   await assert.rejects(browserPinnedApproval(batchId,'.'),/Independent approval disagreement/);
-  process.env[names[1]]=JSON.stringify({[batchId]:commit});
+  registration.commit=commit;
   assert.equal((await browserPinnedApproval(batchId,'.')).commit,commit);
-  assert.equal(calls,4);
+  assert.equal(calls,7);
  } finally {globalThis.fetch=oldFetch;names.forEach((n,i)=>{if(old[i]===undefined)delete process.env[n];else process.env[n]=old[i]});}
 });
