@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pilotCandidateDigest} from './trusted-runtime/pilot-ci-adapter.mjs';
+import {prepareAssignmentDraft} from './assignment-intake-draft.mjs';
+import {verifyStandingBrowserCandidate,readStandingPolicy} from './browser-standing-approval.mjs';
+const grant={version:1,grantId:'mike-private-preview-v1',repository:'AlphaActivities/aksarbenlocksmiths',client:'mike',allowedPaths:['src/admin/Entrance.tsx','src/admin/admin.css'],allowedModes:['scoped-ai-multi','approved-edits'],maxTasks:2,issuedAt:'2026-12-06T00:00:00.000Z',expiresAt:'2027-12-06T00:00:00.000Z',rules:{additionalSpend:0,productionAllowed:false,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,noLiveCustomerDataWrites:true,autonomousExecutionRequired:true}};
+const entry={grant,signature:'LWeahLbkO3UYyHLmeEhCu8sozVM9KFJ+C4Y59DpzPL6x682Sd9dhLyH7ljDqwZqAVGT7R8HuRfezta6HN/UJDA=='};
+const anchorOne='<Bell size={16} aria-hidden="true" />';
+const anchorTwo='.c1-launch-bell svg { flex: none; color: #e4c48d; }';
+const manifest=prepareAssignmentDraft({batchId:'911',client:'mike',tasks:[{objective:'Improve the entrance visual notifications',acceptance:'Isolated mobile/tablet/desktop acceptance with no production',dependsOn:[],execution:{mode:'scoped-ai-multi',base:'a'.repeat(40),targets:[{path:'src/admin/Entrance.tsx',anchor:anchorOne,maxReplacementChars:700},{path:'src/admin/admin.css',anchor:anchorTwo,maxReplacementChars:700}]}}]}).manifest;
+const files={'src/admin/Entrance.tsx':'before '+anchorOne+' after','src/admin/admin.css':'before '+anchorTwo+' after'};
+const read=async name=>name==='mike-private-preview-v1.signed.json'?entry:{version:1,revokedIds:[]};
+const now=new Date('2026-12-06T17:00:00.000Z');
+async function envelope(){return {kind:'alpha-v2-dynamic-test',batchId:'911',client:'mike',position:1,base:'a'.repeat(40),files,digest:await pilotCandidateDigest(files),standingManifest:manifest};}
+test('independently generated real protected signature validates across browser candidate',async()=>{const out=await verifyStandingBrowserCandidate(await envelope(),{read,now});assert.equal(out.base,'a'.repeat(40));assert.equal(out.standing,true);});
+test('unsigned or modified grant fails closed',async()=>{const c=await envelope();await assert.rejects(verifyStandingBrowserCandidate(c,{read:async name=>name.endsWith('.signed.json')?{grant:{...grant,maxTasks:3},signature:entry.signature}:{version:1,revokedIds:[]},now}),/signature/);});
+test('revocation stops browser acceptance',async()=>{await assert.rejects(verifyStandingBrowserCandidate(await envelope(),{read:async name=>name.endsWith('.signed.json')?entry:{version:1,revokedIds:[grant.grantId]},now}),/revoked/);});
+test('wrong candidate digest and base are rejected',async()=>{const c=await envelope();await assert.rejects(verifyStandingBrowserCandidate({...c,digest:'0'.repeat(64)},{read,now}),/envelope/);await assert.rejects(verifyStandingBrowserCandidate({...c,base:'b'.repeat(40)},{read,now}),/base mismatch/);});
+test('wrong candidate file set rejected',async()=>{const c=await envelope();const evil={'src/admin/Settings.tsx':'unsafe'};await assert.rejects(verifyStandingBrowserCandidate({...c,files:evil,digest:await pilotCandidateDigest(evil)},{read,now}));});
+test('expired grant rejected before accepting candidate',async()=>{await assert.rejects(verifyStandingBrowserCandidate(await envelope(),{read,now:new Date('2028-01-01T00:00:00.000Z')}),/inactive/);});
+test('registry is path-locked and fails closed',async()=>{await assert.rejects(readStandingPolicy('../other',()=>{throw Error('network must not run')}),/Unrecognized/);await assert.rejects(readStandingPolicy('revocations.json',async()=>({ok:false,status:404})),/unavailable/);});
