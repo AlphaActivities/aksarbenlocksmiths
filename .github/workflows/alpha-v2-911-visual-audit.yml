@@ -1,0 +1,53 @@
+name: Alpha V2 independently audit failed Batch 911 visuals
+on:
+  push:
+    branches: [qa/alpha-v2-intake-911]
+    paths:
+      - .github/workflows/alpha-v2-911-visual-audit.yml
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: .qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 639c764bbaae9ef4afcf14071d74efa06aee3707
+          persist-credentials: false
+          path: .request
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 96ffd7b688db135e916e13b51918e625183147c6
+          persist-credentials: false
+          path: .candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Recheck exact independently signed Batch 911 scope before modifying isolated files
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {resolveBrowserCandidate} from './.qa/tools/development-engine-v2/browser-registered-candidate.mjs';
+          const c=JSON.parse(readFileSync('.request/tools/development-engine-v2/qa/dynamic-candidate.json','utf8'));
+          const m=JSON.parse(readFileSync('.qa/tools/development-engine-v2/requests/batch-911-standing-preview.json','utf8'));
+          if(c.batchId!=='911'||JSON.stringify(c.standingManifest)!==JSON.stringify(m))throw Error('Unrecognized Batch 911 manifest');
+          const result=await resolveBrowserCandidate(c,'.qa');
+          if(result.base!=='96ffd7b688db135e916e13b51918e625183147c6')throw Error('Unexpected baseline');
+          JS
+      - name: Apply previously failed candidate only to throwaway checkout
+        run: node .qa/tools/development-engine-v2/dynamic-ci-prepare.mjs .request/tools/development-engine-v2/qa/dynamic-candidate.json .qa/tools/development-engine-v2/requests/batch-911-standing-preview.json .candidate
+      - name: Compile private visual fixture
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+          npm --prefix .candidate exec --no -- tsc -p tsconfig.crm.json
+          (cd .candidate/preview/cloudflare && node prepare.mjs)
+      - name: Report real visual acceptance without publishing any status or deploying
+        run: node .qa/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
