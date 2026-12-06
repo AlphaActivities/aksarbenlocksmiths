@@ -28,7 +28,7 @@ jobs:
       - name: Verify independent browser authorization rejects unregistered requests
         run: node --test tools/development-engine-v2/browser-pinned-approval.test.mjs tools/development-engine-v2/browser-registered-candidate.test.mjs
       - name: Verify independent approval agreement and browser integration
-        run: node --test tools/development-engine-v2/trusted-runtime/independent-approval-agreement.test.mjs tools/development-engine-v2/trusted-runtime/browser-independent-registration.test.mjs
+        run: node --test tools/development-engine-v2/trusted-runtime/independent-approval-agreement.test.mjs tools/development-engine-v2/trusted-runtime/browser-independent-registration.test.mjs tools/development-engine-v2/trusted-runtime/github-independent-registration.test.mjs
       - name: Retain private deployment build evidence
         uses: actions/upload-artifact@v4
         with:
