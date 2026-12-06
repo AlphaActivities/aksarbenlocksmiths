@@ -52,3 +52,15 @@ Client production changes: none
 Signer key rotation: none
 Client release: none
 Standing authorization activated: no
+
+## Execution checkpoint 2026-12-06T18:11Z
+- Owner-protected GitHub signing succeeded: run 47681244289; signed grant verified against pinned permanent Ed25519 public key. Signed entry published through independent signer PR #10 to main with revocations file.
+- QA signed grant and browser tests green, including Batch 911 scope. New visual fixture requires 390/820/1440 widths, count states zero, one, three and 105, no overflow, required bell/badge/pill styling.
+- Quarantine branch workflow upgraded through PR #7, merged commit 8063dbddc52f85032dc2bf9cc02c3a63e188308e. No candidate accepted yet.
+- Actual Batch911 manifest registered in Supabase engine_v2.dynamic_batches, one dynamic_task (queued before dispatch), source 96ffd7b688db135e916e13b51918e625183147c6, AI mode scoped-ai-multi, no spending or production permission.
+- Cloudflare Worker private alpha-v2-trusted-runner upgraded with standing grant verification, pinned public key and new two-file staging publisher. Preserved all 11 preexisting bindings plus two standing settings, total 13, and all four named exported handler groups.
+- First Cloudflare Workflow alpha-v2-activation-911-v1 errored at first read-only authorization step, due to unsupported fetch redirect:error option in Workers. No source/staging modification from this failed attempt.
+- Fixed source to redirect:manual and HTTP 200-only acceptance; QA signing/regression and bundle runs 47683385544 and 47683389370 passed. New private Worker version 55d2db9c-b9fe-41f3-a096-44787dcaeaa5 deployed, original handlers and 13 bindings verified.
+- Restarted SAME existing Cloudflare instance using supported status:restart. Authorization resolution, immutable Supabase manifest verification, task claim, source read and AI proposal all succeeded. Current Workflow running at durable before-submit sleep for independent GitHub browser acceptance. Await actual browser receipt, Supabase durable finish and private staging before claiming success.
+- Existing production Netlify deployment and private staging branch remain unchanged at this checkpoint. Zero additional spend authorized. A separate unattended provisioner identity remains to be wired: registration this run was via trusted owner-connected Supabase operator after grant verification, not an autonomous provisioning service.
+- Recovery: inspect Cloudflare instance alpha-v2-activation-911-v1 first, and task engine_v2.dynamic_tasks for batch 911. Do not create a second instance or overwrite a running leased task. Observe GitHub Actions dynamic browser status on results branch. Stop on unverified failure, do not bypass browser acceptance or production guards.
