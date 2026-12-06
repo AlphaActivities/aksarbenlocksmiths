@@ -37,7 +37,13 @@ for(const [path,content] of Object.entries(envelope.files)){
  if(path.endsWith('.css')){
   const colors=s=>new Set(s.match(/#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)/gi)??[]);
   const before=colors(await readFile(target,'utf8'));
-  for(const color of colors(content))if(!before.has(color))throw Error('New palette value');
+  // The independently signed Mike entrance grant permits only Missy's red count
+  // and the existing dark pill treatment. Other new colors remain forbidden.
+  const standingEntrance=Boolean(envelope.standingManifest)&&approved.client==='mike'&&
+    approved.tasks[envelope.position-1]?.execution?.mode==='scoped-ai-multi'&&
+    path==='src/admin/admin.css';
+  const approvedNewColors=standingEntrance?new Set(['#a92f30','#17233a']):new Set();
+  for(const color of colors(content))if(!before.has(color)&&!approvedNewColors.has(color.toLowerCase()))throw Error('New palette value');
  }
  await writeFile(target,content);
 }
