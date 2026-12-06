@@ -1,16 +1,16 @@
 import {createHash} from 'node:crypto';
-import {verifyStandingAuthorization} from '../standing-preview-policy.mjs';
+import {verifyStandingAuthorization,PERMANENT_SIGNER_FINGERPRINT} from '../standing-preview-policy.mjs';
 
 // Transport-independent standing preview activation.
 // No self-authorization: trusted ports MUST read the signed grant and current
 // revocations from the independent signer, and use an atomic, immutable DB insert.
 // This module neither touches production nor contains signing credentials.
-export async function activateStandingPreview({manifest,publicKey,ports,now=new Date()}){
+export async function activateStandingPreview({manifest,publicKey,ports,now=new Date(),expectedFingerprint=PERMANENT_SIGNER_FINGERPRINT}){
  const methods=['readSignedGrant','readRevocations','readSourceAtCommit','registerManifest','dispatchWorkflow'];
  if(!ports||methods.some(name=>typeof ports[name]!=='function')||!publicKey)throw Error('Trusted standing activation ports required');
  // The revocation ledger is read fresh on every activation. Failure is fatal.
  const [entry,ledger]=await Promise.all([ports.readSignedGrant(),ports.readRevocations()]);
- verifyStandingAuthorization({entry,publicKey,revocationLedger:ledger,manifest,now});
+ verifyStandingAuthorization({entry,publicKey,revocationLedger:ledger,manifest,now,expectedFingerprint});
  const seen=new Set();
  for(const task of manifest.tasks){
   const plan=task.execution;
