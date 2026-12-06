@@ -167,7 +167,8 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       queue: {
         claimExpected: position => useQueue(queue => queue.claimExpected(position)),
         readVerified: position => useQueue(queue => queue.readVerified(position)),
-        finish: (claim, result) => useQueue(queue => queue.finish(claim, result))
+        finish: (claim, result) => useQueue(queue => queue.finish(claim, result)),
+        fail: (claim, result) => useQueue(queue => queue.finish(claim, result))
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
@@ -189,6 +190,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         awaitStaging: (signedBrowserScope||['011','902'].includes(manifest.batchId)) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
       });
+      if (result.status==='blocked')return {status:'blocked',position,kind:result.kind};
       if (result.status !== 'verified' || result.position !== position) throw Error('Sequential assignment not verified');
       results.push(result);
     }
