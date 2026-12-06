@@ -4,6 +4,7 @@ on:
     branches: [qa/alpha-v2-intake-911]
     paths:
       - .github/workflows/alpha-v2-911-visual-audit.yml
+      - tools/development-engine-v2/standing-entrance-visual.mjs
 permissions:
   contents: read
 jobs:
