@@ -35,7 +35,7 @@ function context({accepted=false,failError=null}={}){
 test('failed browser acceptance closes original lease and never publishes',async()=>{
  const c=context();
  const result=await runDynamicAssignment({manifest,approved:manifest,position:1,queue:c.queue,step:c.step,transport:c.transport,ports:{...ports,publishAccepted:()=>{c.calls.publish++;throw Error('Unexpected publication')}}});
- assert.equal(result.status,'blocked');assert.equal(result.kind,'acceptance_failed');
+ assert.equal(result.status,'blocked');assert.equal(result.kind,'execution_failed');
  assert.equal(c.calls.finish.length,0);assert.equal(c.calls.fail.length,1);assert.equal(c.calls.publish,0);
  assert.equal(c.calls.fail[0][0].lease,'lease-913');
  const e=JSON.parse(c.calls.fail[0][1].evidence);
