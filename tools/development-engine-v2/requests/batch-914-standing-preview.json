@@ -1,0 +1,36 @@
+{
+  "batchId": "914",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "objective": "Mike private entrance notification premium visual improvement. Respond with exactly two authorized anchor replacements, no other file changes. Preserve existing parent className c1-launch-bell, greeting timings, zero count condition and skip button. The first exact replacement inside Entrance.tsx must be: <span className=\"c1-launch-bell-icon\"><Bell size={26} aria-hidden=\"true\" /><span className=\"c1-launch-bell-count\">{attention > 99 ? '99+' : attention}</span></span><span className=\"c1-launch-bell-message\">{attention} active notification{attention === 1 ? '' : 's'}</span>. The second exact replacement inside admin.css must be this entire CSS segment, using the existing c1-spin keyframes already in the file: .c1-launch-bell svg { flex: none; color: #e4c48d; }\n.c1-launch-bell-icon { position: relative; display: inline-flex; align-items: center; }\n.c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }\n.c1-launch-bell-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; background-color: #a92f30; color: #fff; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }\n.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 16px; background-color: #17233a; color: #fff; padding: 4px 8px; font-size: 12px; white-space: nowrap; }\n@media (prefers-reduced-motion: reduce) { .c1-launch-bell-icon svg { animation: none; } }. The inner c1-launch-bell-icon MUST have position relative, c1-launch-bell-count MUST have position absolute and background #a92f30, icon SVG MUST animate c1-spin normally, original bell MUST remain gold #e4c48d, rounded message pill MUST have gold border and dark background. The CSS should stay scoped to existing classes. Do not duplicate c1-launch-bell wrapper. No new imports, external requests, production changes, or spending.",
+      "acceptance": "Independent authenticated browser acceptance required before publication. Test visual gold bell RGB(228,196,141), red badge RGB(169,47,48), gold pill border, >=24px SVG icon, non-none bell animation, zero hidden, correct 1/3/105 notification text and 99+ badge, no overflow on 390/820/1440px. Preserve existing CRM, PWA and notification functional tests, reduced motion. Only private Cloudflare staging after verification, no Netlify production and zero added spending.",
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "96ffd7b688db135e916e13b51918e625183147c6",
+        "targets": [
+          {
+            "path": "src/admin/Entrance.tsx",
+            "anchor": "<Bell size={16} aria-hidden=\"true\" /> {attention} need attention",
+            "maxReplacementChars": 1000
+          },
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-launch-bell svg { flex: none; color: #e4c48d; }",
+            "maxReplacementChars": 1900
+          }
+        ]
+      }
+    }
+  ]
+}
