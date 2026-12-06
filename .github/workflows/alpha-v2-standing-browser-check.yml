@@ -12,6 +12,7 @@ on:
       - tools/development-engine-v2/trusted-runtime/dynamic-assignment-failure.test.mjs
       - tools/development-engine-v2/trusted-runtime/scoped-multi-proposal.mjs
       - tools/development-engine-v2/trusted-runtime/scoped-multi-proposal.test.mjs
+      - tools/development-engine-v2/trusted-runtime/dynamic-assignment-failure.test.mjs
       - tools/development-engine-v2/trusted-runtime/dynamic-assignment.mjs
       - tools/development-engine-v2/trusted-runtime/standing-staging.mjs
       - tools/development-engine-v2/standing-staging.test.mjs
