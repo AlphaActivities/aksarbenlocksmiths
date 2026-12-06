@@ -65,6 +65,7 @@ import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
 import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
+import {publishStandingStaging} from './standing-staging.mjs';
 import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
 import { pilotCandidateDigest } from './pilot-ci-adapter.mjs';
 
@@ -98,13 +99,25 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
   async submit(envelope,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId,standingSubmitted), reviewed).submit(envelope); }
   async poll(request,batchId,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,batchId,standingSubmitted), reviewed).poll(request); }
 
-  async publishStaging(input,batchId) {
-    const approved=await approvalFor(this.env,batchId);
-    return withMikeGitHubInstallation(this.env, request => publishDynamicStaging({
-      ...input, request, approved,
-      verifyGuards: () => verifyMikeProductionGuards(request, this.env.GITHUB_APP_ID, reviewed),
-      verifyAcceptance: proof => this.poll(proof, batchId)
-    }));
+  async publishStaging(input,batchId,standingSubmitted=null) {
+    const approved=await approvalFor(this.env,batchId,standingSubmitted);
+    return withMikeGitHubInstallation(this.env, request => {
+      const options={
+        ...input,request,approved,
+        verifyGuards:()=>verifyMikeProductionGuards(request,this.env.GITHUB_APP_ID,reviewed),
+        verifyAcceptance:proof=>this.poll(proof,batchId,standingSubmitted)
+      };
+      if(standingSubmitted){
+        if(this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1')throw Error('Standing publisher disabled');
+        return publishStandingStaging({
+          ...options,
+          verifyStanding:manifest=>approvedStandingManifest({
+            manifest,publicKey:this.env.ALPHA_V2_STANDING_PUBLIC_KEY
+          })
+        });
+      }
+      return publishDynamicStaging(options);
+    });
   }
   stagingReceipt(commit) {
     return withMikeGitHubInstallation(this.env, request => readStagingReceipt(request, commit));
@@ -172,8 +185,8 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         },
         publishAccepted: input => git.confirm(input, manifest.batchId,manifest),
         readStagingReceipt: commit => git.stagingReceipt(commit),
-        publishStaging: ['011','902'].includes(manifest.batchId) ? input => git.publishStaging(input,manifest.batchId) : undefined,
-        awaitStaging: ['011','902'].includes(manifest.batchId) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
+        publishStaging: (signedBrowserScope||['011','902'].includes(manifest.batchId)) ? input => git.publishStaging(input,manifest.batchId,signedBrowserScope?manifest:null) : undefined,
+        awaitStaging: (signedBrowserScope||['011','902'].includes(manifest.batchId)) ? commit => awaitStagingReceipt({step,commit,prefix:'batch-'+manifest.batchId+'-position-'+position,poll:sha=>git.stagingReceipt(sha)}) : undefined
       }
       });
       if (result.status !== 'verified' || result.position !== position) throw Error('Sequential assignment not verified');
