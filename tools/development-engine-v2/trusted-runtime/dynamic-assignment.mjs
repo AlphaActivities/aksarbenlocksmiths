@@ -15,6 +15,7 @@ export async function runDynamicAssignment({manifest,approved,position,queue,por
  if(!claim){
   if(typeof queue.readVerified!=='function')throw Error('Assignment unavailable');
   const saved=await runStep('read-verified',()=>queue.readVerified(position));
+  // A previously blocked task must never be mistaken for a verified one.
   const sha=/^[a-f0-9]{40}$/, digest=/^[a-f0-9]{64}$/;
   if(!saved||!sha.test(saved.requestSha??'')||!sha.test(saved.base??'')||saved.sha!==saved.requestSha||!digest.test(saved.digest??'')||!Number.isSafeInteger(saved.runId)||saved.runId<1)throw Error('Assignment unavailable or invalid receipt');
   const proof=await runStep('recheck-verified',()=>transport.poll({position,base:saved.base,digest:saved.digest,sha:saved.requestSha}));
