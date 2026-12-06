@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {lstat,readFile,writeFile,realpath} from 'node:fs/promises';
 import {resolve,join,sep} from 'node:path';
 import {validateDynamicEnvelope} from './trusted-runtime/dynamic-ci-adapter.mjs';
+import {checkExistingPalette} from './palette-equivalence.mjs';
 const [requestPath,approvalPath,appPath]=process.argv.slice(2);
 const app=await realpath(resolve(appPath));
 const approved=JSON.parse(await readFile(approvalPath,'utf8'));
@@ -35,15 +36,12 @@ for(const [path,content] of Object.entries(envelope.files)){
  const target=join(app,path);
  if(!(await lstat(target)).isFile()||await realpath(target)!==target||!target.startsWith(app+sep))throw Error('Unsafe candidate target');
  if(path.endsWith('.css')){
-  const colors=s=>new Set(s.match(/#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)/gi)??[]);
-  const before=colors(await readFile(target,'utf8'));
-  // The independently signed Mike entrance grant permits only Missy's red count
-  // and the existing dark pill treatment. Other new colors remain forbidden.
+  // Equivalent hex values (such as #fff and #ffffff) are NOT new colors.
+  // Only the signed Mike entrance scope admits the two explicitly approved hues.
   const standingEntrance=Boolean(envelope.standingManifest)&&approved.client==='mike'&&
     approved.tasks[envelope.position-1]?.execution?.mode==='scoped-ai-multi'&&
     path==='src/admin/admin.css';
-  const approvedNewColors=standingEntrance?new Set(['#a92f30','#17233a']):new Set();
-  for(const color of colors(content))if(!before.has(color)&&!approvedNewColors.has(color.toLowerCase()))throw Error('New palette value');
+  checkExistingPalette(await readFile(target,'utf8'),content,standingEntrance?['#a92f30','#17233a']:[]);
  }
  await writeFile(target,content);
 }
