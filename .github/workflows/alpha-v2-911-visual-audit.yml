@@ -47,7 +47,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
-          npm --prefix .candidate exec --no -- tsc -p tsconfig.crm.json
+          (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json)
           (cd .candidate/preview/cloudflare && node prepare.mjs)
       - name: Report real visual acceptance without publishing any status or deploying
         run: node .qa/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
