@@ -5,7 +5,7 @@ import {verifyStandingAuthorization} from '../standing-preview-policy.mjs';
 const base='https://raw.githubusercontent.com/AlphaActivities/alpha-v2-independent-signer/main/policies/';
 export async function readProtectedStandingJson(name,fetcher=fetch){
  if(!['mike-private-preview-v1.signed.json','revocations.json'].includes(name))throw Error('Standing policy path rejected');
- const response=await fetcher(base+name,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+ const response=await fetcher(base+name,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!response?.ok||response.status!==200)throw Error('Standing policy registry unavailable');
  const body=await response.text();
  if(body.length>16000)throw Error('Standing registry response too large');
