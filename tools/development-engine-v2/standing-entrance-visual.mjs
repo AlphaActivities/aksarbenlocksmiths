@@ -63,7 +63,7 @@ try{
       await wait(page.getByRole('link', { name: 'History' }).filter({ visible: true }).first())`;
   const src=fixtureSource.replaceAll('attention: 0','attention: '+count)
     .replace("reducedMotion: 'reduce'","reducedMotion: 'no-preference'")
-    .replace(needle,injected);
+    .replace(needle,()=>injected);
   const dest=join(temporary,'fixture-'+width+'-'+count+'.mjs');
   await writeFile(dest,src,{flag:'wx'});
   const {authenticatedFixture}=await import(pathToFileURL(dest).href);
