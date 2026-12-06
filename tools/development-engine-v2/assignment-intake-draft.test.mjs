@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareAssignmentDraft} from './assignment-intake-draft.mjs';
+const task=(dependsOn=[])=>({objective:'Synthetic comment',acceptance:'Exact patch only',dependsOn,execution:{mode:'approved-edits',base:'a'.repeat(40),edits:[{path:'src/admin/Settings.tsx',before:'old',after:'new'}]}});
+const draft=(tasks=[task()],extra={})=>prepareAssignmentDraft({batchId:'999999',client:'mike',tasks,...extra});
+test('single draft is not authorization and enforces policy',()=>{const d=draft([task()],{policy:{productionAllowed:true,additionalSpend:100}});assert.equal(d.status,'draft-only');assert.equal(d.authorizationRequired,true);assert.equal(d.manifest.policy.productionAllowed,false);assert.equal(d.manifest.policy.additionalSpend,0);assert.equal(d.manifest.tasks[0].position,1)});
+test('300 ordered positions preserve dependencies',()=>{const d=draft(Array.from({length:300},(_,i)=>task(i?[i]:[])));assert.equal(d.manifest.tasks.length,300);assert.equal(d.manifest.tasks[299].position,300);assert.deepEqual(d.manifest.tasks[299].dependsOn,[299])});
+test('reject invalid batch, client and size',()=>{for(const x of [{batchId:'x'},{client:'juan'},{tasks:[]},{tasks:Array.from({length:301},()=>task())}])assert.throws(()=>draft([task()],x))});
+test('reject forward and duplicate dependencies',()=>{assert.throws(()=>draft([task([1])]));assert.throws(()=>draft([task(),task([1,1])]))});
+test('reject unsafe paths and invalid edits',()=>{for(const p of ['../secret','src/../secret','src//x','src/./x','.github/workflows/x','src\\x']){const t=task();t.execution.edits[0].path=p;assert.throws(()=>draft([t]))}const t=task();t.execution.edits[0].after='old';assert.throws(()=>draft([t]))});
+test('reject missing exact source and empty acceptance',()=>{const t=task();t.execution.base='main';assert.throws(()=>draft([t]));assert.throws(()=>draft([{...task(),acceptance:' '}]))});
+test('draft does not alias input edits',()=>{const t=task();const d=draft([t]);t.execution.edits[0].after='changed';assert.equal(d.manifest.tasks[0].execution.edits[0].after,'new')});
