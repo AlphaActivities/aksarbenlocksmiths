@@ -8,7 +8,7 @@ const approved={client:'mike',batchId:'913',policy:{additionalSpend:0,production
 const files={'src/admin/Entrance.tsx':'before '+jsxAnchor+' after','src/admin/admin.css':'before '+cssAnchor+' after'};
 const valid={
  'src/admin/Entrance.tsx':'<span className="c1-launch-bell-icon"><Bell size={26} aria-hidden="true" /><span className="c1-launch-bell-count">{attention}</span></span><span className="c1-launch-bell-message">{attention} active notifications</span>',
- 'src/admin/admin.css':cssAnchor+'\n.c1-launch-bell-count { background-color: #a92f30; color: white; }\n.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 14px; }'
+ 'src/admin/admin.css':cssAnchor+'\n.c1-launch-bell-icon { position: relative; }\n.c1-launch-bell-icon svg { animation: c1-spin 1.6s ease-in-out infinite; }\n.c1-launch-bell-count { background-color: #a92f30; color: white; position: absolute; }\n.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 14px; }'
 };
 async function propose(replacements){return proposeScopedMulti({ai:{run:async()=>({response:JSON.stringify(replacements)})},freePlanConfirmed:true,approved,position:1,base,files});}
 test('valid red badge and gold bell/pill AI output passes deterministic preflight',async()=>{let p=await propose(valid);assert.equal(p.edits.length,2);});
@@ -39,4 +39,15 @@ test('bounded autonomous correction refuses all three invalid candidates',async(
  const ai={run:async()=>{count++;return {response:JSON.stringify(bad)}}};
  await assert.rejects(proposeScopedMulti({ai,freePlanConfirmed:true,approved,position:1,base,files}),/bounded correction attempts/);
  assert.equal(count,3);
+});
+
+test('Mike visual preflight rejects the first Batch913 missing bell animation',async()=>{
+ const wrong=structuredClone(valid);
+ wrong['src/admin/admin.css']=wrong['src/admin/admin.css'].replace('.c1-launch-bell-icon svg { animation: c1-spin 1.6s ease-in-out infinite; }','');
+ await assert.rejects(propose(wrong),/bounded correction attempts.*bell animation missing/);
+});
+test('Mike visual preflight rejects badge not anchored to relative icon',async()=>{
+ const wrong=structuredClone(valid);
+ wrong['src/admin/admin.css']=wrong['src/admin/admin.css'].replace('.c1-launch-bell-icon { position: relative; }','.c1-launch-bell-icon {}');
+ await assert.rejects(propose(wrong),/bounded correction attempts.*badge overlay positioning missing/);
 });
