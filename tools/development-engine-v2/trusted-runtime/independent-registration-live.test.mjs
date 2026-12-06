@@ -22,7 +22,7 @@ test('protected main rejects unknown identifier and retrieves approved synthetic
  await assert.rejects(()=>disagree('907'),/disagreement/);
 });
 
-import {createSignedApprovalLookup} from './signed-approval-entry.mjs';
+
 test('protected registration agrees with actual permanent synthetic signature',async()=>{
  const entry={"version":1,"repository":"AlphaActivities/aksarbenlocksmiths","batchId":"907","commit":"b6698fc7d43c1747b4a6bad768ebb81320c04169","signature":"ZfMt2rxy+8t5NXpSXVOggojgQjjh5NeQvyCszCLIwwHbTYVCdET228ekU38kZOX+oZJAdcSAEXc+GOvCWMVtDw=="};
  const publicKey='-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----';
