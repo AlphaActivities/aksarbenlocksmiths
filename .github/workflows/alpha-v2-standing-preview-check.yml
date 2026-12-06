@@ -23,9 +23,17 @@ jobs:
           node-version: '22'
       - name: Verify bounded delegated authority and intake
         run: |
-          node --test tools/development-engine-v2/standing-preview-policy.test.mjs tools/development-engine-v2/trusted-runtime/standing-preview-gateway.test.mjs tools/development-engine-v2/assignment-intake-draft.test.mjs tools/development-engine-v2/approved-ai-multi.test.mjs tools/development-engine-v2/dynamic-intake.test.mjs
+          node --test tools/development-engine-v2/standing-preview-policy.test.mjs tools/development-engine-v2/trusted-runtime/standing-preview-gateway.test.mjs tools/development-engine-v2/trusted-runtime/standing-preview-live.test.mjs tools/development-engine-v2/assignment-intake-draft.test.mjs tools/development-engine-v2/approved-ai-multi.test.mjs tools/development-engine-v2/dynamic-intake.test.mjs
       - name: Check standalone module syntax
         run: |
           node --check tools/development-engine-v2/trusted-runtime/standing-preview-gateway.mjs
+          node --check tools/development-engine-v2/trusted-runtime/standing-preview-live.mjs
+          node --check tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
           node --check tools/development-engine-v2/standing-preview-policy.mjs
           node --check tools/development-engine-v2/assignment-intake-draft.mjs
+      - name: Compile integrated private executor without deploying
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=/tmp/standing-preview-private-bundle.mjs
+          node --check /tmp/standing-preview-private-bundle.mjs
