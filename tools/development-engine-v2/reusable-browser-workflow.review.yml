@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: 3aa794edafaffa885522ac0ca72fd048f02adfc6
+          ref: 7568739cc53cbf896e256b079b979d5c80a14203
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -87,13 +87,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = 3aa794edafaffa885522ac0ca72fd048f02adfc6
+            test "$(git -C .functional rev-parse HEAD)" = 7568739cc53cbf896e256b079b979d5c80a14203
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = 3aa794edafaffa885522ac0ca72fd048f02adfc6
+            test "$(git -C .functional rev-parse HEAD)" = 7568739cc53cbf896e256b079b979d5c80a14203
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
