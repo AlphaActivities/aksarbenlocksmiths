@@ -10,7 +10,7 @@ const app=resolve(process.argv[2]??'.');
 const {chromium}=createRequire(import.meta.url)(process.env.PILOT_PLAYWRIGHT??'playwright');
 const {assets}=await import(pathToFileURL(join(app,'preview/cloudflare/baseline/worker/assets.mjs')));
 const fixtureSource=await readFile(join(app,'scripts/authenticated-crm-fixture.mjs'),'utf8');
-const needle="    if (mike) {\n      await wait(page.getByRole('link', { name: 'History' })";
+const needle="    if (mike) {\n      await wait(page.getByRole('link', { name: 'History' }).filter({ visible: true }).first())";
 assert(fixtureSource.includes(needle),'Pinned authenticated fixture changed');
 assert(fixtureSource.includes("reducedMotion: 'reduce'"),'Reduced-motion fixture changed');
 assert(fixtureSource.includes("attention: 0"),'Attention fixture changed');
