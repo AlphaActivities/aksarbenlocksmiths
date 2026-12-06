@@ -15,7 +15,7 @@ test('browser requires matching signed and independently registered approval',as
  let calls=0,registration=null;
  try {
   process.env[names[0]]=publicKey.export({type:'spki',format:'pem'});
-  globalThis.fetch=async url=>{calls++;const independent=url.includes('/alpha-v2-independent-signer/');if(independent&&!registration)return {status:404};const value=independent?registration:url.includes('/approvals/')?entry:manifest;return {ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(value)).toString('base64')})}};
+  globalThis.fetch=async url=>{calls++;const independent=url.includes('/alpha-v2-independent-signer/');if(independent&&!registration)return {status:404};const value=independent?registration:url.includes('/approvals/')?entry:manifest;if(independent){assert.equal(url,'https://raw.githubusercontent.com/AlphaActivities/alpha-v2-independent-signer/main/approvals/'+batchId+'.json');return new Response(JSON.stringify(value));}return {ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(value)).toString('base64')})}};
   await assert.rejects(browserPinnedApproval(batchId,'.'),/Independent approval missing/);
   assert.equal(calls,1);
   registration={version:1,repository:'AlphaActivities/aksarbenlocksmiths',batchId,commit:'b'.repeat(40)};
