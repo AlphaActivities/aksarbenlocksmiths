@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: 78f5d3566715c96b4ea2941b5766e1a375951c65
+          ref: bf623e72aebc52e3b85df3927ccfe6d6bd09227e
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -87,13 +87,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = 78f5d3566715c96b4ea2941b5766e1a375951c65
+            test "$(git -C .functional rev-parse HEAD)" = bf623e72aebc52e3b85df3927ccfe6d6bd09227e
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = 78f5d3566715c96b4ea2941b5766e1a375951c65
+            test "$(git -C .functional rev-parse HEAD)" = bf623e72aebc52e3b85df3927ccfe6d6bd09227e
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
@@ -124,7 +124,7 @@ jobs:
           fi
 
       - name: Independently verify signed Batch 911 entrance visuals
-        if: steps.validate.outputs.batch == '911' || steps.validate.outputs.batch == '912' || steps.validate.outputs.batch == '913'
+        if: steps.validate.outputs.batch == '911' || steps.validate.outputs.batch == '912' || steps.validate.outputs.batch == '913' || steps.validate.outputs.batch == '914'
         run: |
           node .functional/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
   receipt:
