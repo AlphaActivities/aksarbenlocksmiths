@@ -18,6 +18,13 @@ export async function browserPinnedApproval(batchId, trustedCheckout) {
   const publicKey=process.env.ALPHA_APPROVAL_PUBLIC_KEY;
   if(!publicKey) throw Error('Independent approval key not configured');
   const readContents=async ({repository,path,ref})=>{
+    if(repository==='AlphaActivities/alpha-v2-independent-signer'){
+      if(ref!=='refs/heads/main'||!/^approvals\/[0-9]{3,12}\.json$/.test(path)) throw Error('Invalid independent registration location');
+      const response=await fetch('https://raw.githubusercontent.com/'+repository+'/main/'+path,{redirect:'error',signal:AbortSignal.timeout(15000)});
+      if(response.status===404) return null;
+      if(!response.ok) throw Error('Independent registration read failed: '+response.status);
+      return {type:'file',encoding:'base64',content:Buffer.from(await response.arrayBuffer()).toString('base64')};
+    }
     const url='https://api.github.com/repos/'+repository+'/contents/'+path+'?ref='+encodeURIComponent(ref);
     const headers={Accept:'application/vnd.github+json'};
     if(repository==='AlphaActivities/aksarbenlocksmiths'&&process.env.GITHUB_TOKEN) headers.Authorization='Bearer '+process.env.GITHUB_TOKEN;
