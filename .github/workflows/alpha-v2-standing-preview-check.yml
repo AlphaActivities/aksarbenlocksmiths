@@ -23,8 +23,9 @@ jobs:
           node-version: '22'
       - name: Verify bounded delegated authority and intake
         run: |
-          node --test tools/development-engine-v2/standing-preview-policy.test.mjs tools/development-engine-v2/assignment-intake-draft.test.mjs tools/development-engine-v2/approved-ai-multi.test.mjs tools/development-engine-v2/dynamic-intake.test.mjs
+          node --test tools/development-engine-v2/standing-preview-policy.test.mjs tools/development-engine-v2/trusted-runtime/standing-preview-gateway.test.mjs tools/development-engine-v2/assignment-intake-draft.test.mjs tools/development-engine-v2/approved-ai-multi.test.mjs tools/development-engine-v2/dynamic-intake.test.mjs
       - name: Check standalone module syntax
         run: |
+          node --check tools/development-engine-v2/trusted-runtime/standing-preview-gateway.mjs
           node --check tools/development-engine-v2/standing-preview-policy.mjs
           node --check tools/development-engine-v2/assignment-intake-draft.mjs
