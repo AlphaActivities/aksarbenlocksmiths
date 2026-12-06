@@ -305,3 +305,8 @@ Cloudflare workflow `9347028f-26cc-4d19-82b8-30e7f29c8f3d`, workflow version `e2
 
 Batch 907: GitHub run 47596867157 completed successfully, exact candidate 72a4ecb3642b523079e4c741adbbb973727f833f and digest 432b7c982c14906f9050e3bd4c700d314feb0dee564e5170820ff5bdf62788af matched the verified Supabase receipt; lease released. Batch 908: GitHub run 47597008482 completed successfully, exact candidate 292e064b049e125868257c54a1aa09ffa6876600 and digest 6b833762787f6dfd4f2cf3cdc7e639046220f432bba863700fea813805f6933c. Both exact candidate commit statuses alpha-v2/dynamic-browser are success. Batch 908 receipt not yet confirmed. Do not restart or manually finish.
 Permanent live signing remains unactivated. No production modifications.
+
+
+## Final synthetic execution verification, 2026-12-06 02:16 UTC
+
+Both 907 and 908 are verified in Supabase with released leases. Batch 908 receipt matches successful independent GitHub run 47597008482, candidate 292e064b049e125868257c54a1aa09ffa6876600, base 96ffd7b688db135e916e13b51918e625183147c6 and digest 6b833762787f6dfd4f2cf3cdc7e639046220f432bba863700fea813805f6933c. Batch 907 receipt remains verified as recorded above. Neither receipt contains staging publication evidence. Synthetic milestone closed, 2/2. No manual completion or production modifications. Disposable public verifier remains configured pending authorized cleanup; permanent live authorization is not activated. Do not reuse exposed signing material.
