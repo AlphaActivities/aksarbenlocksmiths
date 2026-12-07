@@ -169,3 +169,6 @@ body.auth-locked #protected-app{display:none!important}
 .task-row-content>div{flex:1 1 0%}.task-number,.filter-feedback button{flex-shrink:0}.task-list{grid-template-columns:minmax(0,1fr)}
 
 .batch-card .batch-head{align-items:flex-start}.batch-card .batch-head>div{min-width:0}.batch-card .batch-head>.chip{flex-shrink:0}.batch-card>.batch-subtitle{overflow-wrap:anywhere}
+
+/* Vertical separation only, preserving the existing mobile width. */
+#lab-metrics + .filter-feedback:not([hidden]){margin-block-start:20px}
