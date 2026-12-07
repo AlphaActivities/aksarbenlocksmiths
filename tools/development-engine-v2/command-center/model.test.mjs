@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CLIENTS,SAMPLE,normalizeSnapshot,normalizedBatch,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
+import {CLIENTS,SAMPLE,normalizeSnapshot,normalizedBatch,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {readProtectedStatus} from './app.mjs';
 const snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 test('all four client integrations remain visible, including Darcy',()=>{
@@ -77,4 +77,29 @@ test('owner-only login is explicit and embedded application contains no password
  assert(!auth.includes('JOSH2026'));
  assert(!app.includes('JOSH2026'));
  assert(!auth.includes('sb_secret_'));
+});
+
+test('engineering display IDs start at 8000 and never skip a historic lab number',()=>{
+ const historic=Array.from({length:18},(_,i)=>String(900+i));
+ const displayed=historic.map(displayBatchId);
+ assert.deepEqual(displayed,Array.from({length:18},(_,i)=>String(8000+i)));
+ assert.equal(batchTrack('011'),'support');
+ assert.equal(batchTrack('001'),'delivery');
+ assert.equal(batchTrack('900'),'engineering');
+ assert.equal(batchTrack('917'),'engineering');
+ assert.equal(displayBatchId('001'),'001');
+ assert.equal(displayBatchId('011'),'011'); // Never mislabel a standalone repair as Batch 011.
+});
+test('separate real client batch one from standalone checkpoint and engineering tests',()=>{
+ const date='2026-12-07T06:00:00Z';
+ const mk=(id,total,verified,status='verified')=>({id,client:'mike',total,verified,running:0,queued:0,blocked:total-verified,status,updatedAt:date});
+ const batches=[mk('001',10,10),mk('011',1,1),mk('900',1,1),mk('901',1,0,'blocked')];
+ const live=normalizeSnapshot({version:1,mode:'live',generatedAt:date,batches});
+ const lanes=splitBatchTracks(live);
+ assert.deepEqual(lanes.delivery.map(x=>x.id),['001']);
+ assert.deepEqual(lanes.support.map(x=>x.id),['011']);
+ assert.deepEqual(lanes.engineering.map(x=>x.id),['900','901']);
+ assert.equal(groupBatchTotals(lanes.delivery).verified,10);
+ assert.equal(groupBatchTotals(lanes.engineering).verified,1);
+ assert.equal(clientCounts(live,'mike').verified,10);
 });
