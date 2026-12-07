@@ -128,8 +128,8 @@ async function refresh(){
   await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
-  // Revoke the client session on a failed protected owner status check.
-  logoutOwner();
+  // A transient network failure must not erase a valid remembered owner session.
+  // Keep private data hidden and require a fresh authorized status response.
   clearProtectedView('PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.');
   if(!authState().signedIn){
     setOwnerView(false);
