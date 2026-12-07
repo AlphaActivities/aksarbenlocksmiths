@@ -1,6 +1,7 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft} from './auth.mjs';
-import {wireTactileFeedback,hapticPreference,setHapticPreference} from './haptics.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft} from './auth.mjs';
+import {wireTactileFeedback} from './haptics.mjs';
+import {loadNotifications,markNotificationsRead,enableDeviceNotifications} from './notifications.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function setOwnerView(unlocked){
@@ -20,6 +21,9 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('draft-refresh').disabled=true;
  $('draft-list').textContent='';
  $('lab-diagnostics').textContent='';
+ $('notifications-list').textContent='';notifications=[];
+ $('notification-count').hidden=true;
+ $('owner-menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false');
  $('draft-feedback').textContent='Owner authorization required before you can save.';
  currentMode='demo';
  render(demoSnapshot());
@@ -32,7 +36,7 @@ const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
-let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[];
+let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[];
 function metric(label,value,kind){
  return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
 }
@@ -74,18 +78,21 @@ export function render(snapshotToShow=snapshot){
  $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
  $('overview-mode').textContent=snapshot.mode==='live'?'Authenticated':'Demo';
  $('overview-mode').classList.toggle('live',snapshot.mode==='live');
- $('mode-banner').textContent=snapshot.mode==='live'?'Authenticated execution status, verified receipts only':'DEMO MODE · Sample progress only. No live client data is shown.';
+ $('mode-banner').textContent='';
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
 }
 function showTab(tab){
- const names=['overview','batches','lab','assignments','clients','settings'];
+ const names=['overview','batches','lab','assignments','clients','notifications','settings'];
  if(!names.includes(tab))return;
  document.querySelectorAll('[data-panel]').forEach(panel=>panel.hidden=panel.id!==tab);
  document.querySelectorAll('[data-tab]').forEach(button=>{
   if(button.dataset.tab===tab)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
  });
+ $('owner-menu').hidden=true;
+ $('menu-toggle').setAttribute('aria-expanded','false');
+ const active=$(tab);active.classList.remove('panel-appear');void active.offsetWidth;active.classList.add('panel-appear');
 }
 export async function readProtectedStatus(fetchImpl=fetch){
  const url=new URL('./api/status',window.location.href);
@@ -104,7 +111,7 @@ async function refresh(){
  const startedEpoch=authEpoch;
  const button=$('refresh');
  if(button.disabled||!authState().signedIn)return;
- button.disabled=true;
+ button.disabled=true;button.classList.add('refreshing');
  try{
   const live=normalizeSnapshot(await fetchOwnerSnapshot());
   if(startedEpoch!==authEpoch||!authState().signedIn)return;
@@ -116,6 +123,7 @@ async function refresh(){
   render(live);
   setOwnerView(true);
   void loadEngineeringDiagnostics();
+  void loadNotificationCenter();
   await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
@@ -124,9 +132,28 @@ async function refresh(){
   if(!authState().signedIn){
     setOwnerView(false);
   }
- }finally{button.disabled=false}
+ }finally{button.disabled=false;button.classList.remove('refreshing')}
 }
 
+async function loadNotificationCenter(){
+ if(!ownerAllowed)return;
+ const epoch=authEpoch;
+ try{
+  const list=await loadNotifications();
+  if(!ownerAllowed||epoch!==authEpoch)return;
+  notifications=list;
+  const unread=list.filter(x=>!x.read).length;
+  $('notification-count').hidden=!unread;
+  $('notification-count').textContent=unread>99?'99+':String(unread);
+  if('setAppBadge' in navigator){
+   try{if(unread)await navigator.setAppBadge(unread);else await navigator.clearAppBadge()}catch{}
+  }
+  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><h3>'+escapeHtml(x.title)+'</h3><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p></article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
+ }catch{
+  if(epoch!==authEpoch)return;
+  $('notifications-list').textContent='Unable to retrieve private notifications.';
+ }
+}
 async function loadEngineeringDiagnostics(){
  if(!ownerAllowed)return;
  const epoch=authEpoch;
@@ -168,14 +195,6 @@ async function loadDrafts(){
 }
 
 export function bootstrap(){
- const tactile=$('tactile-enabled');
- if(tactile){
-   tactile.checked=hapticPreference();
-   tactile.addEventListener('change',()=>{
-     setHapticPreference(tactile.checked);
-     $('haptic-status').textContent=tactile.checked?'Tactile navigation enabled where supported. Physical iPhone validation required.':'Tactile navigation disabled.';
-   });
- }
  $('draft-form').addEventListener('submit',async event=>{
    event.preventDefault();
    const button=$('draft-submit'),feedback=$('draft-feedback');
@@ -243,10 +262,36 @@ export function bootstrap(){
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('refresh').addEventListener('click',()=>void refresh());
+ $('menu-toggle').addEventListener('click',()=>{
+  const opened=$('owner-menu').hidden;
+  $('owner-menu').hidden=!opened;
+  $('menu-toggle').setAttribute('aria-expanded',String(opened));
+ });
+ $('notification-toggle').addEventListener('click',()=>showTab('notifications'));
+ $('notification-mark-read').addEventListener('click',async()=>{
+  if(!ownerAllowed)return;
+  try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
+ });
+ $('enable-notifications').addEventListener('click',async()=>{
+  const button=$('enable-notifications');button.disabled=true;
+  try{
+   $('push-feedback').textContent='Registering this device…';
+   $('push-feedback').textContent=await enableDeviceNotifications();
+   await loadNotificationCenter();
+  }catch(e){$('push-feedback').textContent=e.message}
+  finally{button.disabled=false}
+ });
  wireTactileFeedback();
  render(snapshot);
  setOwnerView(false);
- // Wait for explicit owner login, never fetch live status anonymously.
+ $('login-feedback').textContent='Checking remembered device…';
+ void restoreOwner().then(async state=>{
+  if(!state.signedIn){$('login-feedback').textContent='';return}
+  authEpoch++;
+  await refresh();
+  if(!ownerAllowed)$('login-feedback').textContent='Please sign in to continue.';
+ }).catch(()=>{$('login-feedback').textContent='Please sign in to continue.'});
+ // Never display saved private records without a fresh owner RPC authorization.
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authState().signedIn)void refresh()});
  setInterval(()=>{if(!document.hidden&&authState().signedIn)void refresh()},30000);
  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
