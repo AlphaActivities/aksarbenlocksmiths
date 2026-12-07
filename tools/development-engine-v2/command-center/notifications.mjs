@@ -1,5 +1,5 @@
 // Owner-only notification feed; no privileged key or client production access.
-import {ownerAuthorizedRpc} from './auth.mjs';
+import {ownerAuthorizedRpc,ownerPushRequest} from './auth.mjs';
 export async function loadNotifications(){
  const result=await ownerAuthorizedRpc('alpha_v2_command_center_list_notifications');
  if(result.version!==1||!Array.isArray(result.notifications)||result.notifications.length>100)throw Error('Invalid notification feed');
@@ -13,24 +13,43 @@ export async function markNotificationsRead(){
  if(result.updated!==true)throw Error('Unable to mark notifications read');
  return true;
 }
+function isInstalled(){return Boolean(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone)}
+function decodeKey(value){
+ const base64=value.replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(base64.padEnd(Math.ceil(base64.length/4)*4,'='));
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
 export function notificationReadiness(){
- if(typeof window==='undefined'||typeof navigator==='undefined')return 'Browser notification capabilities cannot be checked here.';
- if(!('Notification' in window))return 'This browser does not expose notifications. Open the installed iPhone Home Screen application.';
- if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Push is unavailable here. Use the installed Home Screen application, not an in-app browser.';
- if(Notification.permission==='denied')return 'Notifications are blocked by device settings. Change permissions in iPhone Settings.';
- if(Notification.permission==='granted')return 'Permission granted. The protected push subscription registry and delivery sender are not configured yet.';
- return 'Permission has not been granted. Background delivery still requires server registration and a sender.';
+ if(typeof window==='undefined'||typeof navigator==='undefined')return 'Push capability diagnostics are unavailable here.';
+ if(!isInstalled())return 'Open the Alpha V2 app installed on your iPhone Home Screen. Safari and in-app browsers cannot request iOS Home Screen push.';
+ if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return 'iOS Web Push is unavailable in this installation. Update iOS and relaunch the Home Screen app.';
+ if(Notification.permission==='denied')return 'Notification permission is denied. Check iPhone Settings for Alpha V2 notification access.';
+ if(Notification.permission==='granted')return 'iOS permission granted. Use Enable Notifications to register the device securely.';
+ return 'iOS notification permission has not been granted. Tap Enable Notifications from the installed app.';
 }
 export async function enableDeviceNotifications(){
- if(!('Notification' in window))return 'Notifications are not supported in this browser.';
- if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Install the Command Center to your iPhone home screen and open it there to enable push.';
- if(!window.matchMedia?.('(display-mode: standalone)').matches && !navigator.standalone)return 'Open the installed Command Center from your iPhone Home Screen to request push permission.';
+ if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return 'This device does not support Home Screen Web Push.';
+ if(!isInstalled())return 'Open Alpha V2 from its iPhone Home Screen icon to enable push.';
+ // Fetch configuration before prompting; requestPermission stays inside the user click.
+ const config=await ownerPushRequest('config');
+ if(!/^[A-Za-z0-9_-]{86,88}$/.test(config.publicKey||''))throw Error('Private push sender is not configured. No iPhone permission was requested.');
  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
- if(permission==='denied')return 'Notifications are blocked. Open iPhone Settings, Notifications, Alpha V2, and allow notifications if listed. If unavailable, reinstall the Home Screen app and try again.';
- if(permission!=='granted')return 'Permission request was dismissed. Tap Enable Notifications again from the installed Home Screen app.';
+ if(permission==='denied')return 'Notifications are denied. Check iPhone Settings, Notifications, Alpha V2.';
+ if(permission!=='granted')return 'Notification permission was not granted. Try again from the installed Home Screen app.';
  const registration=await navigator.serviceWorker.ready;
- // Registration is independent of permission. A real VAPID subscription must be
- // added only after a server key, protected register endpoint and sender are configured.
- if(!registration.pushManager)return 'Device notifications are not available here.';
- return 'Permission granted. Push delivery requires protected device registration before alerts can arrive while the app is closed.';
+ const existing=await registration.pushManager.getSubscription();
+ const subscription=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(config.publicKey)});
+ const json=subscription.toJSON();
+ if(!json?.endpoint||!json?.keys?.p256dh||!json?.keys?.auth)throw Error('Device returned an incomplete push subscription.');
+ const result=await ownerAuthorizedRpc('alpha_v2_command_center_register_push',{p_endpoint:json.endpoint,p_p256dh:json.keys.p256dh,p_auth_key:json.keys.auth});
+ if(result.registered!==true)throw Error('The Command Center did not confirm device registration.');
+ return 'Device registered successfully. Select Send Test Notification to verify real delivery.';
+}
+export async function sendDeviceTest(){
+ const registration=await navigator.serviceWorker.ready;
+ const sub=await registration.pushManager.getSubscription();
+ if(!sub)return 'Enable Notifications first to register this device.';
+ const result=await ownerPushRequest('test',{endpoint:sub.endpoint});
+ if(result.accepted!==true)throw Error('Push provider did not accept the test notification.');
+ return 'Push provider accepted the test. Confirm its appearance in iPhone notifications.';
 }
