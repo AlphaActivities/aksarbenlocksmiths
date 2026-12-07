@@ -13,9 +13,18 @@ export async function markNotificationsRead(){
  if(result.updated!==true)throw Error('Unable to mark notifications read');
  return true;
 }
+export function notificationReadiness(){
+ if(typeof window==='undefined'||typeof navigator==='undefined')return 'Browser notification capabilities cannot be checked here.';
+ if(!('Notification' in window))return 'This browser does not expose notifications. Open the installed iPhone Home Screen application.';
+ if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Push is unavailable here. Use the installed Home Screen application, not an in-app browser.';
+ if(Notification.permission==='denied')return 'Notifications are blocked by device settings. Change permissions in iPhone Settings.';
+ if(Notification.permission==='granted')return 'Permission granted. The protected push subscription registry and delivery sender are not configured yet.';
+ return 'Permission has not been granted. Background delivery still requires server registration and a sender.';
+}
 export async function enableDeviceNotifications(){
  if(!('Notification' in window))return 'Notifications are not supported in this browser.';
  if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Install the Command Center to your iPhone home screen and open it there to enable push.';
+ if(!window.matchMedia?.('(display-mode: standalone)').matches && !navigator.standalone)return 'Open the installed Command Center from your iPhone Home Screen to request push permission.';
  const permission=await Notification.requestPermission();
  if(permission!=='granted')return 'Notification permission was not granted.';
  const registration=await navigator.serviceWorker.ready;
