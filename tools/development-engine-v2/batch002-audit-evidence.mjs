@@ -5,8 +5,8 @@ const DIGEST=/^[a-f0-9]{64}$/;
 const TASKS=Object.freeze({9:'019',10:'020'});
 const KIND='batch002-independent-audit';
 const REQUIREMENTS=Object.freeze({
-  9:['mike-source','missy-source','juan-source','parity-report'],
-  10:['approved-manifest','github-acceptance','signed-approval','supabase-matching-receipt','real-device-attestation']
+  9:['mike-source','browser-layout-report','keyboard-focus-report','motion-safety-report'],
+  10:['approved-manifest','github-acceptance','signed-approval','supabase-matching-receipt','owner-mobile-visual-attestation']
 });
 
 const exactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
@@ -27,7 +27,7 @@ export function validateBatch002AuditPlan(approved,position){
  return plan;
 }
 
-// All audit evidence is immutable, explicitly signed and tied to the precise
+// Replacement luxury navigation audit evidence is immutable, explicitly signed and tied to the precise
 // approved position and sources. An unsigned screenshot or generic QA run
 // cannot be reclassified into an independent completion receipt.
 export function validateBatch002AuditReceipt({approved,position,receipt,readEvidence,readApproval}){
@@ -57,7 +57,7 @@ export function validateBatch002AuditReceipt({approved,position,receipt,readEvid
     throw Error('Independent audit artifacts missing or changed');
   if(position===10){
    const real=evidence.realDevice;
-   if(!real||real.actualIphoneObserved!==true||real.appClosedNotificationObserved!==true||
+   if(!real||real.actualIphoneObserved!==true||real.menuOpenObserved!==true||real.menuCloseObserved!==true||
       real.attestedByAuthorizedOwner!==true||!SHA.test(real.deviceEvidenceSha??'')||
       evidence.supabaseMatchingReceipt!==true||evidence.signedApprovalVerified!==true||
       evidence.githubAcceptanceVerified!==true)
