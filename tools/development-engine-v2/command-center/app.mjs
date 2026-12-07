@@ -1,0 +1,92 @@
+import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
+const $=id=>document.getElementById(id);
+const fmt=n=>Intl.NumberFormat('en-US').format(n);
+const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
+let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
+let currentMode='demo';
+function metric(label,value,kind){
+ return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
+}
+function batchView(batch){
+ const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client';
+ return '<article class="panel"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id)+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · Last updated '+escapeHtml(dateTime(batch.updatedAt))+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
+ '<div class="progress-head"><span class="progress-title">Independently verified</span><span class="progress-percent">'+pc+'%</span></div>'+
+ '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
+ '<div class="batch-counts">'+
+ '<div class="batch-count">Verified<strong class="green">'+fmt(batch.verified)+'</strong></div>'+
+ '<div class="batch-count">Running<strong>'+fmt(batch.running)+'</strong></div>'+
+ '<div class="batch-count">Queued<strong>'+fmt(batch.queued)+'</strong></div>'+
+ '<div class="batch-count">Blocked<strong class="red">'+fmt(batch.blocked)+'</strong></div>'+
+ '</div></article>';
+}
+function clientView(client,compact=false){
+ const stats=clientCounts(snapshot,client.id);
+ const description=stats.batches?fmt(stats.batches)+' batch records · '+fmt(stats.verified)+' verified':'No batch records yet';
+ return '<article class="client-card"><div class="client-mark" aria-hidden="true">'+escapeHtml(client.initials)+'</div><div class="client-content"><div class="client-name">'+escapeHtml(client.name)+'</div><div class="client-detail">'+escapeHtml(compact?client.business:client.business+' · '+description)+'</div></div>'+
+ (compact?'':'<a class="client-link" href="'+client.preview+'" target="_blank" rel="noopener noreferrer" aria-label="Open private preview for '+escapeHtml(client.name)+'">Preview ↗</a>')+'</article>';
+}
+export function render(snapshotToShow=snapshot){
+ snapshot=snapshotToShow;
+ const counts=snapshot.totals;
+ $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked');
+ const selected=featuredBatch(snapshot);
+ $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No batches registered</h3><p>New assignments will appear after verified intake.</p></div>';
+ $('batch-list').innerHTML=snapshot.batches.length?[...snapshot.batches].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).map(batchView).join(''):'<div class="panel"><h3>No batches yet</h3><p>Nothing is currently registered.</p></div>';
+ $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
+ $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
+ $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
+ $('overview-mode').textContent=snapshot.mode==='live'?'Authenticated':'Demo';
+ $('overview-mode').classList.toggle('live',snapshot.mode==='live');
+ $('mode-banner').textContent=snapshot.mode==='live'?'Authenticated execution status, verified receipts only':'DEMO MODE · Sample progress only. No live client data is shown.';
+ $('mode-banner').classList.toggle('live',snapshot.mode==='live');
+ $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
+}
+function showTab(tab){
+ const names=['overview','batches','clients','settings'];
+ if(!names.includes(tab))return;
+ document.querySelectorAll('[data-panel]').forEach(panel=>panel.hidden=panel.id!==tab);
+ document.querySelectorAll('[data-tab]').forEach(button=>{
+  if(button.dataset.tab===tab)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ });
+}
+export async function readProtectedStatus(fetchImpl=fetch){
+ const url=new URL('./api/status',window.location.href);
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),7000);
+ try{
+  const response=await fetchImpl(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Accept':'application/json'}});
+  if(!response.ok)throw Error(response.status===401||response.status===403?'Authentication required':'Status unavailable');
+  if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Invalid protected response');
+  const body=await response.json();
+  return normalizeSnapshot(body);
+ }finally{clearTimeout(timeout)}
+}
+async function refresh(){
+ const button=$('refresh');
+ if(button.disabled)return;
+ button.disabled=true;
+ try{
+  const live=await readProtectedStatus();
+  currentMode='live';
+  render(live);
+ }catch{
+  if(currentMode!=='live')render(normalizeSnapshot(SAMPLE,{demo:true}));
+  $('mode-banner').textContent='PRIVATE STATUS LOCKED · Showing sample data only until authenticated access is configured.';
+  $('mode-banner').classList.remove('live');
+  if(currentMode==='live'){
+   $('sync-state').textContent='Status temporarily unavailable';
+   $('mode-banner').textContent='PRIVATE STATUS UNAVAILABLE · Previous data remains visible. Verify access before relying on these counts.';
+  }
+ }finally{button.disabled=false}
+}
+export function bootstrap(){
+ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+ $('refresh').addEventListener('click',()=>void refresh());
+ render(snapshot);
+ void refresh();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
+ setInterval(()=>{if(!document.hidden)void refresh()},30000);
+ if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+}
+if(typeof document!=='undefined')bootstrap();
