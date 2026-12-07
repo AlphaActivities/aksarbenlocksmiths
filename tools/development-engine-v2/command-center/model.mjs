@@ -7,6 +7,29 @@ export const CLIENTS=Object.freeze([
 const ids=new Set(CLIENTS.map(c=>c.id));
 const safeCount=(n,max=10000)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 const validTime=s=>typeof s==='string'&&!Number.isNaN(Date.parse(s));
+// Public facing aliases only. Never rewrite canonical executor IDs or signed receipts.
+// Engineering test 900 maps to 8000, 901 to 8001, ..., 917 to 8017.
+export function batchTrack(id){
+ const value=String(id??'');
+ if(/^9[0-9]{2}$/.test(value))return 'engineering';
+ return 'delivery';
+}
+export function displayBatchId(id){
+ const value=String(id??'');
+ return batchTrack(value)==='engineering'?String(8000+(Number(value)-900)):value;
+}
+export function splitBatchTracks(snapshot){
+ return {
+  delivery:snapshot.batches.filter(batch=>batchTrack(batch.id)==='delivery'),
+  engineering:snapshot.batches.filter(batch=>batchTrack(batch.id)==='engineering')
+ };
+}
+export function groupBatchTotals(batches){
+ return batches.reduce((totals,batch)=>{
+  for(const key of ['total','verified','running','queued','blocked'])totals[key]+=batch[key];
+  return totals;
+ },{total:0,verified:0,running:0,queued:0,blocked:0});
+}
 export function batchPercentage(batch){
  const total=batch?.total??0,verified=batch?.verified??0;
  return total>0?Math.min(100,Math.floor(100*verified/total)):0;
