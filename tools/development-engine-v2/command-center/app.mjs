@@ -1,4 +1,4 @@
-import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
+import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
@@ -31,8 +31,8 @@ function metric(label,value,kind){
  return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
 }
 function batchView(batch){
- const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client';
- return '<article class="panel"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id)+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · Last updated '+escapeHtml(dateTime(batch.updatedAt))+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
+ const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering';
+ return '<article class="panel"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · Last updated '+escapeHtml(dateTime(batch.updatedAt))+(lab?' · Original receipt '+escapeHtml(batch.id):'')+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
  '<div class="progress-head"><span class="progress-title">Independently verified</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+
@@ -50,11 +50,13 @@ function clientView(client,compact=false){
 }
 export function render(snapshotToShow=snapshot){
  snapshot=snapshotToShow;
- const counts=snapshot.totals;
+ const tracks=splitBatchTracks(snapshot),counts=groupBatchTotals(tracks.delivery),labCounts=groupBatchTotals(tracks.engineering);
  $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked');
- const selected=featuredBatch(snapshot);
- $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No batches registered</h3><p>New assignments will appear after verified intake.</p></div>';
- $('batch-list').innerHTML=snapshot.batches.length?[...snapshot.batches].sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)).map(batchView).join(''):'<div class="panel"><h3>No batches yet</h3><p>Nothing is currently registered.</p></div>';
+ const selected=featuredBatch({batches:tracks.delivery});
+ $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No active delivery batches</h3><p>Earlier Batch 001 records are archived separately from engineering tests.</p></div>';
+ $('batch-list').innerHTML=tracks.delivery.length?[...tracks.delivery].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><h3>No client delivery batches registered</h3><p>Original Batch 001 is kept in the historic assignment registry.</p></div>';
+ $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified')+metric('Running',labCounts.running,'running')+metric('Queued',labCounts.queued,'queued')+metric('Blocked',labCounts.blocked,'blocked');
+ $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
  $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
  $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
@@ -65,7 +67,7 @@ export function render(snapshotToShow=snapshot){
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
 }
 function showTab(tab){
- const names=['overview','batches','assignments','clients','settings'];
+ const names=['overview','batches','lab','assignments','clients','settings'];
  if(!names.includes(tab))return;
  document.querySelectorAll('[data-panel]').forEach(panel=>panel.hidden=panel.id!==tab);
  document.querySelectorAll('[data-tab]').forEach(button=>{
