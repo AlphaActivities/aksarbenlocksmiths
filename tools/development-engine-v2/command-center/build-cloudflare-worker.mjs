@@ -2,7 +2,7 @@
 // Cloudflare Access must be installed and verified BEFORE workers.dev is enabled.
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-const names=['index.html','styles.css','app.mjs','auth.mjs','model.mjs','haptics.mjs','sw.js','manifest.webmanifest','icon.svg'];
+const names=['index.html','styles.css','app.mjs','auth.mjs','model.mjs','haptics.mjs','notifications.mjs','sw.js','manifest.webmanifest','icon.svg'];
 const host='alpha-v2-command-center.gta-alpha-activities.workers.dev';
 export function buildWorkerSource(){
  const assets=Object.fromEntries(names.map(name=>['/'+name,readFileSync(new URL('./'+name,import.meta.url),'utf8')]));
