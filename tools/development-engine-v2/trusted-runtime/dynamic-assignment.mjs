@@ -3,6 +3,7 @@ import {executeDynamicCandidate} from './dynamic-candidate.mjs';
 import {durableAcceptancePorts} from './dynamic-durable-ports.mjs';
 
 import {runVerificationAssignment} from './verification-assignment.mjs';
+import {runBatch002AuditAssignment} from './batch002-audit-assignment.mjs';
 
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
@@ -11,6 +12,8 @@ export async function runDynamicAssignment({manifest,approved,position,queue,por
  validateIntake(manifest,approved);
  if(!Number.isInteger(position)||!approved.tasks[position-1])throw Error('Invalid position');
  if(approved.tasks[position-1].execution?.mode==='verify-only')return runVerificationAssignment({manifest,approved,position,queue,ports,step});
+ if(approved.batchId==='002'&&approved.tasks[position-1].execution?.mode==='independent-audit')
+  return runBatch002AuditAssignment({manifest,approved,position,queue,ports,step});
  const prefix='batch-'+approved.batchId+'-position-'+position;
  const acceptance = durableAcceptancePorts({step,transport,batchId:approved.batchId,position,standingManifest});
  const runStep = (name, operation) => step.do(prefix + '-' + name, once, operation);
