@@ -53,3 +53,12 @@ test('sticky masthead spans viewport independent of padded shell',()=>{
  assert.match(css,/#protected-app>\.topbar\{width:100%;max-width:none/);
  assert.match(css,/\.brand-title\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
 });
+
+test('thumb navigation controls are independent and logout is last',()=>{
+ assert.match(html,/id="menu-toggle"[^>]*class="icon-button thumb-menu-toggle"/);
+ assert.match(html,/id="menu-backdrop"/);
+ assert(html.indexOf('data-tab="settings"')<html.indexOf('id="owner-controls" class="menu-signout"'));
+ assert.match(css,/#protected-app #menu-toggle\{position:fixed;right:/);
+ assert.match(app,/addEventListener\('click',toggleOwnerMenu\)/);
+ assert.match(app,/addEventListener\('click',closeOwnerMenu\)/);
+});
