@@ -173,8 +173,6 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
-        // Deliberately no verification transport in this checkpoint. Unwired verify-only
-        // approvals fail before queue claims, preserving production and signer guards.
         readDevelopment: () => git.readSource(manifest.batchId,position,manifest),
         propose: ({ base, files }) => {
           if(task.execution?.mode==='scoped-ai-multi') return proposeScopedMulti({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
