@@ -1,7 +1,7 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
-import {loadNotifications,markNotificationsRead,enableDeviceNotifications,notificationReadiness} from './notifications.mjs';
+import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function showAuthChecking(){
@@ -382,6 +382,7 @@ export function bootstrap(){
   try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
  });
  $('notification-diagnostics').addEventListener('click',()=>{$('push-feedback').textContent=notificationReadiness()});
+ $('notification-test-send').addEventListener('click',async()=>{const button=$('notification-test-send');button.disabled=true;try{$('push-feedback').textContent=await sendDeviceTest()}catch(e){$('push-feedback').textContent=e.message}finally{button.disabled=false}});
  $('enable-notifications').addEventListener('click',async()=>{
   const button=$('enable-notifications');button.disabled=true;
   try{
