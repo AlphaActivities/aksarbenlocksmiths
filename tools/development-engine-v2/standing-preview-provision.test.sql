@@ -29,6 +29,24 @@ begin
 end
 $test$;
 reset role;
+
+-- Single authorized file supported without expanding the permitted paths.
+set role alpha_v2_standing_provisioner;
+do $single$
+declare accepted boolean:=false;
+begin
+ if not engine_v2.standing_preview_register('915','{"batchId":"915","client":"mike","policy":{"additionalSpend":0,"productionAllowed":false,"stagingOnlyAfterTests":true,"stopOnUnverifiedFailure":true,"noLiveCustomerDataWrites":true,"autonomousExecutionRequired":true},"tasks":[{"position":1,"objective":"Isolated CSS-only gentle bell animation","acceptance":"Independent browser visual verification","dependsOn":[],"execution":{"mode":"scoped-ai-multi","base":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","targets":[{"path":"src/admin/admin.css","anchor":".c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }","maxReplacementChars":700}]}}]}'::jsonb)
+ then raise exception 'Single-file standing registration rejected'; end if;
+ begin
+  perform engine_v2.standing_preview_register('916','{"batchId":"916","client":"mike","policy":{"additionalSpend":0,"productionAllowed":false,"stagingOnlyAfterTests":true,"stopOnUnverifiedFailure":true,"noLiveCustomerDataWrites":true,"autonomousExecutionRequired":true},"tasks":[{"position":1,"objective":"Unsafe write","acceptance":"Must reject","dependsOn":[],"execution":{"mode":"scoped-ai-multi","base":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","targets":[{"path":"package.json","anchor":"invalid anchor string","maxReplacementChars":700}]}}]}'::jsonb);
+  accepted:=true;
+ exception when others then null;
+ end;
+ if accepted then raise exception 'Unauthorized one-file path accepted'; end if;
+end
+$single$;
+reset role;
+
 set role alpha_v2_runner;
 do $runner$
 begin
