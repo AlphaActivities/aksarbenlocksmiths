@@ -69,5 +69,5 @@ test('020 recovery requires independent verification, not a previous success cla
 });
 test('020 audit plan cannot be switched to generic verification-only',async()=>{
  const f=fixture(10);f.input.approved.tasks[9].execution={mode:'verify-only',base,suite:'notification-healthy'};
- await assert.rejects(runDynamicAssignment(f.input),/Missing verification transport|Verification route unavailable/);
+ await assert.rejects(runDynamicAssignment(f.input),/Unapproved task/);
 });
