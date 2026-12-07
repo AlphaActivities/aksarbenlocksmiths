@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft} from './auth.mjs';
 import {wireTactileFeedback,hapticPreference,setHapticPreference} from './haptics.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
@@ -12,6 +12,10 @@ function setOwnerView(unlocked){
 }
 function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
  ownerAllowed=false;
+ editingDraftId=null;draftRequestId=null;draftItems=[];
+ $('draft-title').value='';$('draft-instructions').value='';
+ $('draft-submit').textContent='Save private assignment draft';
+ $('draft-cancel-edit').hidden=true;
  $('draft-submit').disabled=true;
  $('draft-refresh').disabled=true;
  $('draft-list').textContent='';
@@ -28,7 +32,7 @@ const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
-let ownerAllowed=false,draftRequestId=null;
+let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[];
 function metric(label,value,kind){
  return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
 }
@@ -143,10 +147,11 @@ async function loadEngineeringDiagnostics(){
 }
 function renderDrafts(drafts){
  if(!ownerAllowed){$('draft-list').textContent='';return;}
+ draftItems=drafts;
  $('draft-list').innerHTML=drafts.length?drafts.map(d=>{
   const title=escapeHtml(String(d.title??'')),client=CLIENTS.find(x=>x.id===d.client)?.name??'Client';
   return '<article class="panel draft-card"><div class="batch-head"><div class="batch-title">'+title+'</div><span class="chip">Draft only</span></div>'+
-   '<p>'+escapeHtml(client)+' · '+escapeHtml(String(d.createdAt??''))+'</p><details><summary>View instructions</summary><p class="draft-details">'+escapeHtml(String(d.instructions??''))+'</p></details></article>';
+   '<p>'+escapeHtml(client)+' · '+escapeHtml(String(d.createdAt??''))+'</p><details><summary>View instructions</summary><p class="draft-details">'+escapeHtml(String(d.instructions??''))+'</p></details><button type="button" class="secondary-button draft-edit-button" data-edit-id="'+escapeHtml(String(d.id??''))+'">Edit draft</button></article>';
  }).join(''):'<article class="panel"><p>No private drafts yet. The executor remains untouched.</p></article>';
 }
 async function loadDrafts(){
@@ -176,19 +181,47 @@ export function bootstrap(){
    const button=$('draft-submit'),feedback=$('draft-feedback');
    if(!ownerAllowed||!authState().signedIn){feedback.textContent='Owner sign in is required.';return;}
    const requestId=draftRequestId??crypto.randomUUID();
-   draftRequestId=requestId;
-   button.disabled=true;feedback.textContent='Saving private draft…';
+   if(!editingDraftId)draftRequestId=requestId;
+   button.disabled=true;feedback.textContent=editingDraftId?'Updating private draft…':'Saving private draft…';
    try{
-     await createOwnerDraft({requestId,client:$('draft-client').value,title:$('draft-title').value,instructions:$('draft-instructions').value});
-     draftRequestId=null;
+     const info={client:$('draft-client').value,title:$('draft-title').value,instructions:$('draft-instructions').value};
+     if(editingDraftId)await updateOwnerDraft({id:editingDraftId,...info});
+     else await createOwnerDraft({requestId,...info});
+     editingDraftId=null;draftRequestId=null;
+     $('draft-submit').textContent='Save private assignment draft';
+     $('draft-cancel-edit').hidden=true;
      $('draft-title').value='';$('draft-instructions').value='';
-     feedback.textContent='Draft saved privately. No autonomous execution was released.';
+     feedback.textContent='Draft saved privately. Nothing was approved, executed or released.';
      await loadDrafts();
    }catch(error){feedback.textContent=error.message;}
    finally{button.disabled=!ownerAllowed}
  });
  for(const id of ['draft-client','draft-title','draft-instructions'])$(id).addEventListener('input',()=>{draftRequestId=null});
  $('draft-refresh').addEventListener('click',()=>void loadDrafts());
+ $('draft-list').addEventListener('click',event=>{
+   if(!ownerAllowed)return;
+   const element=event.target;
+   if(!(element instanceof Element))return;
+   const button=element.closest('button[data-edit-id]');
+   if(!button)return;
+   const draft=draftItems.find(x=>x.id===button.dataset.editId&&x.status==='draft');
+   if(!draft||!CLIENTS.some(x=>x.id===draft.client))return;
+   editingDraftId=draft.id;draftRequestId=null;
+   $('draft-client').value=draft.client;
+   $('draft-title').value=draft.title;
+   $('draft-instructions').value=draft.instructions;
+   $('draft-submit').textContent='Save draft changes';
+   $('draft-cancel-edit').hidden=false;
+   $('draft-feedback').textContent='Editing draft. Changes remain private until saved.';
+   $('draft-form').scrollIntoView({behavior:'smooth',block:'start'});
+ });
+ $('draft-cancel-edit').addEventListener('click',()=>{
+   editingDraftId=null;draftRequestId=null;
+   $('draft-title').value='';$('draft-instructions').value='';
+   $('draft-submit').textContent='Save private assignment draft';
+   $('draft-cancel-edit').hidden=true;
+   $('draft-feedback').textContent='Editing canceled. Existing draft unchanged.';
+ });
  $('login-form').addEventListener('submit',async event=>{
    event.preventDefault();
    const button=$('login-submit'),feedback=$('login-feedback');
