@@ -95,3 +95,11 @@ test('assignment filtering and animation support honest empty states and refresh
  assert.match(html,/id="lab-filter-feedback"/);
  assert.match(css,/\.footer\{border-top:0!important/);
 });
+
+test('batch details RPC is explicitly allowlisted and retains owner authorization',()=>{
+ const auth=readFileSync(new URL('./auth.mjs',import.meta.url),'utf8');
+ assert.match(auth,/alpha_v2_command_center_batch_details/);
+ assert.match(auth,/ownerAuthorizedRpc\('alpha_v2_command_center_batch_details'\)/);
+ assert.match(auth,/if\(!accessToken\)throw Error/);
+ assert.match(app,/Batch registered/);
+});
