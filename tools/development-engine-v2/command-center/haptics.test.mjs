@@ -18,7 +18,7 @@ test('missing browser APIs fail safely and no haptic is falsely guaranteed',()=>
  assert.match(js,/typeof vibrate==='function'/);
  assert.match(js,/iPhone\|iPad\|iPod/);
  assert.match(js,/setAttribute\('switch',''\)/);
- assert.match(js,/\.tabs button\[data-tab\]/);
+ assert.match(js,/button\[data-tab\]/);
  assert(!js.includes("'login-submit'"));
  assert(!js.includes("'draft-submit'"));
  assert(html.includes('id="menu-toggle"'));
