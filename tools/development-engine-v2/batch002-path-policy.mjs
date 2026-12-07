@@ -1,16 +1,16 @@
 import {allowedPaths as legacyAllowedPaths} from './batch-001-executor.mjs';
 
-// Separate scope used only by a future independently signed Batch 002 manifest.
+// Luxury navigation scope used only by a future independently signed replacement Batch 002 manifest.
 // Existing Batch 001, standing grants and synthetic batches keep their old policy.
 const BATCH002_BY_POSITION=Object.freeze({
-  1:['src/admin/Settings.tsx'],
-  2:['src/admin/Settings.tsx','src/admin/main.tsx'],
-  3:['public/admin/sw.js','netlify/functions/lib/push.mjs'],
-  4:['public/admin/sw.js','src/admin/api.ts'],
-  5:['src/admin/api.ts','src/admin/Notifications.tsx'],
-  6:['netlify/functions/lib/push.mjs','src/admin/Settings.tsx'],
-  7:['src/admin/Settings.tsx'],
-  8:['netlify/functions/crm.mjs','src/admin/Settings.tsx'],
+  1:['src/admin/main.tsx'],
+  2:['src/admin/admin.css'],
+  3:['src/admin/main.tsx'],
+  4:['src/admin/admin.css'],
+  5:['src/admin/admin.css'],
+  6:['src/admin/admin.css'],
+  7:['src/admin/admin.css'],
+  8:['src/admin/main.tsx','src/admin/admin.css'],
   9:[],
   10:[]
 });
