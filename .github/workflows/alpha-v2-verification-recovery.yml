@@ -1,0 +1,43 @@
+name: Alpha V2 isolated verification recovery
+on:
+  push:
+    branches: [review/alpha-v2-verification-route]
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run verification contract tests
+        run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4
+          path: .candidate
+          persist-credentials: false
+      - name: Install isolated browser dependencies
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build existing preview source
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Run recovered acceptance without application publication
+        run: |
+          mkdir -p .candidate/scripts
+          cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          for scenario in healthy pending-worker denied unsupported push-disabled; do
+            ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+          done
