@@ -5,10 +5,10 @@
 const isIOS=()=>typeof navigator!=='undefined'&&/iPhone|iPad|iPod/i.test(navigator.userAgent);
 const STORAGE_KEY='alpha-v2-tactile-preference';
 export function hapticPreference(){
- try{return localStorage.getItem(STORAGE_KEY)!=='off'}catch{return true}
+ return true
 }
 export function setHapticPreference(enabled){
- try{localStorage.setItem(STORAGE_KEY,enabled?'on':'off')}catch{}
+ // Tactile feedback is always enabled for appropriate controls.
  for(const element of document.querySelectorAll('.alpha-native-switch'))element.hidden=!enabled;
 }
 export function wireTactileFeedback(){
@@ -27,7 +27,7 @@ export function wireTactileFeedback(){
  if(!isIOS())return;
  // These are navigation controls only. On a supported iOS version a real switch
  // tap supplies hardware feedback while dispatching the original button action.
- for(const button of document.querySelectorAll('.tabs button[data-tab]')){
+ for(const button of document.querySelectorAll('button[data-tab],#menu-toggle,#notification-toggle,#refresh')){
   if(button.parentElement?.classList.contains('alpha-tactile-wrapper'))continue;
   const wrapper=document.createElement('span');
   wrapper.className='alpha-tactile-wrapper';
