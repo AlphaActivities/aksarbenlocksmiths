@@ -25,7 +25,7 @@ jobs:
           path: .request
       - uses: actions/checkout@v4
         with:
-          ref: e440c557cf629d467dc62a9ddd1f3732a4707271
+          ref: e52cceec3e2fc73ba2ac780f6c55d8171d00c136
           fetch-depth: 0
           persist-credentials: false
           path: .functional
@@ -87,13 +87,13 @@ jobs:
             *) exit 1 ;;
           esac
           if [ "$batch" = '011' ] || [ "$batch" = '902' ] || [ "$batch" = '903' ] || [ "$batch" = '904' ] || [ "$batch" = '905' ]; then
-            test "$(git -C .functional rev-parse HEAD)" = e440c557cf629d467dc62a9ddd1f3732a4707271
+            test "$(git -C .functional rev-parse HEAD)" = e52cceec3e2fc73ba2ac780f6c55d8171d00c136
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
           fi
           node tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "tools/development-engine-v2/requests/$approval" .candidate
           else
             cp -R .functional/tools/development-engine-v2/. tools/development-engine-v2/
-            test "$(git -C .functional rev-parse HEAD)" = e440c557cf629d467dc62a9ddd1f3732a4707271
+            test "$(git -C .functional rev-parse HEAD)" = e52cceec3e2fc73ba2ac780f6c55d8171d00c136
             node .functional/tools/development-engine-v2/dynamic-ci-prepare.mjs "$request" "$RUNNER_TEMP/registered-approval.json" .candidate
           fi
           echo "batch=$batch" >> "$GITHUB_OUTPUT"
@@ -124,9 +124,9 @@ jobs:
           fi
 
       - name: Independently verify signed Batch 911 entrance visuals
-        if: steps.validate.outputs.batch == '911' || steps.validate.outputs.batch == '912' || steps.validate.outputs.batch == '913' || steps.validate.outputs.batch == '914' || steps.validate.outputs.batch == '915' || steps.validate.outputs.batch == '916'
+        if: steps.validate.outputs.batch == '911' || steps.validate.outputs.batch == '912' || steps.validate.outputs.batch == '913' || steps.validate.outputs.batch == '914' || steps.validate.outputs.batch == '915' || steps.validate.outputs.batch == '916' || steps.validate.outputs.batch == '917'
         run: |
-          ALPHA_V2_REQUIRE_WOBBLE=${{ (steps.validate.outputs.batch == '915' || steps.validate.outputs.batch == '916') && '1' || '0' }} node .functional/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
+          ALPHA_V2_REQUIRE_WOBBLE=${{ (steps.validate.outputs.batch == '915' || steps.validate.outputs.batch == '916' || steps.validate.outputs.batch == '917') && '1' || '0' }} ALPHA_V2_REQUIRE_BARE_NOTIFICATION=${{ steps.validate.outputs.batch == '917' && '1' || '0' }} node .functional/tools/development-engine-v2/standing-entrance-visual.mjs .candidate
   receipt:
     needs: browser
     if: always() && github.ref == 'refs/heads/dev/development-engine-v2-results' && (needs.browser.result == 'success' || needs.browser.result == 'failure')
