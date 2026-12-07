@@ -117,7 +117,8 @@ function animateVisiblePanel(){
  if(typeof document==='undefined'||document.body.classList.contains('auth-locked'))return;
  const active=document.querySelector('[data-panel]:not([hidden])');
  if(!active)return;
- active.querySelectorAll('.panel,.client-card,.metric').forEach((card,i)=>{
+ const selector='.panel,.client-card,.metric';
+ [...active.querySelectorAll(selector)].filter(card=>!card.parentElement.closest(selector)).forEach((card,i)=>{
   card.style.setProperty('--stagger-index',Math.min(i,10));
   card.classList.remove('stagger-appear');
   void card.offsetWidth;
@@ -164,10 +165,12 @@ async function refresh(animate=false){
   $('draft-submit').disabled=false;
   $('draft-refresh').disabled=false;
   $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
+  const initialReveal=document.body.classList.contains('auth-locked');
+  await loadBatchDetails(false);
+  if(startedEpoch!==authEpoch||!authState().signedIn)return;
   render(live);
   setOwnerView(true);
-  await loadBatchDetails();
-  if(animate&&startedEpoch===authEpoch)animateVisiblePanel();
+  if((animate||initialReveal)&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
   await loadDrafts();
@@ -182,14 +185,14 @@ async function refresh(animate=false){
  }finally{button.disabled=false;button.classList.remove('refreshing')}
 }
 
-async function loadBatchDetails(){
+async function loadBatchDetails(renderAfter=true){
  if(!ownerAllowed)return;
  const epoch=authEpoch;
  try{
   const details=await getOwnerBatchDetails();
   if(!ownerAllowed||epoch!==authEpoch)return;
   batchDetails=details;
-  render(snapshot);
+  if(renderAfter)render(snapshot);
  }catch{if(epoch===authEpoch)batchDetails=[]}
 }
 function clearStatusFilter(track){
