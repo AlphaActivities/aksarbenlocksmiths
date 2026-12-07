@@ -54,6 +54,24 @@ try{
         assert.equal(geometry.bellColor,'rgb(228, 196, 141)','Notification bell must remain gold');
         assert.equal(geometry.pillBorderColor,'rgb(228, 196, 141)','Notification pill border must be gold');
         assert(geometry.animation!=='none','Bell animation missing');
+        if(process.env.ALPHA_V2_REQUIRE_WOBBLE==='1'){
+          const motion=await bell.evaluate(el=>{
+            const icon=el.querySelector('svg'),badge=el.querySelector('.c1-launch-bell-count');
+            const a=icon.getAnimations().find(x=>x.animationName==='c1-bell-wobble');
+            const timing=a?.effect.getTiming();
+            const frames=a?.effect.getKeyframes().map(f=>({offset:f.offset,transform:f.transform}));
+            return {name:getComputedStyle(icon).animationName,origin:getComputedStyle(icon).transformOrigin,duration:timing?.duration,delay:timing?.delay,frames,badgeAnimation:getComputedStyle(badge).animationName,spinner:getComputedStyle(document.querySelector('.c1-ring')).animationName};
+          });
+          assert.equal(motion.name,'c1-bell-wobble');
+          assert.equal(motion.duration,3100);
+          assert.equal(motion.delay,1000);
+          assert.equal(parseFloat(motion.origin.split(' ')[1]),0);
+          assert.equal(motion.badgeAnimation,'none');
+          assert.equal(motion.spinner,'c1-spin');
+          const angles=motion.frames.map(f=>Number(/^rotate\\((-?\\d+)deg\\)$/.exec(f.transform)?.[1]));
+          assert(angles.every(Number.isFinite),'Unexpected bell transform');
+          assert.deepEqual(angles,[0,0,-17,14,-10,6,-2,0,0]);
+        }
       } else {
         await page.waitForTimeout(1250);
         assert.equal(await page.locator('.c1-launch-bell').count(),0,'Zero attention must not show a notification');
