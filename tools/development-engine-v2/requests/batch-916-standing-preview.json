@@ -1,0 +1,31 @@
+{
+  "batchId": "916",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "objective": "Return one JSON key src/admin/admin.css containing exactly the provided text, without simplifying CSS keyframes. Replace only the exact bell animation rule with this CSS, preserving all other source byte for byte: .c1-launch-bell-icon svg { transform-origin: center top; -webkit-transform-origin: center top; animation: c1-bell-wobble 3.1s ease-in-out 1s infinite; }\n@keyframes c1-bell-wobble { 0%, 3%, 37%, 100% { transform: rotate(0deg); } 8% { transform: rotate(-17deg); } 15% { transform: rotate(14deg); } 22% { transform: rotate(-10deg); } 29% { transform: rotate(6deg); } 34% { transform: rotate(-2deg); } }",
+      "acceptance": "Independent browser acceptance must verify the bell animation uses c1-bell-wobble, duration 3.1s, delay 1s, top-center pivot, bounded alternating angles -17 to 14 degrees, stationary badge, reduced motion, unchanged loading spinner, and hidden entire notification at zero count. Verify existing functional tests and 390/820/1440 widths before private staging only. A failed AI correction must block without staging publication.",
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "a9c85e054bf735f046ff3ac59d29e8ac9b3378e8",
+        "targets": [
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }",
+            "maxReplacementChars": 700
+          }
+        ]
+      }
+    }
+  ]
+}
