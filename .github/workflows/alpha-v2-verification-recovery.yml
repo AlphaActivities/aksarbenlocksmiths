@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run verification contract tests
-        run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
+        run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
       - uses: actions/checkout@v4
         with:
           ref: d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4
