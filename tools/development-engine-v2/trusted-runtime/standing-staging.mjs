@@ -16,8 +16,8 @@ export async function publishStandingStaging({request,approved,base,candidate,re
   throw Error('Standing staging scope rejected');
  const plan=validateMultiPlan(approved.tasks[0].execution);
  const paths=plan.targets.map(t=>t.path).sort();
- if(plan.base!==base||JSON.stringify(paths)!==JSON.stringify(exactPaths.sort())||
-    !candidate||Object.keys(candidate).length!==2||Object.keys(candidate).some(p=>!paths.includes(p)))
+ if(plan.base!==base||paths.some(path=>!exactPaths.includes(path))||
+    !candidate||Object.keys(candidate).length!==paths.length||Object.keys(candidate).some(p=>!paths.includes(p)))
   throw Error('Standing staging source or paths rejected');
  const digest=await pilotCandidateDigest(candidate);
  if(receipt.digest!==digest||receipt.passed!==true||!Number.isSafeInteger(receipt.runId)||receipt.runId<1)
