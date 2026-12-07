@@ -78,7 +78,7 @@ function clientView(client,compact=false){
 export function render(snapshotToShow=snapshot){
  snapshot=snapshotToShow;
  const tracks=splitBatchTracks(snapshot),counts=groupBatchTotals(tracks.delivery),labCounts=groupBatchTotals(tracks.engineering);
- $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked');
+ $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked','engineering');
  const selected=featuredBatch({batches:tracks.delivery});
  $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No active delivery batches</h3><p>Earlier Batch 001 records are archived separately from engineering tests.</p></div>';
  const deliverySorted=[...tracks.delivery].sort((a,b)=>Number(a.id)-Number(b.id));
