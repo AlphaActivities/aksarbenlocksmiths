@@ -97,3 +97,20 @@ body.auth-locked #protected-app{display:none!important}
 .footer p{margin:0;color:#9dadc5}
 @media(max-width:500px){.hero{padding:20px 0}.hero h1{font-size:33px}.footer{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.panel-appear,.refreshing svg{animation:none}}
+
+/* Owner startup gate: never expose the password form during remembered-session restoration. */
+#auth-screen.auth-checking #owner-login{display:none!important}
+#auth-screen:not(.auth-checking) #auth-loading{display:none!important}
+.auth-loading{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:14px;color:var(--text)}
+.auth-loading .auth-brand-mark{margin:0 0 10px}
+.auth-loading h1{font-size:26px;letter-spacing:-.035em;margin:0}
+.auth-loading p{color:var(--muted);font-size:13px;margin:0}
+.auth-loading-spinner{width:25px;height:25px;border-radius:50%;border:2px solid #52617b;border-top-color:var(--gold);animation:alpha-spin 0.8s linear infinite}
+/* The sticky masthead belongs to the viewport, not the padded content column. */
+#protected-app>.topbar{width:100%;max-width:none;margin:0;padding:calc(10px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 12px max(18px,env(safe-area-inset-left));box-sizing:border-box;min-width:0}
+#protected-app>.topbar .identity{flex:1 1 auto;min-width:0}
+#protected-app>.topbar .identity>div:last-child{min-width:0}
+#protected-app>.topbar .brand-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#protected-app>.topbar .icon-button{width:40px;height:40px;flex:0 0 40px}
+@media(max-width:380px){#protected-app>.topbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));gap:6px}#protected-app>.topbar .identity{gap:8px}#protected-app>.topbar .mark{width:38px;height:38px;flex:0 0 38px}}
+@media(prefers-reduced-motion:reduce){.auth-loading-spinner{animation:none;border-top-color:var(--gold)}}
