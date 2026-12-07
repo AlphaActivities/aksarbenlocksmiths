@@ -23,10 +23,17 @@ test('non-owner account receives no live results and bad credentials fail',async
  await assert.rejects(()=>fetchOwnerSnapshot(async()=>response(null)),/Sign in required/);
  await loginOwner('owner@example.com','valid',async()=>response({access_token:'token',refresh_token:'refresh',expires_in:1800}));
  await assert.rejects(()=>fetchOwnerSnapshot(async()=>response(null)),/not authorized/);
+ assert.equal(authState().signedIn,false);
  logoutOwner();
 });
 test('expired status response clears tokens, no ghost sessions',async()=>{
  await loginOwner('owner@example.com','valid',async()=>response({access_token:'token',refresh_token:'refresh',expires_in:1800}));
  await assert.rejects(()=>fetchOwnerSnapshot(async()=>response(null,401)),/Session expired/);
+ assert.equal(authState().signedIn,false);
+});
+
+test('forbidden owner RPC response clears authorization state',async()=>{
+ await loginOwner('owner@example.com','valid',async()=>response({access_token:'token',refresh_token:'refresh',expires_in:1800}));
+ await assert.rejects(()=>fetchOwnerSnapshot(async()=>response({message:'forbidden'},403)),/not authorized/);
  assert.equal(authState().signedIn,false);
 });
