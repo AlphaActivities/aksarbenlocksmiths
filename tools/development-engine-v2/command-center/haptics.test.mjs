@@ -4,22 +4,17 @@ import {readFileSync} from 'node:fs';
 import {hapticPreference,setHapticPreference,wireTactileFeedback} from './haptics.mjs';
 const js=readFileSync(new URL('./haptics.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
-test('tactile feedback is always enabled by default',()=>{
- const values=new Map();
- globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
- globalThis.document={querySelectorAll:()=>[]};
+test('tactile behavior is enabled without unsafe control overlays',()=>{
  assert.equal(hapticPreference(),true);
- setHapticPreference(false);assert.equal(hapticPreference(),true);
- setHapticPreference(true);assert.equal(hapticPreference(),true);
- delete globalThis.localStorage;delete globalThis.document;
+ assert.equal(setHapticPreference(false),true);
+ assert.equal(setHapticPreference(true),true);
 });
-test('missing browser APIs fail safely and no haptic is falsely guaranteed',()=>{
+test('feedback never intercepts buttons, prompts, or navigation',()=>{
  assert.doesNotThrow(()=>wireTactileFeedback());
- assert.match(js,/typeof vibrate==='function'/);
- assert.match(js,/iPhone\|iPad\|iPod/);
- assert.match(js,/setAttribute\('switch',''\)/);
- assert.match(js,/button\[data-tab\]/);
- assert(!js.includes("'login-submit'"));
- assert(!js.includes("'draft-submit'"));
+ assert.match(js,/typeof navigator\.vibrate==='function'/);
+ assert.doesNotMatch(js,/alpha-native-switch|setAttribute\('switch'/);
+ assert.doesNotMatch(js,/button\.click\(\)/);
  assert(html.includes('id="menu-toggle"'));
+ assert(html.includes('id="notification-toggle"'));
+ assert(html.includes('id="refresh"'));
 });
