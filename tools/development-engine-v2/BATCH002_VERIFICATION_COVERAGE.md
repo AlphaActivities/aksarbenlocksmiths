@@ -34,7 +34,7 @@ The available suites are notification-healthy, notification-pending-worker, noti
 
 ## Execution approval contract
 
-The revised reviewer gate can accept verify-only plans with exactly mode, base and suite, while retaining the ten numbered task identities, dependencies, zero spend and no-production conditions. This is compatibility only, not an independent signature or authorization. No task may be considered complete merely because an unrelated fixture scenario passes. Independently reviewed task-specific acceptance evidence remains required.
+The reviewer gate accepts verification-only plans for synthetic browser verification contracts, but now explicitly refuses verification-only plans as the entire executable evidence of Batch 002's ten real client assignments. Actual Batch 002 release requires individually approved client changes with scoped anchors or exact edits. The browser scenarios remain supplementary QA. This is not an independent signature or authorization.
 
 ## Protected signing
 
@@ -67,3 +67,10 @@ The last live account inspection still showed no Batch 002 approval in Supabase 
 GitHub review CI for this change: https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/47884667698. The contract and syntax steps passed when last inspected; final browser scenario conclusion was not yet available. Do not report the full run as passed until GitHub reports completion.
 
 This checkpoint is review code only. It is not a signed assignment, a deployed Cloudflare executor version, a real device notification test, or a Supabase verified task receipt.
+
+
+## Verification evidence integrity hardening
+
+The 90-test CI run 47885340816 finished successfully, including all five responsive browser suites at 390, 820 and 1440 pixels. Follow-up review commit ef6ed0d582ca6bd95847cf8433f775ac461ee7cc changes the Batch 002 release gate and test contract to refuse declaring any real client task finished based solely on an isolated browser fixture. The newly started CI verification is run 47887607134; verify its final conclusion before claiming that review commit is green.
+
+Signing remains blocked: every real Batch 002 assignment must have a bounded actual client-code execution plan, independently reviewed against source, plus acceptance criteria tied to its real objective. The original planning manifest has execution=null for all ten tasks. The signer approval entry and Supabase registry entry are absent. Do not create a counterfeit approval, read-only fixture completion, or production change to satisfy a progress target.
