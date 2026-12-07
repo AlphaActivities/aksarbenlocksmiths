@@ -6,7 +6,7 @@ const base='d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4';
 const workflow='.github/workflows/alpha-v2-verification-acceptance.yml';
 const requestPath='tools/development-engine-v2/qa/verification-request.json';
 const head='a'.repeat(40),parentTree='b'.repeat(40),newTree='c'.repeat(40),published='d'.repeat(40);
-const workflowBlob='a36b64de311a5055d874c5266074f6bb644f8ded';
+const workflowBlob='62255fc0382392d7e9ba10ea66247fc4a0a9c07f';
 const approved={batchId:'998',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Synthetic browser verification',acceptance:'Pinned browser fixture only',dependsOn:[],execution:{mode:'verify-only',base,suite:'notification-healthy'}}]};
 function fixture(){
  let current=head,stored=null,guards=0,writes=[],workflowSha=workflowBlob,mode='pass';
