@@ -2,7 +2,6 @@ import {validateIntake} from './dynamic-intake.mjs';
 
 const SHA=/^[a-f0-9]{40}$/;
 const DIGEST=/^[a-f0-9]{64}$/;
-const URL=/^https:\/\/github\.com\/AlphaActivities\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/(?:actions\/runs\/[1-9][0-9]*|blob\/[a-f0-9]{40}\/.+)$/;
 const TASKS=Object.freeze({9:'019',10:'020'});
 const KIND='batch002-independent-audit';
 const REQUIREMENTS=Object.freeze({
