@@ -1,7 +1,7 @@
 import {allowedPaths} from './batch-001-executor.mjs';
 const sha=/^[a-f0-9]{40}$/;
 export function validateMultiPlan(plan){
- if(!plan||plan.mode!=='scoped-ai-multi'||Object.keys(plan).sort().join(',')!=='base,mode,targets'||!sha.test(plan.base??'')||!Array.isArray(plan.targets)||plan.targets.length<2||plan.targets.length>4)throw Error('Invalid multi-file plan');
+ if(!plan||plan.mode!=='scoped-ai-multi'||Object.keys(plan).sort().join(',')!=='base,mode,targets'||!sha.test(plan.base??'')||!Array.isArray(plan.targets)||plan.targets.length<1||plan.targets.length>4)throw Error('Invalid multi-file plan');
  const paths=new Set();
  for(const t of plan.targets){
  if(!t||Object.keys(t).sort().join(',')!=='anchor,maxReplacementChars,path'||!allowedPaths.includes(t.path)||paths.has(t.path)||typeof t.anchor!=='string'||t.anchor.length<12||t.anchor.length>500||!Number.isInteger(t.maxReplacementChars)||t.maxReplacementChars<100||t.maxReplacementChars>4000)throw Error('Invalid multi-file target');
