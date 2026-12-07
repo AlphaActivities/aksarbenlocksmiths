@@ -381,15 +381,14 @@ export function bootstrap(){
   if(!ownerAllowed)return;
   try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
  });
- $('notification-diagnostics').addEventListener('click',()=>{$('push-feedback').textContent=notificationReadiness()});
- $('notification-test-send').addEventListener('click',async()=>{const button=$('notification-test-send');button.disabled=true;try{$('push-feedback').textContent=await sendDeviceTest()}catch(e){$('push-feedback').textContent=e.message}finally{button.disabled=false}});
  $('enable-notifications').addEventListener('click',async()=>{
   const button=$('enable-notifications');button.disabled=true;
   try{
    $('push-feedback').textContent='Registering this device…';
    $('push-feedback').textContent=await enableDeviceNotifications();
+   $('push-permission').textContent='Notification permission: '+(window.Notification?.permission||'Unavailable');
    await loadNotificationCenter();
-  }catch(e){$('push-feedback').textContent=e.message}
+  }catch(e){$('push-feedback').textContent=e.message;$('push-permission').textContent='Notification permission: '+(window.Notification?.permission||'Unavailable')}
   finally{button.disabled=false}
  });
  wireTactileFeedback();
