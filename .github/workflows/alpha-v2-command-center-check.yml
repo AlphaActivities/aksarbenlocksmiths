@@ -1,0 +1,30 @@
+name: Alpha V2 Command Center PWA verification
+on:
+  push:
+    branches: [dev/alpha-v2-command-center]
+    paths:
+      - .github/workflows/alpha-v2-command-center-check.yml
+      - tools/development-engine-v2/command-center/**
+  pull_request:
+    paths:
+      - tools/development-engine-v2/command-center/**
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check PWA JavaScript and isolated status contracts
+        run: |
+          node --check tools/development-engine-v2/command-center/app.mjs
+          node --check tools/development-engine-v2/command-center/model.mjs
+          node --check tools/development-engine-v2/command-center/sw.js
+          node --test tools/development-engine-v2/command-center/model.test.mjs
