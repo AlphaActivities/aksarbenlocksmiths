@@ -7,6 +7,7 @@ export async function validateDynamicEnvelope(envelope,approved){
  const task=approved.tasks[envelope?.position-1];
  const entries=Object.entries(envelope?.files??{});
  if(envelope?.kind!=='alpha-v2-dynamic-test'||envelope.batchId!==approved.batchId||envelope.client!==approved.client||!Number.isInteger(envelope.position)||!task||!sha.test(envelope.base??'')||!entries.length||entries.some(([p,v])=>typeof v!=='string'||!v.trim()||v.length>64000)||envelope.digest!==await pilotCandidateDigest(envelope.files))throw Error('Invalid dynamic test envelope');
+ requireCandidatePaths(approved,envelope.position,entries.map(([path])=>path));
  return envelope;
 }
 // The caller must retrieve the envelope and run from authenticated GitHub APIs.
