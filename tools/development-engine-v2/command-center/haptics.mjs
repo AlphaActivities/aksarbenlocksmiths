@@ -12,7 +12,7 @@ export function setHapticPreference(enabled){
  for(const element of document.querySelectorAll('.alpha-native-switch'))element.hidden=!enabled;
 }
 export function wireTactileFeedback(){
- if(typeof document==='undefined')return;
+ if(typeof document==='undefined'||typeof document.addEventListener!=='function')return;
  document.addEventListener('click',event=>{
   if(!hapticPreference()||event.detail===0)return;
   const target=event.target;
