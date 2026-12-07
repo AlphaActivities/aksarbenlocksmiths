@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CLIENTS,SAMPLE,normalizeSnapshot,normalizedBatch,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
+import {readProtectedStatus} from './app.mjs';
+const snapshot=normalizeSnapshot(SAMPLE,{demo:true});
+test('all four client integrations remain visible, including Darcy',()=>{
+ assert.deepEqual(CLIENTS.map(x=>x.id),['mike','missy','juan','darcy']);
+ assert(CLIENTS.every(x=>x.preview.startsWith('https://')&&x.preview.includes('workers.dev')));
+});
+test('green progress represents independently verified assignments, not blocked or queued',()=>{
+ assert.equal(batchPercentage({total:300,verified:204}),68);
+ assert.equal(batchPercentage({total:300,verified:0}),0);
+ assert.equal(batchPercentage({total:0,verified:0}),0);
+ assert.equal(snapshot.totals.total,326);
+ assert.equal(snapshot.totals.verified,217);
+ assert.equal(snapshot.totals.blocked,1);
+ assert.equal(featuredBatch(snapshot).id,'demo-large-wave');
+ assert.equal(clientCounts(snapshot,'darcy').batches,1);
+});
+test('one batch supports only 300 tasks and a forged verified status is rejected',()=>{
+ const b=SAMPLE.batches[0];
+ assert.throws(()=>normalizedBatch({...b,total:900}),/Inconsistent/);
+ assert.throws(()=>normalizedBatch({...b,status:'verified'}),/Unverified completion/);
+ assert.throws(()=>normalizedBatch({...b,blocked:-1}),/Invalid/);
+ assert.throws(()=>normalizedBatch({...b,verified:300,queued:0,running:0,blocked:0,updatedAt:'invalid'}),/timestamp/);
+});
+test('sample data cannot be mislabeled as authenticated live data',()=>{
+ assert.throws(()=>normalizeSnapshot(SAMPLE),/mode mismatch/);
+ assert.throws(()=>normalizeSnapshot({...SAMPLE,mode:'live'},{demo:true}),/mode mismatch/);
+ assert.throws(()=>normalizeSnapshot({...SAMPLE,batches:[SAMPLE.batches[0],SAMPLE.batches[0]]},{demo:true}),/Duplicated/);
+});
+test('valid authenticated snapshot supports genuine 900+ task histories in multiple bounded batches',()=>{
+ const batches=Array.from({length:4},(_,i)=>({...SAMPLE.batches[0],id:String(1000+i),total:300,verified:300,running:0,queued:0,blocked:0,status:'verified'}));
+ const live=normalizeSnapshot({version:1,mode:'live',generatedAt:'2026-12-07T04:00:00Z',batches});
+ assert.equal(live.totals.verified,1200);
+ assert.equal(live.totals.blocked,0);
+});
+test('HTML output escapes external strings and app does not embed credentials',()=>{
+ assert.equal(escapeHtml('<script>"&\'</script>'),'&lt;script&gt;&quot;&amp;&#39;&lt;/script&gt;');
+ const js=readFileSync(new URL('./app.mjs',import.meta.url),'utf8');
+ assert(!/sb_secret_|SERVICE_ROLE|PRIVATE_KEY|Authorization:\s*Bearer/i.test(js));
+ assert(js.includes("credentials:'same-origin'"));
+});
+test('protected status uses same origin, no-store, rejects untrusted JSON and unauthorized responses',async()=>{
+ globalThis.window={location:{href:'https://dashboard.example/command-center/'}};
+ const valid={version:1,mode:'live',generatedAt:'2026-12-07T04:00:00Z',batches:[]};
+ let url,options;
+ const fetcher=async(u,o)=>{url=u;options=o;return {ok:true,status:200,headers:new Map([['content-type','application/json']]),json:async()=>valid}};
+ const result=await readProtectedStatus(fetcher);
+ assert.equal(result.mode,'live');
+ assert.equal(url.href,'https://dashboard.example/command-center/api/status');
+ assert.equal(options.credentials,'same-origin');
+ assert.equal(options.cache,'no-store');
+ await assert.rejects(()=>readProtectedStatus(async()=>({ok:false,status:401})),/Authentication required/);
+ await assert.rejects(()=>readProtectedStatus(async()=>({ok:true,status:200,headers:new Map([['content-type','text/html']])})),/Invalid protected response/);
+ delete globalThis.window;
+});
+test('PWA shell is standalone, inaccessible to search indexing and never caches private status',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const sw=readFileSync(new URL('./sw.js',import.meta.url),'utf8');
+ const manifest=JSON.parse(readFileSync(new URL('./manifest.webmanifest',import.meta.url),'utf8'));
+ assert(html.includes('data-tab="clients"')&&html.includes('data-tab="batches"'));
+ assert(html.includes('noindex,nofollow'));
+ assert.equal(manifest.display,'standalone');
+ assert.match(sw,/Never cache authenticated API responses/);
+ assert(sw.includes("includes('/api/')"));
+});
