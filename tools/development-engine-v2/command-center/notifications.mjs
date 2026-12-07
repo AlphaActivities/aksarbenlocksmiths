@@ -25,8 +25,9 @@ export async function enableDeviceNotifications(){
  if(!('Notification' in window))return 'Notifications are not supported in this browser.';
  if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Install the Command Center to your iPhone home screen and open it there to enable push.';
  if(!window.matchMedia?.('(display-mode: standalone)').matches && !navigator.standalone)return 'Open the installed Command Center from your iPhone Home Screen to request push permission.';
- const permission=await Notification.requestPermission();
- if(permission!=='granted')return 'Notification permission was not granted.';
+ const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+ if(permission==='denied')return 'Notifications are blocked. Open iPhone Settings, Notifications, Alpha V2, and allow notifications if listed. If unavailable, reinstall the Home Screen app and try again.';
+ if(permission!=='granted')return 'Permission request was dismissed. Tap Enable Notifications again from the installed Home Screen app.';
  const registration=await navigator.serviceWorker.ready;
  // Registration is independent of permission. A real VAPID subscription must be
  // added only after a server key, protected register endpoint and sender are configured.
