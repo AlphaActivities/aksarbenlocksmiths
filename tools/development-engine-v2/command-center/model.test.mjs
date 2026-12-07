@@ -66,3 +66,15 @@ test('PWA shell is standalone, inaccessible to search indexing and never caches 
  assert.match(sw,/Never cache authenticated API responses/);
  assert(sw.includes("includes('/api/')"));
 });
+
+test('owner-only login is explicit and embedded application contains no password',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const app=readFileSync(new URL('./app.mjs',import.meta.url),'utf8');
+ const auth=readFileSync(new URL('./auth.mjs',import.meta.url),'utf8');
+ assert(html.includes('id="login-form"')&&html.includes('autocomplete="current-password"'));
+ assert(app.includes('await loginOwner(')&&app.includes('fetchOwnerSnapshot()'));
+ assert(auth.includes('/rest/v1/rpc/alpha_v2_command_center_status'));
+ assert(!auth.includes('JOSH2026'));
+ assert(!app.includes('JOSH2026'));
+ assert(!auth.includes('sb_secret_'));
+});
