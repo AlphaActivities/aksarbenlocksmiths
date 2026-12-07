@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {dynamicAcceptanceTransport} from './dynamic-acceptance-transport.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 async function fixture(){
- const approved={batchId:'002',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair',acceptance:'Verified',dependsOn:[]}]};
+ const approved={batchId:'998',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:[{position:1,objective:'Repair',acceptance:'Verified',dependsOn:[]}]};
  const sha='b'.repeat(40),branch='qa/dynamic',workflowPath='.github/workflows/dynamic.yml';
- const envelope={kind:'alpha-v2-dynamic-test',batchId:'002',client:'mike',position:1,base:'a'.repeat(40),files:{'src/admin/Settings.tsx':'new'}};
+ const envelope={kind:'alpha-v2-dynamic-test',batchId:'998',client:'mike',position:1,base:'a'.repeat(40),files:{'src/admin/Settings.tsx':'new'}};
  envelope.digest=await pilotCandidateDigest(envelope.files);
- const evidence={state:'complete',status:{context:'alpha-v2/dynamic-browser',creator:{login:'github-actions[bot]'},state:'success',target_url:'https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/1',description:'Batch 002 position 1 passed'},run:{id:1,head_sha:sha,head_branch:branch,path:workflowPath,event:'push',status:'completed',conclusion:'success',repository:{full_name:'AlphaActivities/aksarbenlocksmiths'}}};
+ const evidence={state:'complete',status:{context:'alpha-v2/dynamic-browser',creator:{login:'github-actions[bot]'},state:'success',target_url:'https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/1',description:'Batch 998 position 1 passed'},run:{id:1,head_sha:sha,head_branch:branch,path:workflowPath,event:'push',status:'completed',conclusion:'success',repository:{full_name:'AlphaActivities/aksarbenlocksmiths'}}};
  const transport={publishRequest:async()=>({sha}),readRequest:async()=>structuredClone(envelope),readEvidence:async()=>evidence};
  return {envelope,transport,evidence,api:dynamicAcceptanceTransport({approved,transport,branch,workflowPath})};
 }
