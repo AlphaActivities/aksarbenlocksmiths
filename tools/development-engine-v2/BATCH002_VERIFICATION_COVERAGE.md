@@ -56,3 +56,14 @@ A live unsigned synthetic request, batch 998, was sent to the new GitHub workflo
 No signed Batch 002 approval has been obtained. There are zero Batch 002 rows in dynamic_batches, dynamic_tasks or approval_registry. Cloudflare private executor deployment 40f36a0c-5518-416d-8a7f-99ea8fbed01d remains unchanged, with no Batch 002 instance. Netlify production deploy 6b00e538bb927938de80a8ce remains ready and unchanged.
 
 The fresh GitHub workflow installation is a quarantine CI action only. No actual signed synthetic verification request has passed the end to end transport and no matching Supabase receipt exists. Do not activate Batch 002 until a complete independently signed ten task manifest and genuine task specific acceptance requirements are registered.
+
+
+## Subsequent review checkpoint
+
+Fixed a durable orchestration accounting hazard in trusted-runtime/verification-assignment.mjs. A GitHub verification deadline or uncertain GitHub ref publication now throws for durable recovery instead of immediately recording a terminal blocked task. The accompanying test fixtures assert that no finish event is written in these ambiguous situations.
+
+The last live account inspection still showed no Batch 002 approval in Supabase and no Batch 002 Cloudflare execution instance. The independent signer main branch still had no Batch 002 signature. Existing Netlify production was ready and unchanged.
+
+GitHub review CI for this change: https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/47884667698. The contract and syntax steps passed when last inspected; final browser scenario conclusion was not yet available. Do not report the full run as passed until GitHub reports completion.
+
+This checkpoint is review code only. It is not a signed assignment, a deployed Cloudflare executor version, a real device notification test, or a Supabase verified task receipt.
