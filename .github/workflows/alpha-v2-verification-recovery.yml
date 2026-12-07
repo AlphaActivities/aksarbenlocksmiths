@@ -2,6 +2,9 @@ name: Alpha V2 isolated verification recovery
 on:
   push:
     branches: [review/alpha-v2-verification-route]
+    paths:
+      - '**'
+      - '!**/*.md'
 permissions:
   contents: read
   actions: read
