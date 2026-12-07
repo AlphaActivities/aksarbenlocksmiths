@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#0c1425">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Alpha V2">
+<meta name="apple-mobile-web-app-title" content="Alpha Systems">
 <meta name="description" content="Alpha V2 Development Command Center for authenticated batch monitoring.">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="stylesheet" href="./styles.css">
-<title>Alpha V2 | Command Center</title>
+<title>Alpha Systems Agency | Command Center</title>
 <script type="module" src="./app.mjs"></script>
 </head>
 <body class="auth-locked">
@@ -22,7 +22,7 @@
   <section id="owner-login" class="auth-card" aria-label="Owner sign in">
     <div class="auth-brand">
       <div class="auth-brand-mark" aria-hidden="true">A<span class="mark-dot"></span></div>
-      <span class="auth-eyebrow">ALPHA SYSTEMS</span>
+      <span class="auth-eyebrow">ALPHA SYSTEMS AGENCY</span>
       <h1>Command Center</h1>
       <p>Private owner access</p>
     </div>
@@ -40,7 +40,7 @@
   <header class="topbar">
     <div class="identity">
       <div class="mark" aria-hidden="true">A<span class="mark-dot"></span></div>
-      <div><span class="eyebrow">ALPHA SYSTEMS</span><div class="brand-title">Command Center</div></div>
+      <div><span class="eyebrow">ALPHA SYSTEMS AGENCY</span><div class="brand-title">Command Center</div></div>
     </div>
     <button type="button" id="refresh" class="icon-button" aria-label="Refresh status" title="Refresh status">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.35 5.65M20 4v7h-7"/></svg>
@@ -57,23 +57,30 @@
     </section>
     <nav class="tabs" aria-label="Command Center views">
       <button type="button" data-tab="overview" aria-current="page">Overview</button>
-      <button type="button" data-tab="batches">Batches</button>
+      <button type="button" data-tab="batches">Delivery</button>
+      <button type="button" data-tab="lab">Engineering Lab</button>
       <button type="button" data-tab="assignments">Assignments</button>
       <button type="button" data-tab="clients">Clients</button>
       <button type="button" data-tab="settings">Settings</button>
     </nav>
     <section id="overview" data-panel aria-labelledby="overview-label">
-      <div class="section-heading"><div><span class="eyebrow">LIVE OPERATIONS</span><h2 id="overview-label">Execution overview</h2></div><span id="overview-mode" class="chip">Preview</span></div>
+      <div class="section-heading"><div><span class="eyebrow">LIVE OPERATIONS</span><h2 id="overview-label">Client delivery overview</h2></div><span id="overview-mode" class="chip">Preview</span></div>
       <div class="metrics" id="metrics" aria-label="Total assignment counts"></div>
-      <div class="section-heading section-gap"><div><span class="eyebrow">CURRENT WAVE</span><h2>Batch progression</h2></div><span class="quiet">Independent verification</span></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">CLIENT DEVELOPMENT</span><h2>Delivery progression</h2></div><span class="quiet">Independent verification</span></div>
       <div id="featured-batch"></div>
       <div class="section-heading section-gap"><div><span class="eyebrow">CLIENT NETWORK</span><h2>Four connected workspaces</h2></div></div>
       <div id="client-mini" class="client-mini"></div>
     </section>
-    <section id="batches" data-panel hidden aria-label="Batch history">
-      <div class="section-heading"><div><span class="eyebrow">DURABLE RECORDS</span><h2>Batch history</h2></div></div>
-      <p class="description">Verified means independent tests and the required private staging receipt passed. Blocked assignments never count as completed.</p>
+    <section id="batches" data-panel hidden aria-label="Client delivery history">
+      <div class="section-heading"><div><span class="eyebrow">CLIENT DEVELOPMENT</span><h2>Delivery batches</h2></div></div>
+      <p class="description">Client delivery follows Batch 001, 002, 003 and onward. The original Batch 001 remains in the legacy verified registry and is not silently counted as part of the newer dynamic execution feed.</p>
       <div id="batch-list" class="stack"></div>
+    </section>
+    <section id="lab" data-panel hidden aria-label="Engineering test history">
+      <div class="section-heading"><div><span class="eyebrow">ENGINEERING LABORATORY</span><h2>System Verification Vault</h2></div><span class="chip">8000 series</span></div>
+      <p class="description">Engineering tests use the 8000 series. Historic technical receipt IDs remain preserved so the signed evidence and failure records stay traceable.</p>
+      <div id="lab-metrics" class="metrics" aria-label="Engineering verification counts"></div>
+      <div id="lab-list" class="stack section-gap"></div>
     </section>
     <section id="assignments" data-panel hidden aria-label="Private mobile assignment drafts">
       <div class="section-heading"><div><span class="eyebrow">OWNER INTAKE</span><h2>Mobile assignment drafts</h2></div><span class="chip">Draft only</span></div>
@@ -103,7 +110,7 @@
       <div class="panel"><h3>Automatic refresh</h3><p id="refresh-detail">Status refreshes while the app is open and visible. Reopen the app to check new progress.</p></div>
     </section>
   </main>
-  <footer class="footer"><span>ALPHA V2</span><span>Private execution, independently verified</span></footer>
+  <footer class="footer"><span>ALPHA SYSTEMS AGENCY</span><span>Private execution, independently verified</span></footer>
 </div>
 </div>
 </body>
