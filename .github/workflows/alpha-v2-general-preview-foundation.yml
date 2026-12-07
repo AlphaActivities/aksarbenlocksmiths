@@ -1,0 +1,31 @@
+name: Alpha V2 general preview candidate isolation
+on:
+  push:
+    branches: [dev/alpha-v2-general-preview-foundation]
+    paths:
+      - .github/workflows/alpha-v2-general-preview-foundation.yml
+      - tools/development-engine-v2/general-preview-candidate.mjs
+      - tools/development-engine-v2/general-preview-candidate.test.mjs
+      - tools/development-engine-v2/GENERAL_DEVELOPMENT_ROADMAP.md
+  pull_request:
+    paths:
+      - tools/development-engine-v2/general-preview-candidate.mjs
+      - tools/development-engine-v2/general-preview-candidate.test.mjs
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test general creation, modification, signing isolation and protected paths
+        run: |
+          node --check tools/development-engine-v2/general-preview-candidate.mjs
+          node --test tools/development-engine-v2/general-preview-candidate.test.mjs
