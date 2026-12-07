@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loginOwner,logoutOwner,authState,fetchOwnerSnapshot} from './auth.mjs';
+import {loginOwner,logoutOwner,authState,fetchOwnerSnapshot,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
 test('explicit login uses Supabase Auth only, does not encode password in URL',async()=>{
  const captured=[];
@@ -35,5 +35,39 @@ test('expired status response clears tokens, no ghost sessions',async()=>{
 test('forbidden owner RPC response clears authorization state',async()=>{
  await loginOwner('owner@example.com','valid',async()=>response({access_token:'token',refresh_token:'refresh',expires_in:1800}));
  await assert.rejects(()=>fetchOwnerSnapshot(async()=>response({message:'forbidden'},403)),/not authorized/);
+ assert.equal(authState().signedIn,false);
+});
+
+test('owner self registration uses the official Auth API without leaking password in URL',async()=>{
+ let captured;
+ await assert.rejects(()=>signupOwner('owner@example.com','short',async()=>response({})),/at least 12/);
+ const result=await signupOwner('owner@example.com','test-password-at-least-12',async(url,options)=>{
+   captured={url,options};return response({user:{id:'test-id'}});
+ });
+ assert.equal(result.requested,true);
+ assert(captured.url.endsWith('/auth/v1/signup'));
+ assert(!captured.url.includes('test-password-at-least-12'));
+ assert.equal(JSON.parse(captured.options.body).email,'owner@example.com');
+ assert.equal(captured.options.cache,'no-store');
+});
+test('owner draft requires a verified session and never releases to autonomous execution',async()=>{
+ logoutOwner();
+ await assert.rejects(()=>createOwnerDraft({requestId:'26c3fc6e-43d7-49a0-9c73-3d33e83a66a9',client:'mike',title:'Test title',instructions:'Long enough instructions.'}),/Sign in required/);
+ await loginOwner('owner@example.com','valid',async()=>response({access_token:'owner-test',refresh_token:'renew',expires_in:1800}));
+ const calls=[];
+ const draft=await createOwnerDraft({requestId:'26c3fc6e-43d7-49a0-9c73-3d33e83a66a9',client:'darcy',title:'Testing mobile draft',instructions:'Check that this never executes.'},async(url,options)=>{
+  calls.push({url,options});return response({id:'8bed48e5-ef00-4db3-b957-595a8bcc01a8',status:'draft',released:false});
+ });
+ assert.equal(draft.released,false);
+ assert(calls[0].url.endsWith('/rest/v1/rpc/alpha_v2_command_center_create_draft'));
+ assert.equal(calls[0].options.headers.Authorization,'Bearer owner-test');
+ assert.equal(JSON.parse(calls[0].options.body).p_client,'darcy');
+ const list=await listOwnerDrafts(async(url)=>{assert(url.endsWith('/rest/v1/rpc/alpha_v2_command_center_list_drafts'));return response({version:1,drafts:[{id:draft.id}]})});
+ assert.equal(list.length,1);
+ logoutOwner();
+});
+test('denied owner draft RPC revokes client session',async()=>{
+ await loginOwner('owner@example.com','valid',async()=>response({access_token:'owner-test',refresh_token:'renew',expires_in:1800}));
+ await assert.rejects(()=>listOwnerDrafts(async()=>response(null)),/Owner approval required/);
  assert.equal(authState().signedIn,false);
 });
