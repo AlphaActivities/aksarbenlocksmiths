@@ -1,5 +1,6 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
+import {wireTactileFeedback,hapticPreference,setHapticPreference} from './haptics.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function setOwnerView(unlocked){
@@ -54,9 +55,15 @@ export function render(snapshotToShow=snapshot){
  $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked');
  const selected=featuredBatch({batches:tracks.delivery});
  $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No active delivery batches</h3><p>Earlier Batch 001 records are archived separately from engineering tests.</p></div>';
- $('batch-list').innerHTML=tracks.delivery.length?[...tracks.delivery].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><h3>No client delivery batches registered</h3><p>Original Batch 001 is kept in the historic assignment registry.</p></div>';
+ const deliverySorted=[...tracks.delivery].sort((a,b)=>Number(a.id)-Number(b.id));
+ const supportCheck=tracks.support.find(b=>b.id==='011');
+ const nextPlanned=snapshot.mode==='live'&&!tracks.delivery.some(b=>b.id==='002');
+ const plannedCard=nextPlanned?'<article class="panel"><div class="batch-head"><div class="batch-title">Batch 002</div><span class="chip">Planned</span></div><p class="description">The original second client delivery batch has not been registered or released. No execution is being claimed.</p>'+(
+   supportCheck?'<p class="fine">Related standalone checkpoint: Assignment 011, '+(supportCheck.verified===supportCheck.total?'verified':'not verified')+'. This does not count as a completed Batch 002 task until its objectives are reconciled.</p>':''
+ )+'</article>':'';
+ $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard)||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
  $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified')+metric('Running',labCounts.running,'running')+metric('Queued',labCounts.queued,'queued')+metric('Blocked',labCounts.blocked,'blocked');
- $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
+ $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(a.id)-Number(b.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
  $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
  $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
@@ -136,6 +143,14 @@ async function loadDrafts(){
 }
 
 export function bootstrap(){
+ const tactile=$('tactile-enabled');
+ if(tactile){
+   tactile.checked=hapticPreference();
+   tactile.addEventListener('change',()=>{
+     setHapticPreference(tactile.checked);
+     $('haptic-status').textContent=tactile.checked?'Tactile navigation enabled where supported. Physical iPhone validation required.':'Tactile navigation disabled.';
+   });
+ }
  $('draft-form').addEventListener('submit',async event=>{
    event.preventDefault();
    const button=$('draft-submit'),feedback=$('draft-feedback');
@@ -175,6 +190,7 @@ export function bootstrap(){
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('refresh').addEventListener('click',()=>void refresh());
+ wireTactileFeedback();
  render(snapshot);
  setOwnerView(false);
  // Wait for explicit owner login, never fetch live status anonymously.
