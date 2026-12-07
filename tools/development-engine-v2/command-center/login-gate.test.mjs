@@ -112,3 +112,9 @@ test('initial reveal waits for details and renders once before unlocking',()=>{
  assert(refresh.indexOf('render(live)')<refresh.indexOf('setOwnerView(true)'));
  assert.match(app,/filter\(card=>!card.parentElement.closest\(selector\)\)/);
 });
+
+test('status filters retain the visible metric group and scroll position',()=>{
+ const filter=app.slice(app.indexOf('function focusAssignmentStatus('),app.indexOf('async function loadNotificationCenter('));
+ assert.match(filter,/if\(\$\(scope\).hidden\)showTab\(scope\)/);
+ assert.doesNotMatch(filter,/scrollIntoView|scrollTo/);
+});
