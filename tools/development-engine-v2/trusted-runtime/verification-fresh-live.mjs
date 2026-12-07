@@ -9,7 +9,7 @@ const BRANCH='dev/development-engine-v2-results';
 const WORKFLOW='.github/workflows/alpha-v2-verification-acceptance.yml';
 // Audit the exact independent workflow source before enabling a publisher.
 // Changing this source requires a new reviewed release of the private executor.
-const PINNED_WORKFLOW_BLOB='a36b64de311a5055d874c5266074f6bb644f8ded';
+const PINNED_WORKFLOW_BLOB='62255fc0382392d7e9ba10ea66247fc4a0a9c07f';
 const SHA=/^[a-f0-9]{40}$/;
 const REQUEST_PATH='tools/development-engine-v2/qa/verification-request.json';
 
