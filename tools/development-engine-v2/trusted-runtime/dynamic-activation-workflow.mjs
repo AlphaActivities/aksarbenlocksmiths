@@ -53,6 +53,9 @@ async function approvalFor(env,id,standingSubmitted=null) {
   }
   for (const task of manifest.tasks) {
     if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution,manifest,task.position);
+    else if (manifest.batchId==='002' && task.execution?.mode==='independent-audit') {
+      if(!validateBatch002AuditPlan(manifest,task.position))throw Error('Registered Batch 002 independent audit plan invalid');
+    }
     else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position) && !validateVerificationOnlyPlan(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
   }
   return manifest;
@@ -62,6 +65,7 @@ import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs'
 import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
 import {validateVerificationOnlyPlan} from '../verification-only-plan.mjs';
 import {requireBatch002ReleaseReady} from '../batch002-release-gate.mjs';
+import {validateBatch002AuditPlan} from '../batch002-audit-evidence.mjs';
 import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
@@ -192,6 +196,13 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
+        audit:task.execution?.mode==='independent-audit'?{
+          // No trusted audit adapter is installed yet. Fail closed rather than
+          // substituting browser simulations or an unsigned caller receipt.
+          readReceipt:async()=>{throw Error('Protected independent audit reader not configured')},
+          readEvidence:async()=>{throw Error('Protected independent audit evidence reader not configured')},
+          readApproval:async()=>{throw Error('Protected independent audit signature reader not configured')}
+        }:undefined,
         verification:task.execution?.mode==='verify-only'?{
           readSource:()=>git.verificationSource(manifest.batchId,position),
           accept:()=>awaitFreshVerification({
