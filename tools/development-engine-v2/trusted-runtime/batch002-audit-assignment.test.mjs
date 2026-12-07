@@ -17,7 +17,7 @@ function fixture(position=9){
  const signed={signed:true,batchId:'002',position,assignmentId:receipt.assignmentId,base,reportDigest:digest,attestation};
  const evidence={state:'verified',batchId:'002',position,reportDigest:digest,approvedBase:base,
  requirements:[...batch002AuditRequirements[position]],realDevice:{
- actualIphoneObserved:true,appClosedNotificationObserved:true,attestedByAuthorizedOwner:true,deviceEvidenceSha:'d'.repeat(40)},
+ actualIphoneObserved:true,menuOpenObserved:true,menuCloseObserved:true,attestedByAuthorizedOwner:true,deviceEvidenceSha:'d'.repeat(40)},
  supabaseMatchingReceipt:true,signedApprovalVerified:true,githubAcceptanceVerified:true};
  const ports={propose:()=>{throw Error('No proposal allowed')},publishAccepted:()=>{throw Error('No publication allowed')},publishStaging:()=>{throw Error('No staging allowed')},
  audit:{readReceipt:async()=>{calls.push('receipt');return receipt},
@@ -34,7 +34,7 @@ test('019 independent read-only audit accepts only exact signed immutable eviden
  assert.equal(f.calls.includes('finish'),true);
  assert.equal(f.calls.includes('proposal'),false);
 });
-test('020 accepts actual attested iPhone and matching Supabase and GitHub receipts',async()=>{
+test('020 accepts actual attested iPhone menu test and matching Supabase and GitHub receipts',async()=>{
  const f=fixture(10);assert.equal((await runDynamicAssignment(f.input)).status,'verified');
 });
 test('020 rejects browser fixture substituted for physical device evidence',async()=>{
@@ -53,7 +53,7 @@ test('019 rejects changed GitHub source digest',async()=>{
  const f=fixture(9);f.evidence.reportDigest='e'.repeat(64);
  await assert.rejects(runDynamicAssignment(f.input),/artifacts missing/);assert(!f.calls.includes('finish'));
 });
-test('019 cannot modify Juan or Missy or publish Mike code',async()=>{
+test('019 cannot modify client code or publish a visual candidate',async()=>{
  const f=fixture(9);f.input.ports.audit.readReceipt=async()=>{throw Error('Read unavailable')};
  await assert.rejects(runDynamicAssignment(f.input),/Read unavailable/);
  assert(!f.calls.includes('finish'));
