@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "defaultExecution": "disabled_until_signed_grant",
+  "clients": [
+    {
+      "id": "mike",
+      "repository": "AlphaActivities/aksarbenlocksmiths",
+      "previewBranch": "preview/cloudflare",
+      "verifiedSourceSha": "2a65702b67f8bc79b712f7835bc94f3fa55f26cd",
+      "cloudflareWorker": "aksarben-admin-review",
+      "privatePreviewPath": "/admin/",
+      "status": "standing_pilot_only",
+      "existingGrant": "mike-private-preview-v1"
+    },
+    {
+      "id": "missy",
+      "repository": "AlphaActivities/Missy-dours-homes",
+      "previewBranch": "preview/cloudflare",
+      "verifiedSourceSha": "bab3fa973322ec50103277aa0d5e31d028dfbf63",
+      "cloudflareWorker": "missy-crm-review",
+      "privatePreviewPath": "/dashboard/login",
+      "status": "reference_only_until_signed_grant",
+      "existingGrant": null
+    },
+    {
+      "id": "juan",
+      "repository": "AlphaActivities/Rodents-Extermination",
+      "previewBranch": "preview/cloudflare",
+      "verifiedSourceSha": "08e456bd5cf177f8803d6747b0c3b917c28067b9",
+      "cloudflareWorker": "rodents-admin-review",
+      "privatePreviewPath": "/admin/",
+      "status": "reference_only_until_signed_grant",
+      "existingGrant": null
+    },
+    {
+      "id": "darcy",
+      "repository": "AlphaActivities/Pulse-of-divinity",
+      "previewBranch": "preview/cloudflare",
+      "verifiedSourceSha": "13f6171b18eaddd1a7b5ef34988b792934119f11",
+      "cloudflareWorker": "divinity-crm-review",
+      "privatePreviewPath": "/admin/",
+      "status": "reference_only_until_signed_grant",
+      "existingGrant": null
+    }
+  ],
+  "security": {
+    "perClientSignatureRequired": true,
+    "noProduction": true,
+    "noCustomerDataWrites": true,
+    "additionalSpend": 0,
+    "shareCredentialsAcrossClients": false
+  }
+}

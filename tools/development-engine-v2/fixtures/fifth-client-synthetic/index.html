@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a2c">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Alpha V2 | Synthetic Fifth Client Preview</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Dashboard navigation">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">A</span><div><span class="eyebrow">ALPHA SYSTEMS</span><div class="brand-name">Client Preview</div></div></div>
+      <p class="preview-label">Synthetic demo data only</p>
+      <nav class="nav" aria-label="Main">
+        <button type="button" data-view="overview" aria-current="page"><span aria-hidden="true">◫</span> Overview</button>
+        <button type="button" data-view="leads"><span aria-hidden="true">◎</span> Leads</button>
+        <button type="button" data-view="schedule"><span aria-hidden="true">◷</span> Schedule</button>
+      </nav>
+      <div class="sidebar-footer">Private preview concept<br>Not connected to live customer records</div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><div><span class="eyebrow">FUTURE CLIENT DEMO</span><h1 id="page-title">Overview</h1></div><div class="top-actions"><span class="demo-badge">DEMO MODE</span><span class="profile" aria-label="Sample account">FC</span></div></header>
+      <main id="main" tabindex="-1"><div id="app-root" role="region" aria-live="polite" aria-label="Dashboard content"></div></main>
+    </div>
+  </div>
+</body>
+</html>

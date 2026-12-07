@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "purpose": "Read-only reusable architecture metadata for future private client previews. No customer data or credentials.",
+  "snapshots": [
+    {
+      "repository": "AlphaActivities/aksarbenlocksmiths",
+      "commit": "a9c85e054bf735f046ff3ac59d29e8ac9b3378e8",
+      "patterns": [
+        {
+          "name": "intro notification composition",
+          "files": [
+            "src/admin/Entrance.tsx",
+            "src/admin/admin.css"
+          ],
+          "hints": [
+            "React welcome animation",
+            "count-aware bell notification",
+            "reduced motion support"
+          ]
+        },
+        {
+          "name": "notifications screen",
+          "files": [
+            "src/admin/Notifications.tsx"
+          ],
+          "hints": [
+            "dedicated notifications view",
+            "responsive admin navigation"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "AlphaActivities/Rodents-Extermination",
+      "commit": "08e456bd5cf177f8803d6747b0c3b917c28067b9",
+      "patterns": [
+        {
+          "name": "responsive CRM navigation",
+          "files": [
+            "src/admin/shell/DashboardShell.tsx",
+            "src/admin/shell/Sidebar.tsx"
+          ],
+          "hints": [
+            "React Router",
+            "reusable admin shell",
+            "Lucide navigation icons"
+          ]
+        },
+        {
+          "name": "reusable metric widgets",
+          "files": [
+            "src/admin/components/StatCard.tsx"
+          ],
+          "hints": [
+            "composable dashboard summary cards"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "AlphaActivities/Pulse-of-divinity",
+      "commit": "13f6171b18eaddd1a7b5ef34988b792934119f11",
+      "patterns": [
+        {
+          "name": "business dashboard structure",
+          "files": [
+            "src/admin/AdminShell.tsx",
+            "src/admin/DashboardHome.tsx"
+          ],
+          "hints": [
+            "React Router",
+            "dashboard sections and status summaries"
+          ]
+        },
+        {
+          "name": "signature entrance",
+          "files": [
+            "src/admin/SignatureEntrance.tsx"
+          ],
+          "hints": [
+            "custom welcome transition",
+            "Lucide iconography"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "AlphaActivities/Missy-dours-homes",
+      "commit": "bab3fa973322ec50103277aa0d5e31d028dfbf63",
+      "patterns": [
+        {
+          "name": "premium dashboard shell",
+          "files": [
+            "src/components/dashboard/DashboardLayout.tsx",
+            "src/components/dashboard/ui/DashboardCard.tsx"
+          ],
+          "hints": [
+            "React dashboard component composition",
+            "premium cards",
+            "responsive navigation"
+          ]
+        },
+        {
+          "name": "premium entrance motion",
+          "files": [
+            "src/components/dashboard/ui/ConciergeSignatureEntrance.tsx",
+            "src/index.css"
+          ],
+          "hints": [
+            "Framer Motion",
+            "staged notification reveal",
+            "top hinge gentle bell wobble"
+          ]
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "readOnly": true,
+    "copyCustomerRecords": false,
+    "copyCredentials": false,
+    "copyPrivateAssets": false,
+    "requiresSeparateReferenceAuthorization": true,
+    "requiresSeparateTargetAuthorization": true
+  }
+}
