@@ -2,12 +2,15 @@ import {validateIntake} from '../dynamic-intake.mjs';
 import {executeDynamicCandidate} from './dynamic-candidate.mjs';
 import {durableAcceptancePorts} from './dynamic-durable-ports.mjs';
 
+import {runVerificationAssignment} from './verification-assignment.mjs';
+
 const once = { retries: { limit: 0, delay: '1 second' }, timeout: '60 seconds' };
 
 // Durable orchestration contract. Ports must be bound to independently trusted services.
 export async function runDynamicAssignment({manifest,approved,position,queue,ports,transport,step,standingManifest=null}){
  validateIntake(manifest,approved);
  if(!Number.isInteger(position)||!approved.tasks[position-1])throw Error('Invalid position');
+ if(approved.tasks[position-1].execution?.mode==='verify-only')return runVerificationAssignment({manifest,approved,position,queue,ports,step});
  const prefix='batch-'+approved.batchId+'-position-'+position;
  const acceptance = durableAcceptancePorts({step,transport,batchId:approved.batchId,position,standingManifest});
  const runStep = (name, operation) => step.do(prefix + '-' + name, once, operation);
