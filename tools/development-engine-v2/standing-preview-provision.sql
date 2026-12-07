@@ -54,7 +54,7 @@ begin
   if mode='scoped-ai-multi' then
    if coalesce(jsonb_typeof(execution->'targets'),'null')<>'array' then raise exception 'Standing targets invalid'; end if;
    target_count:=jsonb_array_length(execution->'targets');
-   if target_count<>2 then raise exception 'Standing AI target limit'; end if;
+   if target_count<1 or target_count>2 then raise exception 'Standing AI target limit'; end if;
    for target in select value from jsonb_array_elements(execution->'targets') loop
     if target->>'path' not in ('src/admin/Entrance.tsx','src/admin/admin.css')
       or length(target->>'anchor') not between 12 and 500
@@ -63,7 +63,7 @@ begin
     end if;
     total_size:=total_size+(target->>'maxReplacementChars')::int;
    end loop;
-   if (select count(distinct x->>'path') from jsonb_array_elements(execution->'targets') x)<>2
+   if (select count(distinct x->>'path') from jsonb_array_elements(execution->'targets') x)<>target_count
      then raise exception 'Duplicate standing target'; end if;
   elsif mode='approved-edits' then
    if coalesce(jsonb_typeof(execution->'edits'),'null')<>'array' then raise exception 'Standing edits invalid'; end if;
