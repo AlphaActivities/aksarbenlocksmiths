@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1425">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alpha V2">
+<meta name="description" content="Alpha V2 Development Command Center for authenticated batch monitoring.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+<title>Alpha V2 | Command Center</title>
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to dashboard</a>
+<div class="shell">
+  <header class="topbar">
+    <div class="identity">
+      <div class="mark" aria-hidden="true">A<span class="mark-dot"></span></div>
+      <div><span class="eyebrow">ALPHA SYSTEMS</span><div class="brand-title">Command Center</div></div>
+    </div>
+    <button type="button" id="refresh" class="icon-button" aria-label="Refresh status" title="Refresh status">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.35 5.65M20 4v7h-7"/></svg>
+    </button>
+  </header>
+  <main id="main">
+    <div id="mode-banner" class="notice" role="status">Connecting to private batch status…</div>
+    <section class="hero">
+      <p class="eyebrow">DEVELOPMENT OPERATIONS</p>
+      <h1>Every improvement.<br><span>Accounted for.</span></h1>
+      <p class="hero-copy">Follow your assignments from intake to independent verification, private preview, and final receipt.</p>
+      <div class="hero-foot"><span class="pulse-dot" aria-hidden="true"></span><span id="sync-state">Read only status</span><span class="separator" aria-hidden="true">·</span><span id="updated-at">No live data yet</span></div>
+    </section>
+    <nav class="tabs" aria-label="Command Center views">
+      <button type="button" data-tab="overview" aria-current="page">Overview</button>
+      <button type="button" data-tab="batches">Batches</button>
+      <button type="button" data-tab="clients">Clients</button>
+      <button type="button" data-tab="settings">Settings</button>
+    </nav>
+    <section id="overview" data-panel aria-labelledby="overview-label">
+      <div class="section-heading"><div><span class="eyebrow">LIVE OPERATIONS</span><h2 id="overview-label">Execution overview</h2></div><span id="overview-mode" class="chip">Preview</span></div>
+      <div class="metrics" id="metrics" aria-label="Total assignment counts"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">CURRENT WAVE</span><h2>Batch progression</h2></div><span class="quiet">Independent verification</span></div>
+      <div id="featured-batch"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">CLIENT NETWORK</span><h2>Four connected workspaces</h2></div></div>
+      <div id="client-mini" class="client-mini"></div>
+    </section>
+    <section id="batches" data-panel hidden aria-label="Batch history">
+      <div class="section-heading"><div><span class="eyebrow">DURABLE RECORDS</span><h2>Batch history</h2></div></div>
+      <p class="description">Verified means independent tests and the required private staging receipt passed. Blocked assignments never count as completed.</p>
+      <div id="batch-list" class="stack"></div>
+    </section>
+    <section id="clients" data-panel hidden aria-label="Client workspaces">
+      <div class="section-heading"><div><span class="eyebrow">CLIENT NETWORK</span><h2>All four client workspaces</h2></div></div>
+      <div id="client-list" class="stack"></div>
+    </section>
+    <section id="settings" data-panel hidden aria-label="Settings and installation">
+      <div class="section-heading"><div><span class="eyebrow">YOUR DEVICES</span><h2>Command Center settings</h2></div></div>
+      <div class="panel">
+        <h3>Install to your iPhone</h3>
+        <p>Open the protected Command Center website in Safari, tap Share, then choose Add to Home Screen. The app will open with its own home screen icon.</p>
+        <p class="fine">Normal ChatGPT links may still open in ChatGPT's in-app browser. iOS does not promise automatic switching into an installed PWA.</p>
+      </div>
+      <div class="panel"><h3>Security and accuracy</h3><p>Only a protected, authenticated status API may serve live batch information. This app never stores database passwords or production credentials. No execution actions are exposed here.</p><p class="fine">Private business data is not displayed. Installed app files can work offline, but actual status requires a connection.</p></div>
+      <div class="panel"><h3>Automatic refresh</h3><p id="refresh-detail">Status refreshes while the app is open and visible. Reopen the app to check new progress.</p></div>
+    </section>
+  </main>
+  <footer class="footer"><span>ALPHA V2</span><span>Private execution, independently verified</span></footer>
+</div>
+</body>
+</html>
