@@ -12,6 +12,7 @@ const validTime=s=>typeof s==='string'&&!Number.isNaN(Date.parse(s));
 export function batchTrack(id){
  const value=String(id??'');
  if(/^9[0-9]{2}$/.test(value))return 'engineering';
+ if(value==='011')return 'support'; // Historical standalone repair, not Batch 011.
  return 'delivery';
 }
 export function displayBatchId(id){
@@ -21,7 +22,8 @@ export function displayBatchId(id){
 export function splitBatchTracks(snapshot){
  return {
   delivery:snapshot.batches.filter(batch=>batchTrack(batch.id)==='delivery'),
-  engineering:snapshot.batches.filter(batch=>batchTrack(batch.id)==='engineering')
+  engineering:snapshot.batches.filter(batch=>batchTrack(batch.id)==='engineering'),
+  support:snapshot.batches.filter(batch=>batchTrack(batch.id)==='support')
  };
 }
 export function groupBatchTotals(batches){
@@ -64,7 +66,7 @@ export function featuredBatch(snapshot){
 }
 export function clientCounts(snapshot,clientId){
  if(!ids.has(clientId))throw Error('Unknown client');
- const mine=snapshot.batches.filter(b=>b.client===clientId);
+ const mine=snapshot.batches.filter(b=>b.client===clientId&&batchTrack(b.id)==='delivery');
  return {batches:mine.length,verified:mine.reduce((s,b)=>s+b.verified,0),running:mine.reduce((s,b)=>s+b.running,0),blocked:mine.reduce((s,b)=>s+b.blocked,0)};
 }
 export const SAMPLE=Object.freeze({
