@@ -1,4 +1,5 @@
 import {validateMultiPlan} from '../approved-ai-multi.mjs';
+import {candidatePathsForTask} from '../batch002-path-policy.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
 import {approvedStandingManifest} from './standing-preview-live.mjs';
 import { Buffer } from 'node:buffer';
@@ -51,7 +52,7 @@ async function approvalFor(env,id,standingSubmitted=null) {
     manifest=await approvedStandingManifest({manifest:standingSubmitted,publicKey:env.ALPHA_V2_STANDING_PUBLIC_KEY});
   }
   for (const task of manifest.tasks) {
-    if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
+    if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution,manifest,task.position);
     else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position) && !validateVerificationOnlyPlan(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
   }
   return manifest;
@@ -85,7 +86,7 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
   async readSource(batchId,position,standingSubmitted=null) {
     const approved=await approvalFor(this.env,batchId,standingSubmitted);
     const execution=approved.tasks[position-1]?.execution;
-    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
+    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution,approved,position):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
     const sourcePaths=plan?.targets?plan.targets.map(t=>t.path):plan?.edits?[...new Set(plan.edits.map(edit=>edit.path))]:plan?.path?[plan.path]:[path];
     return withMikeGitHubInstallation(this.env, async request => {
@@ -210,6 +211,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           if (approvedAnchorForTask(approved,position)) return proposeScopedAnchor({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
           if (manifest.batchId === '011') return proposeAssignment011({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
+          if(manifest.batchId==='002')throw Error('Batch 002 requires an independently approved proposal, never a synthetic fallback');
           const source = files[path];
           // Use a short unique anchor to stay within the shared proposal limits.
           const tail = source.slice(-256);
