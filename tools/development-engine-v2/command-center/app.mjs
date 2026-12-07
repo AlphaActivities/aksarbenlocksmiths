@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails} from './auth.mjs';
 import {wireTactileFeedback,hapticPreference,setHapticPreference} from './haptics.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
@@ -15,6 +15,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('draft-submit').disabled=true;
  $('draft-refresh').disabled=true;
  $('draft-list').textContent='';
+ $('lab-diagnostics').textContent='';
  $('draft-feedback').textContent='Owner authorization required before you can save.';
  currentMode='demo';
  render(demoSnapshot());
@@ -110,6 +111,7 @@ async function refresh(){
   $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
   render(live);
   setOwnerView(true);
+  void loadEngineeringDiagnostics();
   await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
@@ -121,6 +123,24 @@ async function refresh(){
  }finally{button.disabled=false}
 }
 
+async function loadEngineeringDiagnostics(){
+ if(!ownerAllowed)return;
+ const epoch=authEpoch;
+ const target=$('lab-diagnostics');
+ if(!target)return;
+ try{
+  const details=await getEngineeringFailureDetails();
+  if(!ownerAllowed||epoch!==authEpoch)return;
+  target.innerHTML=details.length?details.map(f=>
+   '<article class="panel"><div class="batch-head"><h3 class="batch-title">Test '+escapeHtml(f.testId)+'</h3><span class="chip">Blocked</span></div>'+
+   '<p class="diagnostic-reason">'+escapeHtml(f.reason)+'</p>'+
+   '<p class="fine">Original audit receipt '+escapeHtml(f.originalId)+' · Not published</p></article>'
+  ).join(''):'<div class="panel"><p>No blocked engineering tests.</p></div>';
+ }catch{
+  if(epoch!==authEpoch)return;
+  target.textContent='Diagnostics unavailable. Private owner access required.';
+ }
+}
 function renderDrafts(drafts){
  if(!ownerAllowed){$('draft-list').textContent='';return;}
  $('draft-list').innerHTML=drafts.length?drafts.map(d=>{
