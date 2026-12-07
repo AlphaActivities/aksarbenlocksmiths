@@ -16,7 +16,7 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { Bell, BarChart3, ClipboardList, LayoutDashboard, History, LogOut, Menu, Phone, Settings2, Shield, X } from "lucide-react";
+import { Bell, BarChart3, ClipboardList, LayoutDashboard, History, LogOut, Phone, Settings2, Shield } from "lucide-react";
 import {
   api,
   age,
@@ -629,7 +629,9 @@ export function App() {
         }}
       >
         <div className="c1-mobile-panel">
-          <button type="button" onClick={() => menu.current?.close()} aria-label="Close navigation"><X aria-hidden="true" /></button>
+          <button type="button" className="c1-menu-button c1-menu-close-button" onClick={() => menu.current?.close()} aria-label="Close navigation" aria-controls="c1-mobile-menu" aria-expanded={menuOpen}>
+            <span className="c1-menu-glyph" aria-hidden="true"><span /><span /><span /></span>
+          </button>
           {navigation}
           {signOut}
           {signOutError && <p role="alert" className="c1-dashboard-error">{signOutError}</p>}
@@ -637,10 +639,10 @@ export function App() {
       </dialog>
       <div className="c1-workspace">
         <header className="c1-top">
-          <button ref={opener} type="button" className="c1-menu-button" aria-label="Open navigation"
-            aria-controls="c1-mobile-menu" aria-expanded={menuOpen}
+          <button ref={opener} type="button" className="c1-menu-button c1-menu-trigger" aria-label="Open navigation"
+            aria-controls="c1-mobile-menu" aria-expanded={menuOpen} data-state={menuOpen ? "open" : "closed"}
             onClick={() => { menu.current?.showModal(); setMenuOpen(true); }}>
-            <Menu aria-hidden="true" />
+            <span className="c1-menu-glyph" aria-hidden="true"><span /><span /><span /></span>
           </button>
           <Link to="/admin" className="c1-mobile-brand" aria-label="Callback queue">
             <span data-brand-target><img src="/images/shield-logo.webp" alt="" /></span>
