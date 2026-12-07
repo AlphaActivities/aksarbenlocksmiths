@@ -1,4 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState} from './auth.mjs';
 const $=id=>document.getElementById(id);
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
@@ -64,10 +65,10 @@ export async function readProtectedStatus(fetchImpl=fetch){
 }
 async function refresh(){
  const button=$('refresh');
- if(button.disabled)return;
+ if(button.disabled||!authState().signedIn)return;
  button.disabled=true;
  try{
-  const live=await readProtectedStatus();
+  const live=normalizeSnapshot(await fetchOwnerSnapshot());
   currentMode='live';
   render(live);
  }catch{
@@ -81,12 +82,31 @@ async function refresh(){
  }finally{button.disabled=false}
 }
 export function bootstrap(){
+ $('login-form').addEventListener('submit',async event=>{
+   event.preventDefault();
+   const button=$('login-submit'),feedback=$('login-feedback');
+   button.disabled=true;feedback.textContent='Verifying owner account…';
+   try{
+     await loginOwner($('login-email').value,$('login-password').value);
+     $('login-password').value='';
+     $('owner-login').hidden=true;
+     $('owner-controls').hidden=false;
+     feedback.textContent='';
+     await refresh();
+   }catch(error){feedback.textContent=error.message;logoutOwner();$('owner-login').hidden=false;$('owner-controls').hidden=true}
+   finally{button.disabled=false}
+ });
+ $('logout').addEventListener('click',()=>{
+   logoutOwner();currentMode='demo';render(normalizeSnapshot(SAMPLE,{demo:true}));
+   $('owner-login').hidden=false;$('owner-controls').hidden=true;
+   $('mode-banner').textContent='Signed out. Sample status only.';
+ });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('refresh').addEventListener('click',()=>void refresh());
  render(snapshot);
- void refresh();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
- setInterval(()=>{if(!document.hidden)void refresh()},30000);
+ // Wait for explicit owner login, never fetch live status anonymously.
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authState().signedIn)void refresh()});
+ setInterval(()=>{if(!document.hidden&&authState().signedIn)void refresh()},30000);
  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
 }
 if(typeof document!=='undefined')bootstrap();
