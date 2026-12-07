@@ -29,7 +29,12 @@
     </button>
   </header>
   <main id="main">
-    <div id="mode-banner" class="notice" role="status">Connecting to private batch status…</div>
+    <div id="mode-banner" class="notice" role="status">Sign in to view private batch status.</div>
+    <section id="owner-login" class="panel" aria-label="Owner login">
+      <h2>Owner sign in</h2><p>View independently verified Alpha V2 progress. Your password is never stored in the source code.</p>
+      <form id="login-form" autocomplete="on"><label>Email<input id="login-email" type="email" autocomplete="username" required placeholder="Owner email"></label><label>Password<input id="login-password" type="password" autocomplete="current-password" required placeholder="Password"></label><button type="submit" id="login-submit">Unlock Command Center</button><span id="login-feedback" role="status"></span></form>
+    </section>
+    <div id="owner-controls" hidden><button id="logout" type="button" class="logout-button">Sign out</button></div>
     <section class="hero">
       <p class="eyebrow">DEVELOPMENT OPERATIONS</p>
       <h1>Every improvement.<br><span>Accounted for.</span></h1>
