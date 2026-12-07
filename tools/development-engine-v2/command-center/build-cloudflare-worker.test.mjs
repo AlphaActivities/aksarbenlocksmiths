@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildWorkerSource} from './build-cloudflare-worker.mjs';
+
+test('compiled private Worker serves only its exact protected hostname and only approved static paths',async()=>{
+ const source=buildWorkerSource();
+ assert(!source.includes('sb_secret_'));
+ const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
+ const origin='https://alpha-v2-command-center.gta-alpha-activities.workers.dev';
+ const page=await worker.fetch(new Request(origin+'/'));
+ assert.equal(page.status,200);
+ assert.match(await page.text(),/Command Center/);
+ assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+ assert.equal(page.headers.get('cache-control'),'no-store');
+ const script=await worker.fetch(new Request(origin+'/app.mjs'));
+ assert.equal(script.status,200);
+ assert.match(await script.text(),/createOwnerDraft/);
+ assert.match(script.headers.get('content-type'),/javascript/);
+ const privateApi=await worker.fetch(new Request(origin+'/api/status'));
+ assert.equal(privateApi.status,404);
+ const unexpected=await worker.fetch(new Request(origin+'/not-a-file'));
+ assert.equal(unexpected.status,404);
+ const bypass=await worker.fetch(new Request('https://preview-alpha-v2-command-center.gta-alpha-activities.workers.dev/'));
+ assert.equal(bypass.status,404);
+ const write=await worker.fetch(new Request(origin+'/index.html',{method:'POST'}));
+ assert.equal(write.status,405);
+ const head=await worker.fetch(new Request(origin+'/index.html',{method:'HEAD'}));
+ assert.equal(head.status,200);
+ assert.equal(await head.text(),'');
+});
