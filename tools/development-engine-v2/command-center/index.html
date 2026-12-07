@@ -107,6 +107,11 @@
         <p class="fine">Normal ChatGPT links may still open in ChatGPT's in-app browser. iOS does not promise automatic switching into an installed PWA.</p>
       </div>
       <div class="panel"><h3>Security and accuracy</h3><p>Only a protected, authenticated status API may serve live batch information. This app never stores database passwords or production credentials. No execution actions are exposed here.</p><p class="fine">Private business data is not displayed. Installed app files can work offline, but actual status requires a connection.</p></div>
+      <div class="panel">
+        <h3>Tactile interaction feedback</h3>
+        <label class="settings-switch"><span>Enable tactile navigation feedback<span class="fine settings-subtext">Uses short vibration where supported. On compatible iPhones, genuine direct taps on navigation may use native switch feedback. iOS does not support navigator.vibrate, so physical feedback cannot be guaranteed.</span></span><input id="tactile-enabled" type="checkbox" checked></label>
+        <p id="haptic-status" class="fine" role="status">Physical device testing required to verify haptics.</p>
+      </div>
       <div class="panel"><h3>Automatic refresh</h3><p id="refresh-detail">Status refreshes while the app is open and visible. Reopen the app to check new progress.</p></div>
     </section>
   </main>
