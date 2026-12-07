@@ -56,7 +56,7 @@ const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked
 function findDetails(id){return batchDetails.find(x=>x.id===id)}
 function taskRows(batch){return (batch?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.status==='blocked'?'<p class="task-reason">Reason: '+escapeHtml(t.reason||'No reason recorded')+'</p>':'')+'</div></div></div>').join('')}
 function metric(label,value,kind,track='delivery'){
- return '<button type="button" class="metric metric-action" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
+ return '<button type="button" class="metric metric-action" aria-pressed="false" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
 }
 function batchView(batch){
  const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering',details=findDetails(batch.id);
@@ -98,6 +98,7 @@ export function render(snapshotToShow=snapshot){
  $('mode-banner').textContent='';
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
+ for(const [track,filter] of [...activeStatusFilters])focusAssignmentStatus(filter.kind,track,filter.selectedBatch,false);
 
 }
 function closeOwnerMenu(){
@@ -195,7 +196,10 @@ async function loadBatchDetails(renderAfter=true){
   if(renderAfter)render(snapshot);
  }catch{if(epoch===authEpoch)batchDetails=[]}
 }
+const activeStatusFilters=new Map();
 function clearStatusFilter(track){
+ activeStatusFilters.delete(track);
+ document.querySelectorAll('.metric-action[data-track="'+track+'"]').forEach(tile=>tile.setAttribute('aria-pressed','false'));
  const scope=track==='engineering'?'lab':'batches';
  const target=$(scope+'-filter-feedback');
  target.hidden=true;
@@ -204,11 +208,13 @@ function clearStatusFilter(track){
   card.querySelectorAll('.task-row').forEach(row=>row.hidden=false);
  });
 }
-function focusAssignmentStatus(kind,track,selectedBatch=null){
+function focusAssignmentStatus(kind,track,selectedBatch=null,navigate=true){
  if(!Object.hasOwn(statusNames,kind))return;
  const scope=track==='engineering'?'lab':'batches';
- if($(scope).hidden)showTab(scope);
+ if(navigate&&$(scope).hidden)showTab(scope);
  clearStatusFilter(track);
+ activeStatusFilters.set(track,{kind,selectedBatch});
+ document.querySelectorAll('.metric-action[data-track="'+track+'"]').forEach(tile=>tile.setAttribute('aria-pressed',String(tile.dataset.kind===kind)));
  const cards=[...document.querySelectorAll('#'+(scope==='lab'?'lab-list':'batch-list')+' .batch-card')];
  const applicable=selectedBatch?cards.filter(card=>card.dataset.batchId===selectedBatch):cards;
  for(const card of cards){
