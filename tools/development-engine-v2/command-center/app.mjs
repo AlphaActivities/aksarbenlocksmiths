@@ -79,9 +79,9 @@ export function render(snapshotToShow=snapshot){
  snapshot=snapshotToShow;
  const tracks=splitBatchTracks(snapshot),counts=groupBatchTotals(tracks.delivery),labCounts=groupBatchTotals(tracks.engineering);
  $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked','engineering');
- const selected=featuredBatch({batches:tracks.delivery});
+ const selected=[...tracks.delivery].sort((a,b)=>Number(b.id)-Number(a.id))[0]??null;
  $('featured-batch').innerHTML=selected?batchView(selected):'<div class="panel"><h3>No active delivery batches</h3><p>Earlier Batch 001 records are archived separately from engineering tests.</p></div>';
- const deliverySorted=[...tracks.delivery].sort((a,b)=>Number(a.id)-Number(b.id));
+ const deliverySorted=[...tracks.delivery].sort((a,b)=>Number(b.id)-Number(a.id));
  const supportCheck=tracks.support.find(b=>b.id==='011');
  const nextPlanned=snapshot.mode==='live'&&!tracks.delivery.some(b=>b.id==='002');
  const plannedCard=nextPlanned?'<article class="panel"><div class="batch-head"><div class="batch-title">Batch 002</div><span class="chip">Planned</span></div><p class="description">The original second client delivery batch has not been registered or released. No execution is being claimed.</p>'+(
@@ -89,7 +89,7 @@ export function render(snapshotToShow=snapshot){
  )+'</article>':'';
  $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard)||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
  $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified','engineering')+metric('Running',labCounts.running,'running','engineering')+metric('Queued',labCounts.queued,'queued','engineering')+metric('Blocked',labCounts.blocked,'blocked','engineering');
- $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(a.id)-Number(b.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
+ $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
  $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
  $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
