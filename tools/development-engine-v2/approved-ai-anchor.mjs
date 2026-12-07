@@ -9,7 +9,7 @@ export function approvedAnchorForTask(approved, position) {
  const task=approved?.tasks?.[position-1];
  if(!task||task.position!==position)throw Error('Scoped AI task unavailable');
  const plan=task.execution;
- if(plan===undefined||['approved-edits','scoped-ai-multi'].includes(plan?.mode))return null;
+ if(plan===undefined||['approved-edits','scoped-ai-multi','verify-only'].includes(plan?.mode))return null;
  if(!plan||plan.mode!=='scoped-ai-anchor'||Object.keys(plan).sort().join(',')!=='anchor,base,maxReplacementChars,mode,path'||
     !sha.test(plan.base??'')||!allowedPaths.includes(plan.path)||
     typeof plan.anchor!=='string'||plan.anchor.length<12||plan.anchor.length>500||
