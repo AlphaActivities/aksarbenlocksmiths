@@ -1,0 +1,25 @@
+name: Alpha V2 Batch 002 luxury navigation review
+on:
+  push:
+    branches:
+      - review/batch002-luxury-navigation
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope-and-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify bounded Batch 002 policy and existing release gate
+        run: node --test tools/development-engine-v2/batch002-path-policy.test.mjs tools/development-engine-v2/batch002-release-gate.test.mjs tools/development-engine-v2/luxury-navigation-source.test.mjs
+      - name: Verify application source compiles
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:crm
