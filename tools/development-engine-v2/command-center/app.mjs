@@ -4,9 +4,23 @@ import {wireTactileFeedback} from './haptics.mjs';
 import {loadNotifications,markNotificationsRead,enableDeviceNotifications} from './notifications.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
+function showAuthChecking(){
+ $('auth-screen').classList.add('auth-checking');
+ $('auth-screen').hidden=false;
+ $('owner-login').hidden=true;
+ $('auth-loading').hidden=false;
+ $('protected-app').hidden=true;
+ document.body.classList.add('auth-locked');
+}
+function showOwnerLogin(){
+ $('auth-screen').classList.remove('auth-checking');
+ $('owner-login').hidden=false;
+ $('auth-loading').hidden=true;
+}
 function setOwnerView(unlocked){
  document.body.classList.toggle('auth-locked',!unlocked);
  $('auth-screen').hidden=unlocked;
+ if(!unlocked)showOwnerLogin();
  $('protected-app').hidden=!unlocked;
  $('owner-controls').hidden=!unlocked;
  if(!unlocked)window.scrollTo(0,0);
@@ -285,14 +299,13 @@ export function bootstrap(){
  });
  wireTactileFeedback();
  render(snapshot);
- setOwnerView(false);
- $('login-feedback').textContent='Checking remembered device…';
+ showAuthChecking();
  void restoreOwner().then(async state=>{
-  if(!state.signedIn){$('login-feedback').textContent='';return}
+  if(!state.signedIn){showOwnerLogin();$('login-feedback').textContent='';return}
   authEpoch++;
   await refresh();
-  if(!ownerAllowed)$('login-feedback').textContent='Please sign in to continue.';
- }).catch(()=>{$('login-feedback').textContent='Please sign in to continue.'});
+  if(!ownerAllowed){showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.';}
+ }).catch(()=>{showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.'});
  // Never display saved private records without a fresh owner RPC authorization.
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authState().signedIn)void refresh()});
  setInterval(()=>{if(!document.hidden&&authState().signedIn)void refresh()},30000);
