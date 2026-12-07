@@ -52,13 +52,14 @@ async function approvalFor(env,id,standingSubmitted=null) {
   }
   for (const task of manifest.tasks) {
     if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
-    else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
+    else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position) && !validateVerificationOnlyPlan(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
   }
   return manifest;
 }
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
 import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
+import {validateVerificationOnlyPlan} from '../verification-only-plan.mjs';
 import {requireBatch002ReleaseReady} from '../batch002-release-gate.mjs';
 import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
@@ -172,6 +173,8 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
+        // Deliberately no verification transport in this checkpoint. Unwired verify-only
+        // approvals fail before queue claims, preserving production and signer guards.
         readDevelopment: () => git.readSource(manifest.batchId,position,manifest),
         propose: ({ base, files }) => {
           if(task.execution?.mode==='scoped-ai-multi') return proposeScopedMulti({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
