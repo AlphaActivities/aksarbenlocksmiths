@@ -41,7 +41,7 @@ export async function signupOwner(email,password,request=fetch){
  return {requested:true};
 }
 async function ownerDraftRpc(name,payload={},request=fetch){
- if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts'].includes(name))throw Error('Unsupported private action.');
+ if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts','alpha_v2_command_center_failure_details'].includes(name))throw Error('Unsupported private action.');
  if(!accessToken)throw Error('Sign in required.');
  if(Date.now()>=expiresAt)await refreshOwner(request);
  const response=await request(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',redirect:'error'});
@@ -61,4 +61,13 @@ export async function listOwnerDrafts(request=fetch){
  const result=await ownerDraftRpc('alpha_v2_command_center_list_drafts',{},request);
  if(result.version!==1||!Array.isArray(result.drafts)||result.drafts.length>50)throw Error('Invalid private drafts response.');
  return result.drafts;
+}
+
+export async function getEngineeringFailureDetails(request=fetch){
+ const result=await ownerDraftRpc('alpha_v2_command_center_failure_details',{},request);
+ if(result.version!==1||!Array.isArray(result.failures)||result.failures.length>50)throw Error('Invalid engineering failure response.');
+ return result.failures.map(f=>{
+  if(!/^9[0-9]{2}$/.test(f.originalId)||String(8000+Number(f.originalId)-900)!==String(f.testId)||typeof f.reason!=='string'||f.reason.length>240||f.status!=='blocked')throw Error('Untrusted engineering failure record.');
+  return Object.freeze({testId:String(f.testId),originalId:f.originalId,reason:f.reason});
+ });
 }
