@@ -90,7 +90,9 @@ test('batch history and status tiles preserve security and provide navigation',(
 test('assignment filtering and animation support honest empty states and refresh motion',()=>{
  assert.match(app,/function clearStatusFilter/);
  assert.match(app,/function animateVisiblePanel/);
- assert.match(app,/requestAnimationFrame\(\(\)=>animateVisiblePanel\(\)\)/);
+ assert.doesNotMatch(app,/requestAnimationFrame\(\(\)=>animateVisiblePanel\(\)\)/);
+ assert.match(app,/if\(animate&&startedEpoch===authEpoch\)animateVisiblePanel\(\)/);
+ assert.match(app,/window\.addEventListener\('scroll',closeOwnerMenu/);
  assert.match(html,/id="batches-filter-feedback"/);
  assert.match(html,/id="lab-filter-feedback"/);
  assert.match(css,/\.footer\{border-top:0!important/);
