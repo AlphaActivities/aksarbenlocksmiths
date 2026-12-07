@@ -118,3 +118,9 @@ export async function updateOwnerDraft({id,client,title,instructions},request=fe
 }
 
 export async function ownerAuthorizedRpc(name,payload={},request=fetch){return ownerDraftRpc(name,payload,request)}
+
+export async function getOwnerBatchDetails(){
+ const data=await ownerAuthorizedRpc('alpha_v2_command_center_batch_details');
+ if(!data||data.version!==1||!Array.isArray(data.batches)||data.batches.length>100)throw Error('Invalid owner batch details');
+ return data.batches;
+}
