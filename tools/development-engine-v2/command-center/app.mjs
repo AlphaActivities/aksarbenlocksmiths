@@ -207,7 +207,7 @@ function clearStatusFilter(track){
 function focusAssignmentStatus(kind,track,selectedBatch=null){
  if(!Object.hasOwn(statusNames,kind))return;
  const scope=track==='engineering'?'lab':'batches';
- showTab(scope);
+ if($(scope).hidden)showTab(scope);
  clearStatusFilter(track);
  const cards=[...document.querySelectorAll('#'+(scope==='lab'?'lab-list':'batch-list')+' .batch-card')];
  const applicable=selectedBatch?cards.filter(card=>card.dataset.batchId===selectedBatch):cards;
@@ -225,8 +225,7 @@ function focusAssignmentStatus(kind,track,selectedBatch=null){
  feedback.querySelector('span').textContent=count?
   'Showing '+statusNames[kind].toLowerCase()+' assignments across '+count+' batch'+(count===1?'':'es')+'.':
   'There are no '+statusNames[kind].toLowerCase()+' assignments in this selection.';
- const shown=applicable.find(c=>!c.hidden);
- if(shown)shown.scrollIntoView({block:'start',behavior:'smooth'});
+
 }
 async function loadNotificationCenter(){
  if(!ownerAllowed)return;
