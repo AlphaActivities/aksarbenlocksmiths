@@ -43,3 +43,16 @@ Independent signer approvals/002.json was absent at last inspection. Supabase en
 ## Operational checkpoint
 
 Review branch only. No protected signature obtained, no new Supabase 002 rows, no Cloudflare Batch 002 activation, no Netlify production change. Next: develop real task-specific acceptance plans, independently sign and register, then execute in order with fail-closed receipts.
+
+
+## Current live checkpoint, December 7
+
+The fresh verification transport and Cloudflare Workflow integration were committed for review. The existing scoped GitHub installation identity is reused. The fresh request has a 128 bit nonce, immutable GitHub commit SHA, exact workflow blob pin, and run/job identity checks. A durable Workflow submit step, bounded polling and independent recovery recheck were added. The matching verification only workflow was installed on the isolated dev/development-engine-v2-results branch at commit 951124dbb1f6e40777df05746359e3f5cf0d763e, workflow blob 62255fc0382392d7e9ba10ea66247fc4a0a9c07f.
+
+Latest full isolated review CI is GitHub run 47883415993. It completed success with 88 passing tests, zero failures, and all five browser scenarios on three viewport widths.
+
+A live unsigned synthetic request, batch 998, was sent to the new GitHub workflow at commit ce4ea4a77fb2c58b94290a180760cba8f769b3a4. GitHub run 47883617384 completed failure at the independently registered approval check with error Independent approval missing. All browser build and scenario steps were skipped. This is the expected fail closed outcome, not a valid completion receipt.
+
+No signed Batch 002 approval has been obtained. There are zero Batch 002 rows in dynamic_batches, dynamic_tasks or approval_registry. Cloudflare private executor deployment 40f36a0c-5518-416d-8a7f-99ea8fbed01d remains unchanged, with no Batch 002 instance. Netlify production deploy 6b00e538bb927938de80a8ce remains ready and unchanged.
+
+The fresh GitHub workflow installation is a quarantine CI action only. No actual signed synthetic verification request has passed the end to end transport and no matching Supabase receipt exists. Do not activate Batch 002 until a complete independently signed ten task manifest and genuine task specific acceptance requirements are registered.
