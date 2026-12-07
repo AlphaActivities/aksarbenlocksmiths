@@ -64,6 +64,7 @@ test('approved plan accepts only the reviewer specified candidate before browser
 });
 test('supports indexed approved positions through 300 without inventing approval',()=>{
  const approved=approval();
+ approved.batchId='918';
  approved.tasks=Array.from({length:300},(_,i)=>({...structuredClone(approved.tasks[0]),position:i+1,dependsOn:i?[i]:[]}));
  assert.equal(validateIntake(structuredClone(approved),approved),true);
  assert.equal(approvedPatchForTask(approved,300).base,base);
@@ -72,6 +73,7 @@ test('supports indexed approved positions through 300 without inventing approval
 
 test('two authorized files are checked together without allowing unrelated modifications',()=>{
  const approved=approval(),css='src/admin/admin.css';
+ approved.batchId='918';
  approved.tasks[0].execution.edits.push({path:css,before:'button{color:#fff}',after:'button{color:#fff;font-weight:600}'});
  const files={[path]:old,[css]:'button{color:#fff}'};
  assert.equal(assertApprovedPatchCandidate({approved,position:1,base,files,candidate:{[path]:'corrected unique anchor',[css]:'button{color:#fff;font-weight:600}'}}),true);
