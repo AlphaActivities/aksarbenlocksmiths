@@ -48,7 +48,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  setOwnerView(false);
 }
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
-const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
+const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
 let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[],batchDetails=[];
@@ -98,6 +98,7 @@ export function render(snapshotToShow=snapshot){
  $('mode-banner').textContent='';
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>animateVisiblePanel());
 }
 function closeOwnerMenu(){
  $('owner-menu').hidden=true;
@@ -112,6 +113,17 @@ function toggleOwnerMenu(){
  $('menu-toggle').setAttribute('aria-expanded',String(opened));
  $('menu-toggle').setAttribute('aria-label',opened?'Close navigation':'Open navigation');
 }
+function animateVisiblePanel(){
+ if(typeof document==='undefined'||document.body.classList.contains('auth-locked'))return;
+ const active=document.querySelector('[data-panel]:not([hidden])');
+ if(!active)return;
+ active.querySelectorAll('.panel,.client-card,.metric').forEach((card,i)=>{
+  card.style.setProperty('--stagger-index',Math.min(i,10));
+  card.classList.remove('stagger-appear');
+  void card.offsetWidth;
+  card.classList.add('stagger-appear');
+ });
+}
 function showTab(tab){
  const names=['overview','batches','lab','assignments','clients','notifications','settings'];
  if(!names.includes(tab))return;
@@ -124,7 +136,7 @@ function showTab(tab){
  window.scrollTo({top:0,left:0,behavior:'instant'});
  document.documentElement.scrollTop=0;
  const active=$(tab);active.classList.remove('panel-appear');void active.offsetWidth;active.classList.add('panel-appear');
- active.querySelectorAll('.panel,.client-card,.metric').forEach((card,i)=>{card.style.setProperty('--stagger-index',Math.min(i,12));card.classList.remove('stagger-appear');void card.offsetWidth;card.classList.add('stagger-appear')});
+ animateVisiblePanel();
 }
 export async function readProtectedStatus(fetchImpl=fetch){
  const url=new URL('./api/status',window.location.href);
@@ -179,16 +191,36 @@ async function loadBatchDetails(){
   render(snapshot);
  }catch{if(epoch===authEpoch)batchDetails=[]}
 }
+function clearStatusFilter(track){
+ const scope=track==='engineering'?'lab':'batches';
+ const target=$(scope+'-filter-feedback');
+ target.hidden=true;
+ document.querySelectorAll('#'+(scope==='lab'?'lab-list':'batch-list')+' .batch-card').forEach(card=>{
+  card.hidden=false;
+  card.querySelectorAll('.task-row').forEach(row=>row.hidden=false);
+ });
+}
 function focusAssignmentStatus(kind,track,selectedBatch=null){
  if(!Object.hasOwn(statusNames,kind))return;
- showTab(track==='engineering'?'lab':'batches');
- const cards=[...document.querySelectorAll((track==='engineering'?'#lab-list':'#batch-list')+' .batch-card')];
+ const scope=track==='engineering'?'lab':'batches';
+ showTab(scope);
+ clearStatusFilter(track);
+ const cards=[...document.querySelectorAll('#'+(scope==='lab'?'lab-list':'batch-list')+' .batch-card')];
  const applicable=selectedBatch?cards.filter(card=>card.dataset.batchId===selectedBatch):cards;
- for(const card of cards){card.hidden=!applicable.includes(card)||!Number(card.querySelector('[data-status-filter="'+kind+'"] strong')?.textContent||0)}
+ for(const card of cards){
+  card.hidden=!applicable.includes(card)||!Number(card.querySelector('[data-status-filter="'+kind+'"] strong')?.textContent||0);
+ }
  for(const card of applicable.filter(c=>!c.hidden)){
-  const details=card.querySelector('.batch-details');if(details)details.open=true;
+  const details=card.querySelector('.batch-details');
+  if(details)details.open=true;
   card.querySelectorAll('.task-row').forEach(row=>row.hidden=row.dataset.kind!==kind);
  }
+ const feedback=$(scope+'-filter-feedback');
+ const count=applicable.filter(c=>!c.hidden).length;
+ feedback.hidden=false;
+ feedback.querySelector('span').textContent=count?
+  'Showing '+statusNames[kind].toLowerCase()+' assignments across '+count+' batch'+(count===1?'':'es')+'.':
+  'There are no '+statusNames[kind].toLowerCase()+' assignments in this selection.';
  const shown=applicable.find(c=>!c.hidden);
  if(shown)shown.scrollIntoView({block:'start',behavior:'smooth'});
 }
@@ -327,6 +359,11 @@ export function bootstrap(){
   const el=event.target instanceof Element?event.target.closest('[data-status-filter]'):null;
   if(!el||!ownerAllowed)return;
   focusAssignmentStatus(el.dataset.statusFilter,el.dataset.track||batchTrack(el.dataset.batchFilter||'001'),el.dataset.batchFilter||null);
+ });
+ document.addEventListener('click',event=>{
+  const el=event.target instanceof Element?event.target.closest('[data-reset-status]'):null;
+  if(!el||!ownerAllowed)return;
+  clearStatusFilter(el.dataset.resetStatus);
  });
  $('notification-mark-read').addEventListener('click',async()=>{
   if(!ownerAllowed)return;
