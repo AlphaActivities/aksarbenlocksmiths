@@ -13,6 +13,7 @@ on:
       - tools/development-engine-v2/approved-ai-multi.mjs
       - tools/development-engine-v2/requests/batch-915-standing-preview.json
       - tools/development-engine-v2/requests/batch-916-standing-preview.json
+      - tools/development-engine-v2/requests/batch-917-standing-preview.json
 permissions:
   contents: write
 jobs:
