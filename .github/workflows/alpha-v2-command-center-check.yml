@@ -25,6 +25,7 @@ jobs:
       - name: Check PWA JavaScript and isolated status contracts
         run: |
           node --check tools/development-engine-v2/command-center/app.mjs
+          node --check tools/development-engine-v2/command-center/auth.mjs
           node --check tools/development-engine-v2/command-center/model.mjs
           node --check tools/development-engine-v2/command-center/sw.js
           node --test tools/development-engine-v2/command-center/model.test.mjs
