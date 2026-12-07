@@ -85,13 +85,13 @@
     <section id="batches" data-panel hidden aria-label="Client delivery history">
       <div class="section-heading"><div><span class="eyebrow">CLIENT DEVELOPMENT</span><h2>Delivery batches</h2></div></div>
       <p class="description">Client delivery follows Batch 001, 002, 003 and onward. The original Batch 001 remains in the legacy verified registry and is not silently counted as part of the newer dynamic execution feed.</p>
-      <div id="batch-list" class="stack"></div>
+      <div id="batches-filter-feedback" class="filter-feedback" role="status" hidden><span></span><button type="button" data-reset-status="delivery">Show all</button></div><div id="batch-list" class="stack"></div>
     </section>
     <section id="lab" data-panel hidden aria-label="Engineering test history">
       <div class="section-heading"><div><span class="eyebrow">ENGINEERING LABORATORY</span><h2>System Verification Vault</h2></div><span class="chip">8000 series</span></div>
       <p class="description">Engineering tests use the 8000 series. Historic technical receipt IDs remain preserved so the signed evidence and failure records stay traceable.</p>
       <div id="lab-metrics" class="metrics" aria-label="Engineering verification counts"></div>
-      <div id="lab-list" class="stack section-gap"></div>
+      <div id="lab-filter-feedback" class="filter-feedback" role="status" hidden><span></span><button type="button" data-reset-status="engineering">Show all</button></div><div id="lab-list" class="stack section-gap"></div>
       <div class="section-heading section-gap"><div><span class="eyebrow">ACCEPTANCE DIAGNOSTICS</span><h2>Why tests were blocked</h2></div><span class="chip">Read only</span></div>
       <p class="description">Reasons are taken from owner restricted execution evidence. Failed candidates were never counted as completed.</p>
       <div id="lab-diagnostics" class="stack" aria-live="polite"></div>
