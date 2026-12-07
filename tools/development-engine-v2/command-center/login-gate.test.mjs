@@ -91,7 +91,7 @@ test('assignment filtering and animation support honest empty states and refresh
  assert.match(app,/function clearStatusFilter/);
  assert.match(app,/function animateVisiblePanel/);
  assert.doesNotMatch(app,/requestAnimationFrame\(\(\)=>animateVisiblePanel\(\)\)/);
- assert.match(app,/if\(animate&&startedEpoch===authEpoch\)animateVisiblePanel\(\)/);
+ assert.match(app,/if\(\(animate\|\|initialReveal\)&&startedEpoch===authEpoch\)animateVisiblePanel\(\)/);
  assert.match(app,/window\.addEventListener\('scroll',closeOwnerMenu/);
  assert.match(html,/id="batches-filter-feedback"/);
  assert.match(html,/id="lab-filter-feedback"/);
@@ -104,4 +104,11 @@ test('batch details RPC is explicitly allowlisted and retains owner authorizatio
  assert.match(auth,/ownerAuthorizedRpc\('alpha_v2_command_center_batch_details'\)/);
  assert.match(auth,/if\(!accessToken\)throw Error/);
  assert.match(app,/Batch registered/);
+});
+
+test('initial reveal waits for details and renders once before unlocking',()=>{
+ const refresh=app.slice(app.indexOf('async function refresh(animate=false)'),app.indexOf('async function loadBatchDetails('));
+ assert(refresh.indexOf('await loadBatchDetails(false)')<refresh.indexOf('render(live)'));
+ assert(refresh.indexOf('render(live)')<refresh.indexOf('setOwnerView(true)'));
+ assert.match(app,/filter\(card=>!card.parentElement.closest\(selector\)\)/);
 });
