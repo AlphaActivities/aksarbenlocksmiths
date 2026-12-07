@@ -43,10 +43,10 @@ test('a reviewed bounded AI anchor is an allowed quarantined task mode',()=>{
  assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
 });
 
-test('verified read only task may use approved verification-only plan without fabricating edits',()=>{
+test('isolated browser verification cannot release a real Batch 002 client assignment',()=>{
  const approved=fixture();
  approved.tasks[0].execution={mode:'verify-only',base,suite:'notification-healthy'};
- assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/cannot be completed by a verification-only browser fixture/);
 });
 test('reject verification plan with unapproved scenario',()=>{
  const approved=fixture();

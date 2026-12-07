@@ -23,8 +23,12 @@ export function requireBatch002ReleaseReady(manifest, approved) {
    const exact=approvedPatchForTask(approved,position);
    const bounded=approvedAnchorForTask(approved,position);
    const verification=validateVerificationOnlyPlan(approved,position);
-   if([exact,bounded,verification].filter(plan=>plan!==null).length!==1)
-     throw Error('Batch 002 requires exactly one independently reviewed execution plan per task');
+   // Browser-only fixtures cannot prove real iPhone push, registration or badge.
+   // They remain supplementary QA, not a completed real client assignment.
+   if(verification!==null)
+     throw Error('Batch 002 real client assignments cannot be completed by a verification-only browser fixture');
+   if([exact,bounded].filter(plan=>plan!==null).length!==1)
+     throw Error('Batch 002 requires exactly one independently reviewed client execution plan per task');
  }
  return true;
 }
