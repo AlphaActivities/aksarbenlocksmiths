@@ -1,0 +1,26 @@
+// Owner-only notification feed; no privileged key or client production access.
+import {ownerAuthorizedRpc} from './auth.mjs';
+export async function loadNotifications(){
+ const result=await ownerAuthorizedRpc('alpha_v2_command_center_list_notifications');
+ if(result.version!==1||!Array.isArray(result.notifications)||result.notifications.length>100)throw Error('Invalid notification feed');
+ return result.notifications.map(n=>({
+  id:String(n.id),title:String(n.title).slice(0,100),message:String(n.message).slice(0,300),
+  read:n.read===true,createdAt:String(n.createdAt)
+ }));
+}
+export async function markNotificationsRead(){
+ const result=await ownerAuthorizedRpc('alpha_v2_command_center_mark_notifications_read');
+ if(result.updated!==true)throw Error('Unable to mark notifications read');
+ return true;
+}
+export async function enableDeviceNotifications(){
+ if(!('Notification' in window))return 'Notifications are not supported in this browser.';
+ if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'Install the Command Center to your iPhone home screen and open it there to enable push.';
+ const permission=await Notification.requestPermission();
+ if(permission!=='granted')return 'Notification permission was not granted.';
+ const registration=await navigator.serviceWorker.ready;
+ // Registration is independent of permission. A real VAPID subscription must be
+ // added only after a server key, protected register endpoint and sender are configured.
+ if(!registration.pushManager)return 'Device notifications are not available here.';
+ return 'Permission granted. Push delivery requires protected device registration before alerts can arrive while the app is closed.';
+}
