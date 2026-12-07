@@ -3,7 +3,6 @@ import {assertAssignment011Candidate} from '../assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from '../approved-patch.mjs';
 import {approvedAnchorForTask,assertScopedAnchorCandidate} from '../approved-ai-anchor.mjs';
 import {validateIntake} from '../dynamic-intake.mjs';
-import {allowedPaths} from '../batch-001-executor.mjs';
 import {candidatePathsForTask,requireCandidatePaths} from '../batch002-path-policy.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
@@ -19,7 +18,7 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  const output={...files};
  for(const edit of proposal.edits){
   const source=output[edit.path];
-  if(typeof source!=='string'||source.indexOf(edit.before)<0||source.indexOf(edit.before)!==source.lastIndexOf(edit.before)||
+  if(!edit||typeof edit.before!=='string'||!edit.before||typeof source!=='string'||source.indexOf(edit.before)<0||source.indexOf(edit.before)!==source.lastIndexOf(edit.before)||
      typeof edit.after!=='string'||!edit.after.trim()||edit.after===edit.before)throw Error('Invalid scoped replacement');
   output[edit.path]=source.replace(edit.before,()=>edit.after);
  }
