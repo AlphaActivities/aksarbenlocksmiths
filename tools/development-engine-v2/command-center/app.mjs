@@ -2,6 +2,13 @@ import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCou
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
+function setOwnerView(unlocked){
+ document.body.classList.toggle('auth-locked',!unlocked);
+ $('auth-screen').hidden=unlocked;
+ $('protected-app').hidden=!unlocked;
+ $('owner-controls').hidden=!unlocked;
+ if(!unlocked)window.scrollTo(0,0);
+}
 function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
  ownerAllowed=false;
  $('draft-submit').disabled=true;
@@ -13,6 +20,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('mode-banner').textContent=reason;
  $('mode-banner').classList.remove('live');
  $('sync-state').textContent='Private status locked';
+ setOwnerView(false);
 }
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
@@ -92,14 +100,14 @@ async function refresh(){
   $('draft-refresh').disabled=false;
   $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
   render(live);
+  setOwnerView(true);
   await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
   // Never retain previously authenticated progress after a failed or revoked session.
   clearProtectedView('PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.');
   if(!authState().signedIn){
-    $('owner-login').hidden=false;
-    $('owner-controls').hidden=true;
+    setOwnerView(false);
   }
  }finally{button.disabled=false}
 }
@@ -126,16 +134,6 @@ async function loadDrafts(){
 }
 
 export function bootstrap(){
- $('signup-submit').addEventListener('click',async()=>{
-   const button=$('signup-submit'),feedback=$('login-feedback');
-   button.disabled=true;feedback.textContent='Requesting owner account…';
-   try{
-     await signupOwner($('login-email').value,$('login-password').value);
-     $('login-password').value='';
-     feedback.textContent='Registration requested. Verify the email message, then request owner approval before live login.';
-   }catch(error){feedback.textContent=error.message}
-   finally{button.disabled=false}
- });
  $('draft-form').addEventListener('submit',async event=>{
    event.preventDefault();
    const button=$('draft-submit'),feedback=$('draft-feedback');
@@ -162,20 +160,21 @@ export function bootstrap(){
      await loginOwner($('login-email').value,$('login-password').value);
      authEpoch++;
      $('login-password').value='';
-     $('owner-login').hidden=true;
-     $('owner-controls').hidden=false;
-     feedback.textContent='';
+     feedback.textContent='Checking owner authorization…';
      await refresh();
-   }catch(error){feedback.textContent=error.message;logoutOwner();clearProtectedView();$('owner-login').hidden=false;$('owner-controls').hidden=true}
+     if(!ownerAllowed)throw Error('Unable to verify owner authorization.');
+     feedback.textContent='';
+   }catch(error){logoutOwner();clearProtectedView();feedback.textContent=error.message}
    finally{button.disabled=false}
  });
  $('logout').addEventListener('click',()=>{
    authEpoch++;logoutOwner();clearProtectedView('Signed out. Sample status only.');
-   $('owner-login').hidden=false;$('owner-controls').hidden=true;
+   setOwnerView(false);
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('refresh').addEventListener('click',()=>void refresh());
  render(snapshot);
+ setOwnerView(false);
  // Wait for explicit owner login, never fetch live status anonymously.
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authState().signedIn)void refresh()});
  setInterval(()=>{if(!document.hidden&&authState().signedIn)void refresh()},30000);
