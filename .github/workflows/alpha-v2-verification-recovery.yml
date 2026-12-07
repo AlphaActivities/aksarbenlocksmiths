@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run verification contract tests
-        run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-request.test.mjs tools/development-engine-v2/trusted-runtime/verification-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
+        run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-request.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
       - name: Verify genuine independent GitHub evidence
         env:
           GH_TOKEN: ${{ github.token }}
