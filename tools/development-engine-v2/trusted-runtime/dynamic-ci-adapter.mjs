@@ -1,4 +1,4 @@
-import {allowedPaths} from '../batch-001-executor.mjs';
+import {requireCandidatePaths} from '../batch002-path-policy.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 import {validateIntake} from '../dynamic-intake.mjs';
 const sha=/^[a-f0-9]{40}$/;
@@ -6,7 +6,7 @@ export async function validateDynamicEnvelope(envelope,approved){
  validateIntake(approved,approved);
  const task=approved.tasks[envelope?.position-1];
  const entries=Object.entries(envelope?.files??{});
- if(envelope?.kind!=='alpha-v2-dynamic-test'||envelope.batchId!==approved.batchId||envelope.client!==approved.client||!Number.isInteger(envelope.position)||!task||!sha.test(envelope.base??'')||!entries.length||entries.some(([p,v])=>!allowedPaths.includes(p)||typeof v!=='string'||!v.trim()||v.length>64000)||envelope.digest!==await pilotCandidateDigest(envelope.files))throw Error('Invalid dynamic test envelope');
+ if(envelope?.kind!=='alpha-v2-dynamic-test'||envelope.batchId!==approved.batchId||envelope.client!==approved.client||!Number.isInteger(envelope.position)||!task||!sha.test(envelope.base??'')||!entries.length||entries.some(([p,v])=>typeof v!=='string'||!v.trim()||v.length>64000)||envelope.digest!==await pilotCandidateDigest(envelope.files))throw Error('Invalid dynamic test envelope');
  return envelope;
 }
 // The caller must retrieve the envelope and run from authenticated GitHub APIs.

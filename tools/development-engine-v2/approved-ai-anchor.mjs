@@ -1,4 +1,4 @@
-import {allowedPaths} from './batch-001-executor.mjs';
+import {requireCandidatePaths} from './batch002-path-policy.mjs';
 
 const sha=/^[a-f0-9]{40}$/;
 
@@ -11,10 +11,11 @@ export function approvedAnchorForTask(approved, position) {
  const plan=task.execution;
  if(plan===undefined||['approved-edits','scoped-ai-multi','verify-only'].includes(plan?.mode))return null;
  if(!plan||plan.mode!=='scoped-ai-anchor'||Object.keys(plan).sort().join(',')!=='anchor,base,maxReplacementChars,mode,path'||
-    !sha.test(plan.base??'')||!allowedPaths.includes(plan.path)||
+    !sha.test(plan.base??'')||
     typeof plan.anchor!=='string'||plan.anchor.length<12||plan.anchor.length>500||
     !Number.isInteger(plan.maxReplacementChars)||plan.maxReplacementChars<100||plan.maxReplacementChars>4000)
     throw Error('Unapproved scoped AI plan');
+ requireCandidatePaths(approved,position,[plan.path]);
  return plan;
 }
 

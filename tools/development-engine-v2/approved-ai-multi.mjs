@@ -1,12 +1,14 @@
-import {allowedPaths} from './batch-001-executor.mjs';
+import {requireCandidatePaths} from './batch002-path-policy.mjs';
 const sha=/^[a-f0-9]{40}$/;
-export function validateMultiPlan(plan){
+export function validateMultiPlan(plan,approved=null,position=null){
  if(!plan||plan.mode!=='scoped-ai-multi'||Object.keys(plan).sort().join(',')!=='base,mode,targets'||!sha.test(plan.base??'')||!Array.isArray(plan.targets)||plan.targets.length<1||plan.targets.length>4)throw Error('Invalid multi-file plan');
  const paths=new Set();
  for(const t of plan.targets){
- if(!t||Object.keys(t).sort().join(',')!=='anchor,maxReplacementChars,path'||!allowedPaths.includes(t.path)||paths.has(t.path)||typeof t.anchor!=='string'||t.anchor.length<12||t.anchor.length>500||!Number.isInteger(t.maxReplacementChars)||t.maxReplacementChars<100||t.maxReplacementChars>4000)throw Error('Invalid multi-file target');
+ if(!t||Object.keys(t).sort().join(',')!=='anchor,maxReplacementChars,path'||paths.has(t.path)||typeof t.anchor!=='string'||t.anchor.length<12||t.anchor.length>500||!Number.isInteger(t.maxReplacementChars)||t.maxReplacementChars<100||t.maxReplacementChars>4000)throw Error('Invalid multi-file target');
  paths.add(t.path);
  }
+ if(approved!==null)requireCandidatePaths(approved,position,plan.targets.map(t=>t.path));
+ else if(plan.targets.some(t=>!['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)))throw Error('Legacy multi-file target unavailable');
  return plan;
 }
 export function multiCandidate({plan,base,files,replacements}){
