@@ -13,7 +13,7 @@
     {
       "position": 1,
       "dependsOn": [],
-      "objective": "Replace only the entrance bell animation with Missy's exact gentle wobble timing. Preserve all existing styling, stationary badge, spinner and zero-count behavior. Return exact CSS replacement: .c1-launch-bell svg { flex: none; color: #e4c48d; }\n.c1-launch-bell-icon { position: relative; display: inline-flex; align-items: center; }\n.c1-launch-bell-icon svg { transform-origin: center top; -webkit-transform-origin: center top; animation: c1-bell-wobble 3.1s ease-in-out 1s infinite; }\n.c1-launch-bell-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; background-color: #a92f30; color: #fff; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }\n.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 16px; background-color: #17233a; color: #fff; padding: 4px 8px; font-size: 12px; white-space: nowrap; }\n@keyframes c1-bell-wobble { 0%, 3%, 37%, 100% { transform: rotate(0deg); } 8% { transform: rotate(-17deg); } 15% { transform: rotate(14deg); } 22% { transform: rotate(-10deg); } 29% { transform: rotate(6deg); } 34% { transform: rotate(-2deg); } }\n@media (prefers-reduced-motion: reduce) { .c1-launch-bell-icon svg { animation: none; } }",
+      "objective": "Replace only the exact bell animation rule with this CSS, preserving all other source byte for byte: .c1-launch-bell-icon svg { transform-origin: center top; -webkit-transform-origin: center top; animation: c1-bell-wobble 3.1s ease-in-out 1s infinite; }\n@keyframes c1-bell-wobble { 0%, 3%, 37%, 100% { transform: rotate(0deg); } 8% { transform: rotate(-17deg); } 15% { transform: rotate(14deg); } 22% { transform: rotate(-10deg); } 29% { transform: rotate(6deg); } 34% { transform: rotate(-2deg); } }",
       "acceptance": "Independent browser acceptance must verify the bell animation uses c1-bell-wobble, duration 3.1s, delay 1s, top-center pivot, bounded alternating angles -17 to 14 degrees, stationary badge, reduced motion, unchanged loading spinner, and hidden entire notification at zero count. Verify existing functional tests and 390/820/1440 widths before private staging only.",
       "execution": {
         "mode": "scoped-ai-multi",
@@ -21,8 +21,8 @@
         "targets": [
           {
             "path": "src/admin/admin.css",
-            "anchor": ".c1-launch-bell svg { flex: none; color: #e4c48d; }\n.c1-launch-bell-icon { position: relative; display: inline-flex; align-items: center; }\n.c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }\n.c1-launch-bell-count { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; background-color: #a92f30; color: #fff; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }\n.c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 16px; background-color: #17233a; color: #fff; padding: 4px 8px; font-size: 12px; white-space: nowrap; }\n@media (prefers-reduced-motion: reduce) { .c1-launch-bell-icon svg { animation: none; } }",
-            "maxReplacementChars": 1900
+            "anchor": ".c1-launch-bell-icon svg { animation: c1-spin 1.4s ease-in-out infinite; }",
+            "maxReplacementChars": 700
           }
         ]
       }
