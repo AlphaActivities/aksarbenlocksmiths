@@ -115,7 +115,7 @@ test('initial reveal waits for details and renders once before unlocking',()=>{
 
 test('status filters retain the visible metric group and scroll position',()=>{
  const filter=app.slice(app.indexOf('function focusAssignmentStatus('),app.indexOf('async function loadNotificationCenter('));
- assert.match(filter,/if\(\$\(scope\).hidden\)showTab\(scope\)/);
+ assert.match(filter,/if\(navigate&&\$\(scope\).hidden\)showTab\(scope\)/);
  assert.doesNotMatch(filter,/scrollIntoView|scrollTo/);
 });
 
@@ -124,3 +124,5 @@ test('expanded evidence and filter feedback are constrained to mobile width',()=
 test('overview blocked shortcut opens engineering status filter',()=>{assert.match(app,/metric\('Blocked',counts\.blocked,'blocked','engineering'\)/)});
 
 test('batch status sits beside title above full width metadata',()=>{assert.match(app,/escapeHtml\(batch.status\)\+'<\/span><\/div><p class="batch-subtitle">/)});
+
+test('filter selection survives refresh without navigation',()=>{assert.match(app,/activeStatusFilters\.set\(track,\{kind,selectedBatch\}\)/);assert.match(app,/focusAssignmentStatus\(filter.kind,track,filter.selectedBatch,false\)/);assert.match(css,/\.metric-action\[aria-pressed=true\]/)});
