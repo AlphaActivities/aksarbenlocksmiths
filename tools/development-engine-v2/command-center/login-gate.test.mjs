@@ -118,3 +118,5 @@ test('status filters retain the visible metric group and scroll position',()=>{
  assert.match(filter,/if\(\$\(scope\).hidden\)showTab\(scope\)/);
  assert.doesNotMatch(filter,/scrollIntoView|scrollTo/);
 });
+
+test('expanded evidence and filter feedback are constrained to mobile width',()=>{assert.match(css,/\.task-row-content>div\{flex:1 1 0%\}/);assert.match(css,/\.task-list\{grid-template-columns:minmax\(0,1fr\)\}/)});
