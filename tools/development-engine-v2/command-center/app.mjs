@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
 import {loadNotifications,markNotificationsRead,enableDeviceNotifications,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
@@ -26,7 +26,7 @@ function setOwnerView(unlocked){
  if(!unlocked)window.scrollTo(0,0);
 }
 function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
- ownerAllowed=false;
+ ownerAllowed=false;batchDetails=[];
  editingDraftId=null;draftRequestId=null;draftItems=[];
  $('draft-title').value='';$('draft-instructions').value='';
  $('draft-submit').textContent='Save private assignment draft';
@@ -51,21 +51,23 @@ const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
-let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[];
-function metric(label,value,kind){
- return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
+let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[],batchDetails=[];
+const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked:'Blocked'};
+function findDetails(id){return batchDetails.find(x=>x.id===id)}
+function taskRows(batch){return (batch?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.status==='blocked'?'<p class="task-reason">Reason: '+escapeHtml(t.reason||'No reason recorded')+'</p>':'')+'</div></div></div>').join('')}
+function metric(label,value,kind,track='delivery'){
+ return '<button type="button" class="metric metric-action" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
 }
 function batchView(batch){
- const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering';
- return '<article class="panel"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · Last updated '+escapeHtml(dateTime(batch.updatedAt))+(lab?' · Original receipt '+escapeHtml(batch.id):'')+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
- '<div class="progress-head"><span class="progress-title">Independently verified</span><span class="progress-percent">'+pc+'%</span></div>'+
+ const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering',details=findDetails(batch.id);
+ const start=details?.startedAt?'Started '+dateTime(details.startedAt):'Start not recorded';
+ const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
+ const summary=details?.summary||'Individual task details are not yet available for this batch.';
+ return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
+ '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
- '<div class="batch-counts">'+
- '<div class="batch-count">Verified<strong class="green">'+fmt(batch.verified)+'</strong></div>'+
- '<div class="batch-count">Running<strong>'+fmt(batch.running)+'</strong></div>'+
- '<div class="batch-count">Queued<strong>'+fmt(batch.queued)+'</strong></div>'+
- '<div class="batch-count">Blocked<strong class="red">'+fmt(batch.blocked)+'</strong></div>'+
- '</div></article>';
+ '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
+ '<details class="batch-details"><summary>View '+fmt(batch.total)+' assignment'+(batch.total===1?'':'s')+' and evidence</summary><div class="task-list">'+(snapshot.mode==='live'?(taskRows(details)||'<p class="fine">Detailed task records unavailable.</p>'):'<p class="fine">Example data only. Sign in to view evidence.</p>')+'</div></details></article>';
 }
 function clientView(client,compact=false){
  const stats=clientCounts(snapshot,client.id);
@@ -86,7 +88,7 @@ export function render(snapshotToShow=snapshot){
    supportCheck?'<p class="fine">Related standalone checkpoint: Assignment 011, '+(supportCheck.verified===supportCheck.total?'verified':'not verified')+'. This does not count as a completed Batch 002 task until its objectives are reconciled.</p>':''
  )+'</article>':'';
  $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard)||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
- $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified')+metric('Running',labCounts.running,'running')+metric('Queued',labCounts.queued,'queued')+metric('Blocked',labCounts.blocked,'blocked');
+ $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified','engineering')+metric('Running',labCounts.running,'running','engineering')+metric('Queued',labCounts.queued,'queued','engineering')+metric('Blocked',labCounts.blocked,'blocked','engineering');
  $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(a.id)-Number(b.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
  $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
@@ -119,7 +121,10 @@ function showTab(tab){
   else button.removeAttribute('aria-current');
  });
  closeOwnerMenu();
+ window.scrollTo({top:0,left:0,behavior:'instant'});
+ document.documentElement.scrollTop=0;
  const active=$(tab);active.classList.remove('panel-appear');void active.offsetWidth;active.classList.add('panel-appear');
+ active.querySelectorAll('.panel,.client-card,.metric').forEach((card,i)=>{card.style.setProperty('--stagger-index',Math.min(i,12));card.classList.remove('stagger-appear');void card.offsetWidth;card.classList.add('stagger-appear')});
 }
 export async function readProtectedStatus(fetchImpl=fetch){
  const url=new URL('./api/status',window.location.href);
@@ -149,6 +154,7 @@ async function refresh(){
   $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
   render(live);
   setOwnerView(true);
+  void loadBatchDetails();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
   await loadDrafts();
@@ -163,6 +169,29 @@ async function refresh(){
  }finally{button.disabled=false;button.classList.remove('refreshing')}
 }
 
+async function loadBatchDetails(){
+ if(!ownerAllowed)return;
+ const epoch=authEpoch;
+ try{
+  const details=await getOwnerBatchDetails();
+  if(!ownerAllowed||epoch!==authEpoch)return;
+  batchDetails=details;
+  render(snapshot);
+ }catch{if(epoch===authEpoch)batchDetails=[]}
+}
+function focusAssignmentStatus(kind,track,selectedBatch=null){
+ if(!Object.hasOwn(statusNames,kind))return;
+ showTab(track==='engineering'?'lab':'batches');
+ const cards=[...document.querySelectorAll((track==='engineering'?'#lab-list':'#batch-list')+' .batch-card')];
+ const applicable=selectedBatch?cards.filter(card=>card.dataset.batchId===selectedBatch):cards;
+ for(const card of cards){card.hidden=!applicable.includes(card)||!Number(card.querySelector('[data-status-filter="'+kind+'"] strong')?.textContent||0)}
+ for(const card of applicable.filter(c=>!c.hidden)){
+  const details=card.querySelector('.batch-details');if(details)details.open=true;
+  card.querySelectorAll('.task-row').forEach(row=>row.hidden=row.dataset.kind!==kind);
+ }
+ const shown=applicable.find(c=>!c.hidden);
+ if(shown)shown.scrollIntoView({block:'start',behavior:'smooth'});
+}
 async function loadNotificationCenter(){
  if(!ownerAllowed)return;
  const epoch=authEpoch;
@@ -294,6 +323,11 @@ export function bootstrap(){
  $('menu-backdrop').addEventListener('click',closeOwnerMenu);
  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOwnerMenu()});
  $('notification-toggle').addEventListener('click',()=>{closeOwnerMenu();showTab('notifications')});
+ document.addEventListener('click',event=>{
+  const el=event.target instanceof Element?event.target.closest('[data-status-filter]'):null;
+  if(!el||!ownerAllowed)return;
+  focusAssignmentStatus(el.dataset.statusFilter,el.dataset.track||batchTrack(el.dataset.batchFilter||'001'),el.dataset.batchFilter||null);
+ });
  $('notification-mark-read').addEventListener('click',async()=>{
   if(!ownerAllowed)return;
   try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
