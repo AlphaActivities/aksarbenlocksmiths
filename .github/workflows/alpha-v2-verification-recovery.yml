@@ -4,6 +4,7 @@ on:
     branches: [review/alpha-v2-verification-route]
 permissions:
   contents: read
+  actions: read
 jobs:
   verification:
     runs-on: ubuntu-24.04
@@ -17,6 +18,28 @@ jobs:
           node-version: '22'
       - name: Run verification contract tests
         run: node --test tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
+      - name: Verify genuine independent GitHub evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {verifiedRecoveryRunReader} from './tools/development-engine-v2/trusted-runtime/verification-github.mjs';
+          const request=async path=>{
+            const response=await fetch('https://api.github.com'+path,{
+              headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','User-Agent':'alpha-v2-verification-audit'},
+              redirect:'error'
+            });
+            if(!response.ok)throw Error('Authenticated GitHub evidence unavailable HTTP '+response.status);
+            return response.json();
+          };
+          const expected={batchId:'998',position:1,base:'d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4',suite:'notification-healthy'};
+          const proof=await verifiedRecoveryRunReader(request)(47814107875,expected);
+          assert.equal(proof.state,'passed');
+          assert.equal(proof.runId,47814107875);
+          assert.equal(proof.candidateBase,expected.base);
+          console.log('Authenticated prior run evidence verified, no new assignment authorized');
+          JS
       - uses: actions/checkout@v4
         with:
           ref: d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4
