@@ -11,6 +11,8 @@ test('preauth private dashboard is hidden in the HTML before JavaScript loads',(
  assert.match(html,/<div id="auth-screen"/);
  assert(html.indexOf('id="auth-screen"')<html.indexOf('id="protected-app"'));
  assert(!/<section id="owner-login"[^>]*hidden/.test(html));
+ assert.match(html,/id="auth-screen" class="auth-checking"/);
+ assert.match(html,/id="auth-loading"/);
 });
 test('locked login viewport cannot scroll and content is visually separated',()=>{
  assert.match(css,/body\.auth-locked\{[^}]*overflow:hidden/);
@@ -37,4 +39,17 @@ test('failed login never reveals the private dashboard',()=>{
  assert(login.indexOf('await refresh()')<login.indexOf('if(!ownerAllowed)throw'));
  assert(!login.includes("owner-login').hidden=true"));
  assert.match(login,/logoutOwner\(\);clearProtectedView\(\)/);
+});
+
+test('remembered session check hides login credentials form until resolved',()=>{
+ assert.match(css,/#auth-screen\.auth-checking #owner-login\{display:none!important\}/);
+ assert.match(app,/showAuthChecking\(\);\s*void restoreOwner\(\)/);
+ const restore=app.slice(app.indexOf('void restoreOwner().then'),app.indexOf('// Never display saved private records'));
+ assert.match(restore,/if\(!state\.signedIn\)\{showOwnerLogin\(\)/);
+ assert(restore.indexOf('await refresh()')<restore.indexOf('if(!ownerAllowed){showOwnerLogin()'));
+});
+test('sticky masthead spans viewport independent of padded shell',()=>{
+ assert.match(html,/<div id="protected-app" hidden>[\s\S]*?<header class="topbar">[\s\S]*?<\/header>\s*<div class="shell">/);
+ assert.match(css,/#protected-app>\.topbar\{width:100%;max-width:none/);
+ assert.match(css,/\.brand-title\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
 });
