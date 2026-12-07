@@ -118,6 +118,15 @@ export async function updateOwnerDraft({id,client,title,instructions},request=fe
 }
 
 export async function ownerAuthorizedRpc(name,payload={},request=fetch){return ownerDraftRpc(name,payload,request)}
+export async function ownerPushRequest(path,body={},request=fetch){
+ if(!accessToken)throw Error('Sign in required.');
+ if(Date.now()>=expiresAt)await refreshOwner(request);
+ const response=await request(URL+'/functions/v1/alpha-v2-push',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({action:path,...body}),cache:'no-store',redirect:'error'});
+ const data=await response.json().catch(()=>({error:'Push service returned an invalid response.'}));
+ if(!response.ok)throw Error(typeof data.error==='string'?data.error:'Push service unavailable.');
+ return data;
+}
+
 
 export async function getOwnerBatchDetails(){
  const data=await ownerAuthorizedRpc('alpha_v2_command_center_batch_details');
