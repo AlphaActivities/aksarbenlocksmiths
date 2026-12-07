@@ -20,10 +20,10 @@ test('green progress represents independently verified assignments, not blocked 
 });
 test('one batch supports only 300 tasks and a forged verified status is rejected',()=>{
  const b=SAMPLE.batches[0];
- assert.throws(()=>normalizedBatch({...b,total:900}),/Inconsistent/);
- assert.throws(()=>normalizedBatch({...b,status:'verified'}),/Unverified completion/);
- assert.throws(()=>normalizedBatch({...b,blocked:-1}),/Invalid/);
- assert.throws(()=>normalizedBatch({...b,verified:300,queued:0,running:0,blocked:0,updatedAt:'invalid'}),/timestamp/);
+ assert.throws(()=>normalizedBatch({...b,total:900},{demo:true}),/Inconsistent/);
+ assert.throws(()=>normalizedBatch({...b,status:'verified'},{demo:true}),/Unverified completion/);
+ assert.throws(()=>normalizedBatch({...b,blocked:-1},{demo:true}),/Invalid/);
+ assert.throws(()=>normalizedBatch({...b,verified:300,queued:0,running:0,blocked:0,updatedAt:'invalid'},{demo:true}),/timestamp/);
 });
 test('sample data cannot be mislabeled as authenticated live data',()=>{
  assert.throws(()=>normalizeSnapshot(SAMPLE),/mode mismatch/);
