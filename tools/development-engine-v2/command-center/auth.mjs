@@ -26,6 +26,7 @@ export async function fetchOwnerSnapshot(request=fetch){
  if(Date.now()>=expiresAt)await refreshOwner(request);
  const response=await request(URL+'/rest/v1/rpc/alpha_v2_command_center_status',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:'{}',cache:'no-store',redirect:'error'});
  if(response.status===401){logoutOwner();throw Error('Session expired. Sign in again.')}
+ if(response.status===403){logoutOwner();throw Error('Account is not authorized. Sign in again after owner access is approved.');}
  if(!response.ok)throw Error('Private batch status is unavailable.');
  const value=await response.json();
  if(value===null)throw Error('Account is not authorized as the Command Center owner.');
