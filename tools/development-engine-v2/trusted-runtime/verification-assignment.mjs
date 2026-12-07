@@ -12,7 +12,7 @@ export async function runVerificationAssignment({manifest,approved,position,queu
  if(!claim&&(!saved||saved.kind!=='verification-only'||saved.base!==task.execution.base))throw Error('Invalid recovered verification');
  let result;
  try{
- result=await verifyPinnedSource({approved,position,readSource:base=>run('source',()=>v.readSource(base)),accept:req=>claim?v.accept(req):saved.receipt,recheck:(id,req,receipt)=>run('recheck',()=>v.recheck(id,req,receipt))});
+ result=await verifyPinnedSource({approved,position,readSource:base=>run('source',()=>v.readSource(base)),accept:req=>claim?v.accept(req):saved.receipt,recheck:(id,req,receipt)=>v.recheck(id,req,receipt)});
  }catch(error){
  if(!claim)throw error;
  await run('blocked',()=>queue.finish(claim,{status:'blocked',evidence:JSON.stringify({kind:'verification-failed',message:String(error.message).slice(0,200)})}));
