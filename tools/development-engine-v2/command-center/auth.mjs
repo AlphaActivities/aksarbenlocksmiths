@@ -29,6 +29,6 @@ export async function fetchOwnerSnapshot(request=fetch){
  if(response.status===403){logoutOwner();throw Error('Account is not authorized. Sign in again after owner access is approved.');}
  if(!response.ok)throw Error('Private batch status is unavailable.');
  const value=await response.json();
- if(value===null)throw Error('Account is not authorized as the Command Center owner.');
+ if(value===null){logoutOwner();throw Error('Account is not authorized as the Command Center owner.');}
  return value;
 }
