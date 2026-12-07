@@ -46,3 +46,17 @@ export function checkMikeBellWobble(replacements){
   throw Error('Mike bell wobble contract requires bounded alternating movement');
  return true;
 }
+
+export function checkMikeBellTextRefinement(replacements){
+ const css=replacements?.['src/admin/admin.css'];
+ if(typeof css!=='string')throw Error('Mike notification refinement CSS missing');
+ const rule=/\.c1-launch-bell-message\s*\{([^}]*)\}/i.exec(css)?.[1]??'';
+ if(!/\bborder\s*:\s*0(?:px)?\s*;/i.test(rule)||
+    !/\bborder-radius\s*:\s*0(?:px)?\s*;/i.test(rule)||
+    !/\bbackground\s*:\s*transparent\s*;/i.test(rule)||
+    !/\bmargin-left\s*:\s*8px\s*;/i.test(rule)||
+    !/\bfont-size\s*:\s*16px\s*;/i.test(rule)||
+    !/\bwhite-space\s*:\s*nowrap\s*;/i.test(rule))
+   throw Error('Mike bare notification contract missing larger type, transparent text, zero border, or breathing room');
+ return true;
+}
