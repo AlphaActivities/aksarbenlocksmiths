@@ -16,6 +16,9 @@ test('compiled private Worker serves only its exact protected hostname and only 
  assert.equal(script.status,200);
  assert.match(await script.text(),/createOwnerDraft/);
  assert.match(script.headers.get('content-type'),/javascript/);
+ const haptic=await worker.fetch(new Request(origin+'/haptics.mjs'));
+ assert.equal(haptic.status,200);
+ assert.match(await haptic.text(),/wireTactileFeedback/);
  const privateApi=await worker.fetch(new Request(origin+'/api/status'));
  assert.equal(privateApi.status,404);
  const unexpected=await worker.fetch(new Request(origin+'/not-a-file'));
