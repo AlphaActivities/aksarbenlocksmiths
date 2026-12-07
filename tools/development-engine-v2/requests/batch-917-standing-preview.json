@@ -1,0 +1,31 @@
+{
+  "batchId": "917",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "dependsOn": [],
+      "objective": "Keep Mike's gold wiggling bell and red count badge exactly as they are. Remove ONLY the outlined rounded text capsule, enlarge notification text to 16px and give the message 8px additional left margin so the centered bell and text are comfortably separated. Return JSON with only src/admin/admin.css and EXACT CSS replacement of the one supplied anchor: .c1-launch-bell-message { border: 0; border-radius: 0; background: transparent; color: #fff; padding: 0; margin-left: 8px; font-size: 16px; line-height: 1.3; font-weight: 500; white-space: nowrap; }",
+      "acceptance": "Authenticated independent browser at widths 390, 820, 1440 must prove 16px text, transparent background, zero border and radius, at least 14px visible gap from bell, centered alignment, no overflow, gold bell and red count badge, original 3.1 second bounded wobble with 1 second delay, untouched separate loading spinner and zero count hides entire bell and text. No production modifications or added spending.",
+      "execution": {
+        "mode": "scoped-ai-multi",
+        "base": "2a65702b67f8bc79b712f7835bc94f3fa55f26cd",
+        "targets": [
+          {
+            "path": "src/admin/admin.css",
+            "anchor": ".c1-launch-bell-message { border: 1px solid #e4c48d; border-radius: 16px; background-color: #17233a; color: #fff; padding: 4px 8px; font-size: 12px; white-space: nowrap; }",
+            "maxReplacementChars": 700
+          }
+        ]
+      }
+    }
+  ]
+}
