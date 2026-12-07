@@ -3,8 +3,8 @@
 // independent GitHub Actions run of the approved test workflow.
 const SHA=/^[a-f0-9]{40}$/;
 const SUITES=new Set(['notification-healthy','notification-pending-worker','notification-denied','notification-unsupported','notification-push-disabled']);
-const WORKFLOW='.github/workflows/alpha-v2-verification-recovery.yml';
-const BRANCH='review/alpha-v2-verification-route';
+const WORKFLOW='.github/workflows/alpha-v2-verification-acceptance.yml';
+const BRANCH='dev/development-engine-v2-results';
 const REPO='AlphaActivities/aksarbenlocksmiths';
 
 export async function verifyPinnedSource({approved,position,readSource,accept,recheck}) {
@@ -15,11 +15,14 @@ export async function verifyPinnedSource({approved,position,readSource,accept,re
  if(source?.sha!==plan.base)throw Error('Source mismatch');
  const request={batchId:approved.batchId,position,base:plan.base,suite:plan.suite};
  const receipt=await accept(request);
- if(!receipt||receipt.state!=='passed'||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||Object.keys(request).some(k=>receipt[k]!==request[k]))throw Error('Acceptance mismatch');
- const proof=await recheck(receipt.runId,request);
+ if(!receipt||receipt.state!=='passed'||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||
+    !SHA.test(receipt.sha??'')||!/^[a-f0-9]{32}$/.test(receipt.nonce??'')||
+    Object.keys(request).some(k=>receipt[k]!==request[k]))throw Error('Acceptance mismatch');
+ const proof=await recheck(receipt.runId,request,receipt);
  if(!proof||proof.state!=='passed'||proof.runId!==receipt.runId||Object.keys(request).some(k=>proof[k]!==request[k])||
     proof.repository!==REPO||proof.branch!==BRANCH||proof.workflow!==WORKFLOW||
-    !SHA.test(proof.headSha??'')||proof.event!=='push'||proof.conclusion!=='success'||
+    proof.headSha!==receipt.sha||proof.sha!==receipt.sha||proof.nonce!==receipt.nonce||
+    proof.event!=='push'||proof.conclusion!=='success'||
     proof.status!=='completed'||proof.candidateBase!==plan.base||
     !Array.isArray(proof.passedSuites)||!proof.passedSuites.includes(plan.suite)||
     !Array.isArray(proof.widths)||JSON.stringify(proof.widths)!=='[390,820,1440]')
