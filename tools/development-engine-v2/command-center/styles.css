@@ -174,3 +174,5 @@ body.auth-locked #protected-app{display:none!important}
 #lab-metrics + .filter-feedback:not([hidden]){margin-block-start:20px}
 
 .batch-card>.batch-subtitle{margin-top:14px}.chip[data-status=verified]{color:#75e6b3;background:#204b3d}.chip[data-status=blocked]{color:#ff929b;background:#512b38}.chip[data-status=running]{color:var(--gold);background:#50432d}.chip[data-status=queued]{color:#a9c9f4;background:#263e5d}
+
+.metric-action[aria-pressed=true]{border-color:#9bb2d8;background:#22324c}
