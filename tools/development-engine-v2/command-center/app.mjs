@@ -1,6 +1,14 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState} from './auth.mjs';
 const $=id=>document.getElementById(id);
+const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
+function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
+ currentMode='demo';
+ render(demoSnapshot());
+ $('mode-banner').textContent=reason;
+ $('mode-banner').classList.remove('live');
+ $('sync-state').textContent='Private status locked';
+}
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
@@ -77,11 +85,7 @@ async function refresh(){
  }catch{
   if(startedEpoch!==authEpoch)return;
   // Never retain previously authenticated progress after a failed or revoked session.
-  currentMode='demo';
-  render(normalizeSnapshot(SAMPLE,{demo:true}));
-  $('mode-banner').textContent='PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.';
-  $('mode-banner').classList.remove('live');
-  $('sync-state').textContent='Private status unavailable';
+  clearProtectedView('PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.');
   if(!authState().signedIn){
     $('owner-login').hidden=false;
     $('owner-controls').hidden=true;
@@ -105,9 +109,8 @@ export function bootstrap(){
    finally{button.disabled=false}
  });
  $('logout').addEventListener('click',()=>{
-   authEpoch++;logoutOwner();currentMode='demo';render(normalizeSnapshot(SAMPLE,{demo:true}));
+   authEpoch++;logoutOwner();clearProtectedView('Signed out. Sample status only.');
    $('owner-login').hidden=false;$('owner-controls').hidden=true;
-   $('mode-banner').textContent='Signed out. Sample status only.';
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
  $('refresh').addEventListener('click',()=>void refresh());
