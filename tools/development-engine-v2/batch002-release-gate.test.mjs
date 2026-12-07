@@ -7,12 +7,12 @@ function fixture(){
  tasks:Array.from({length:10},(_,i)=>({
  position:i+1,assignmentId:String(i+11).padStart(3,'0'),objective:'Synthetic test objective '+(i+1),
  acceptance:'Synthetic independent acceptance '+(i+1),dependsOn:i?[i]:[],
- execution:{mode:'approved-edits',base,edits:[{path,before:'old unique anchor '+(i+1),after:'replacement '+(i+1)}]}
+ execution:{mode:'approved-edits',base,edits:[{path:i===2?'public/admin/sw.js':i===3?'src/admin/api.ts':i===4?'src/admin/api.ts':i===5?'src/admin/Settings.tsx':i===7?'src/admin/Settings.tsx':i===8?'src/admin/Settings.tsx':i===9?'src/admin/Settings.tsx':path,before:'old unique anchor '+(i+1),after:'replacement '+(i+1)}]}
  }))};
 }
-test('complete, ordered, reviewed ten task manifest passes release preflight',()=>{
+test('reject purported full batch approval while audit tasks lack independent evidence-only mode',()=>{
  const approved=fixture();
- assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/scope/);
 });
 test('first task must have authoritative 011 identifier',()=>{
  const approved=fixture();approved.tasks[0].assignmentId='999';
@@ -38,9 +38,9 @@ test('caller cannot silently change assignment ID',()=>{
  incoming.tasks[1].assignmentId='999';
  assert.throws(()=>requireBatch002ReleaseReady(incoming,approved));
 });
-test('a reviewed bounded AI anchor is an allowed quarantined task mode',()=>{
+test('a bounded AI anchor remains constrained to its specific numbered task file',()=>{
  const approved=fixture();approved.tasks[2].execution={mode:'scoped-ai-anchor',base,path,anchor:'const registration = await navigator.serviceWorker.ready;',maxReplacementChars:500};
- assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/scope/);
 });
 
 test('isolated browser verification cannot release a real Batch 002 client assignment',()=>{
