@@ -1,0 +1,62 @@
+name: Alpha V2 verification only acceptance
+on:
+  push:
+    branches: [dev/development-engine-v2-results]
+    paths:
+      - tools/development-engine-v2/qa/verification-request.json
+permissions:
+  contents: read
+jobs:
+  verification:
+    if: github.ref == 'refs/heads/dev/development-engine-v2-results'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6005407ab2d7654dc47d6643742bf03a7c80bed7
+          path: .verifier
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .request
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: e52cceec3e2fc73ba2ac780f6c55d8171d00c136
+          path: .functional
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authorize independently registered verification request
+        id: approval
+        env:
+          ALPHA_APPROVAL_PUBLIC_KEY: ${{ vars.ALPHA_PERMANENT_APPROVAL_PUBLIC_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .verifier/tools/development-engine-v2/browser-registered-verification.mjs .request/tools/development-engine-v2/qa/verification-request.json .functional
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.approval.outputs.base }}
+          path: .candidate
+          persist-credentials: false
+      - name: Install isolated browser dependencies
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build pinned isolated preview
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Run approved notification scenario
+        run: |
+          mkdir -p .candidate/scripts
+          cp .verifier/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          ALPHA_NOTIFICATION_SCENARIO="${{ steps.approval.outputs.scenario }}" node .verifier/tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9

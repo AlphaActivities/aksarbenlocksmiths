@@ -1,0 +1,73 @@
+name: Alpha V2 isolated verification recovery
+on:
+  push:
+    branches: [review/alpha-v2-verification-route]
+    paths:
+      - '**'
+      - '!**/*.md'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run verification contract tests
+        run: node --test tools/development-engine-v2/batch002-path-policy.test.mjs tools/development-engine-v2/approved-patch.test.mjs tools/development-engine-v2/approved-ai-anchor.test.mjs tools/development-engine-v2/approved-ai-multi.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-ci-adapter.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-acceptance-transport.test.mjs tools/development-engine-v2/trusted-runtime/batch002-audit-assignment.test.mjs tools/development-engine-v2/batch002-release-gate.test.mjs tools/development-engine-v2/browser-registered-verification.test.mjs tools/development-engine-v2/trusted-runtime/verification-only.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-request.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-publisher.test.mjs tools/development-engine-v2/trusted-runtime/verification-acceptance-loop.test.mjs tools/development-engine-v2/trusted-runtime/verification-fresh-live.test.mjs tools/development-engine-v2/trusted-runtime/verification-github.test.mjs tools/development-engine-v2/trusted-runtime/verification-assignment.test.mjs tools/development-engine-v2/trusted-runtime/dynamic-assignment.test.mjs
+      - name: Check trusted verification runtime syntax
+        run: |
+          node --check tools/development-engine-v2/trusted-runtime/verification-fresh-live.mjs
+          node --check tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+      - name: Verify genuine independent GitHub evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {verifiedRecoveryRunReader} from './tools/development-engine-v2/trusted-runtime/verification-github.mjs';
+          const request=async path=>{
+            const response=await fetch('https://api.github.com'+path,{
+              headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','User-Agent':'alpha-v2-verification-audit'},
+              redirect:'error'
+            });
+            if(!response.ok)throw Error('Authenticated GitHub evidence unavailable HTTP '+response.status);
+            return response.json();
+          };
+          const expected={batchId:'998',position:1,base:'d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4',suite:'notification-healthy'};
+          const proof=await verifiedRecoveryRunReader(request)(47814107875,expected);
+          assert.equal(proof.state,'passed');
+          assert.equal(proof.runId,47814107875);
+          assert.equal(proof.candidateBase,expected.base);
+          console.log('Authenticated prior run evidence verified, no new assignment authorized');
+          JS
+      - uses: actions/checkout@v4
+        with:
+          ref: d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4
+          path: .candidate
+          persist-credentials: false
+      - name: Install isolated browser dependencies
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build existing preview source
+        run: |
+          cd .candidate
+          npm exec --no -- tsc -p tsconfig.crm.json
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Run recovered acceptance without application publication
+        run: |
+          mkdir -p .candidate/scripts
+          cp scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          for scenario in healthy pending-worker denied unsupported push-disabled; do
+            ALPHA_NOTIFICATION_SCENARIO="$scenario" node tools/development-engine-v2/assignment011-repair-acceptance.mjs .candidate 9
+          done

@@ -1,21 +1,31 @@
-import {assertMultiCandidate} from '../approved-ai-multi.mjs';
+import {assertMultiCandidate,validateMultiPlan} from '../approved-ai-multi.mjs';
 import {assertAssignment011Candidate} from '../assignment011-scope.mjs';
 import {approvedPatchForTask, assertApprovedPatchCandidate} from '../approved-patch.mjs';
 import {approvedAnchorForTask,assertScopedAnchorCandidate} from '../approved-ai-anchor.mjs';
 import {validateIntake} from '../dynamic-intake.mjs';
-import {applyProposal,allowedPaths} from '../batch-001-executor.mjs';
+import {candidatePathsForTask,requireCandidatePaths} from '../batch002-path-policy.mjs';
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 // Candidate-only execution. No publication or staging authority in this component.
 export async function executeDynamicCandidate({manifest,approved,position,base,files,ports}){
  validateIntake(manifest,approved);
  const task=approved.tasks[position-1];
+ const authorizedPaths=candidatePathsForTask(approved,position);
  if(!Number.isInteger(position)||!task||!sha(base))throw Error('Invalid assignment');
- const proposal=await ports.propose({objective:task.objective,acceptance:task.acceptance,base,files:Object.fromEntries(allowedPaths.filter(p=>Object.hasOwn(files,p)&&typeof files[p]==='string').map(p=>[p,files[p]]))});
- const output=applyProposal(files,proposal,base);
+ const proposal=await ports.propose({objective:task.objective,acceptance:task.acceptance,base,files:Object.fromEntries(authorizedPaths.filter(p=>Object.hasOwn(files,p)&&typeof files[p]==='string').map(p=>[p,files[p]]))});
+ if(proposal?.base!==base||!Array.isArray(proposal.edits)||proposal.edits.length<1||proposal.edits.length>8)throw Error('Invalid scoped proposal');
+ requireCandidatePaths(approved,position,proposal.edits.map(edit=>edit?.path));
+ const output={...files};
+ for(const edit of proposal.edits){
+  const source=output[edit.path];
+  if(!edit||typeof edit.before!=='string'||!edit.before||typeof source!=='string'||source.indexOf(edit.before)<0||source.indexOf(edit.before)!==source.lastIndexOf(edit.before)||
+     typeof edit.after!=='string'||!edit.after.trim()||edit.after===edit.before)throw Error('Invalid scoped replacement');
+  output[edit.path]=source.replace(edit.before,()=>edit.after);
+ }
  const candidate=Object.fromEntries(Object.entries(output).filter(([p,v])=>v!==files[p]));
- if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!allowedPaths.includes(p)))throw Error('Candidate scope rejected');
+ if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!authorizedPaths.includes(p)))throw Error('Candidate scope rejected');
  if(task.execution?.mode==='scoped-ai-multi'){
+ validateMultiPlan(task.execution,approved,position);
  assertMultiCandidate({plan:task.execution,base,files,candidate});
  }else if(approvedPatchForTask(approved,position)){
  assertApprovedPatchCandidate({approved,position,base,files,candidate});

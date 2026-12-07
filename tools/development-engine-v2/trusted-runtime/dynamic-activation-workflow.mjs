@@ -1,4 +1,5 @@
 import {validateMultiPlan} from '../approved-ai-multi.mjs';
+import {candidatePathsForTask} from '../batch002-path-policy.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
 import {approvedStandingManifest} from './standing-preview-live.mjs';
 import { Buffer } from 'node:buffer';
@@ -51,19 +52,26 @@ async function approvalFor(env,id,standingSubmitted=null) {
     manifest=await approvedStandingManifest({manifest:standingSubmitted,publicKey:env.ALPHA_V2_STANDING_PUBLIC_KEY});
   }
   for (const task of manifest.tasks) {
-    if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution);
-    else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
+    if (task.execution?.mode === 'scoped-ai-multi') validateMultiPlan(task.execution,manifest,task.position);
+    else if (manifest.batchId==='002' && task.execution?.mode==='independent-audit') {
+      if(!validateBatch002AuditPlan(manifest,task.position))throw Error('Registered Batch 002 independent audit plan invalid');
+    }
+    else if (!approvedPatchForTask(manifest,task.position) && !approvedAnchorForTask(manifest,task.position) && !validateVerificationOnlyPlan(manifest,task.position)) throw Error('Registered batch requires explicit execution plan');
   }
   return manifest;
 }
 import { validateIntake } from '../dynamic-intake.mjs';
 import {approvedPatchForTask,approvedPatchProposal} from '../approved-patch.mjs';
 import {approvedAnchorForTask} from '../approved-ai-anchor.mjs';
+import {validateVerificationOnlyPlan} from '../verification-only-plan.mjs';
 import {requireBatch002ReleaseReady} from '../batch002-release-gate.mjs';
+import {validateBatch002AuditPlan} from '../batch002-audit-evidence.mjs';
 import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
+import {scopedFreshVerification} from './verification-fresh-live.mjs';
+import {awaitFreshVerification,recheckFreshVerification} from './verification-acceptance-loop.mjs';
 import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
 import {publishStandingStaging} from './standing-staging.mjs';
 import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
@@ -82,7 +90,7 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
   async readSource(batchId,position,standingSubmitted=null) {
     const approved=await approvalFor(this.env,batchId,standingSubmitted);
     const execution=approved.tasks[position-1]?.execution;
-    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
+    const plan=execution?.mode==='scoped-ai-multi'?validateMultiPlan(execution,approved,position):approvedPatchForTask(approved,position)??approvedAnchorForTask(approved,position);
     const sourceBase=plan?.base??(['902','903'].includes(batchId)?'8933908a8e6e7e72982985b4efb07d1fb1842eaf':base);
     const sourcePaths=plan?.targets?plan.targets.map(t=>t.path):plan?.edits?[...new Set(plan.edits.map(edit=>edit.path))]:plan?.path?[plan.path]:[path];
     return withMikeGitHubInstallation(this.env, async request => {
@@ -94,6 +102,22 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
       }
       return {sha:sourceBase,files};
     });
+  }
+
+  async verificationSource(batchId,position) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification source not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).source(position);
+  }
+  async verificationSubmit(batchId,position) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification submission not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).submit(position);
+  }
+  async verificationPoll(batchId,position,submission) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification polling not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).poll(submission);
   }
 
   async submit(envelope,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId,standingSubmitted), reviewed).submit(envelope); }
@@ -172,6 +196,25 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
+        audit:task.execution?.mode==='independent-audit'?{
+          // No trusted audit adapter is installed yet. Fail closed rather than
+          // substituting browser simulations or an unsigned caller receipt.
+          readReceipt:async()=>{throw Error('Protected independent audit reader not configured')},
+          readEvidence:async()=>{throw Error('Protected independent audit evidence reader not configured')},
+          readApproval:async()=>{throw Error('Protected independent audit signature reader not configured')}
+        }:undefined,
+        verification:task.execution?.mode==='verify-only'?{
+          readSource:()=>git.verificationSource(manifest.batchId,position),
+          accept:()=>awaitFreshVerification({
+            approved,position,step,
+            submit:()=>git.verificationSubmit(manifest.batchId,position),
+            poll:submission=>git.verificationPoll(manifest.batchId,position,submission)
+          }),
+          recheck:async(runId,request,receipt)=>recheckFreshVerification({
+            approved,position,step,receipt,
+            poll:submission=>git.verificationPoll(manifest.batchId,position,submission)
+          })
+        }:undefined,
         readDevelopment: () => git.readSource(manifest.batchId,position,manifest),
         propose: ({ base, files }) => {
           if(task.execution?.mode==='scoped-ai-multi') return proposeScopedMulti({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
@@ -179,6 +222,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
           if (approvedAnchorForTask(approved,position)) return proposeScopedAnchor({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
           if (manifest.batchId === '011') return proposeAssignment011({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
           if (manifest.batchId === '901') return proposeSmokeComment({ ai: this.env.AI, freePlanConfirmed: this.env.WORKERS_FREE_CONFIRMED === '1', base, files });
+          if(manifest.batchId==='002')throw Error('Batch 002 requires an independently approved proposal, never a synthetic fallback');
           const source = files[path];
           // Use a short unique anchor to stay within the shared proposal limits.
           const tail = source.slice(-256);
