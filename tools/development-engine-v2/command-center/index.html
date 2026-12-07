@@ -45,17 +45,18 @@
     <button type="button" id="refresh" class="icon-button" aria-label="Refresh status" title="Refresh status">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.35 5.65M20 4v7h-7"/></svg>
     </button>
+  <button type="button" id="menu-toggle" class="icon-button" aria-label="Open navigation" aria-expanded="false" aria-controls="owner-menu">☰</button>
   </header>
   <main id="main">
-    <div id="mode-banner" class="notice" role="status">Authenticated owner status.</div>
-    <div id="owner-controls" hidden><button id="logout" type="button" class="logout-button">Sign out</button></div>
+    <div id="mode-banner" hidden role="status">Authenticated owner status.</div>
+    
     <section class="hero">
       <p class="eyebrow">DEVELOPMENT OPERATIONS</p>
       <h1>Every improvement.<br><span>Accounted for.</span></h1>
       <p class="hero-copy">Follow your assignments from intake to independent verification, private preview, and final receipt.</p>
       <div class="hero-foot"><span class="pulse-dot" aria-hidden="true"></span><span id="sync-state">Read only status</span><span class="separator" aria-hidden="true">·</span><span id="updated-at">No live data yet</span></div>
     </section>
-    <nav class="tabs" aria-label="Command Center views">
+    <nav id="owner-menu" class="tabs owner-menu" hidden aria-label="Command Center views"><div class="menu-owner">Signed in as Josh<br><small>Agency Owner</small></div><div id="owner-controls" hidden><button id="logout" type="button" class="logout-button">Sign out</button></div>
       <button type="button" data-tab="overview" aria-current="page">Overview</button>
       <button type="button" data-tab="batches">Delivery</button>
       <button type="button" data-tab="lab">Engineering Lab</button>
@@ -111,15 +112,10 @@
         <p class="fine">Normal ChatGPT links may still open in ChatGPT's in-app browser. iOS does not promise automatic switching into an installed PWA.</p>
       </div>
       <div class="panel"><h3>Security and accuracy</h3><p>Only a protected, authenticated status API may serve live batch information. This app never stores database passwords or production credentials. No execution actions are exposed here.</p><p class="fine">Private business data is not displayed. Installed app files can work offline, but actual status requires a connection.</p></div>
-      <div class="panel">
-        <h3>Tactile interaction feedback</h3>
-        <label class="settings-switch"><span>Enable tactile navigation feedback<span class="fine settings-subtext">Uses short vibration where supported. On compatible iPhones, genuine direct taps on navigation may use native switch feedback. iOS does not support navigator.vibrate, so physical feedback cannot be guaranteed.</span></span><input id="tactile-enabled" type="checkbox" checked></label>
-        <p id="haptic-status" class="fine" role="status">Physical device testing required to verify haptics.</p>
-      </div>
-      <div class="panel"><h3>Automatic refresh</h3><p id="refresh-detail">Status refreshes while the app is open and visible. Reopen the app to check new progress.</p></div>
+
     </section>
   </main>
-  <footer class="footer"><span>ALPHA SYSTEMS AGENCY</span><span>Private execution, independently verified</span></footer>
+  <footer class="footer"><div><strong>ALPHA SYSTEMS AGENCY</strong><p>Command Center V2</p></div><div>Private development operations<p>© 2026 Alpha Systems Agency</p></div></footer>
 </div>
 </div>
 </body>
