@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loginOwner,logoutOwner,authState,fetchOwnerSnapshot,signupOwner,createOwnerDraft,listOwnerDrafts,updateOwnerDraft,getEngineeringFailureDetails} from './auth.mjs';
+import {loginOwner,logoutOwner,authState,restoreOwner,fetchOwnerSnapshot,signupOwner,createOwnerDraft,listOwnerDrafts,updateOwnerDraft,getEngineeringFailureDetails} from './auth.mjs';
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
 test('explicit login uses Supabase Auth only, does not encode password in URL',async()=>{
  const captured=[];
@@ -96,4 +96,27 @@ test('owner-only diagnostic feed maps original failed engineering receipts to 80
  assert.equal(details[0].testId,'8011');
  await assert.rejects(()=>getEngineeringFailureDetails(async()=>response({version:1,failures:[{testId:'8111',originalId:'911',reason:'wrong',status:'blocked'}]})),/Untrusted engineering failure record/);
  logoutOwner();
+});
+
+test('remembered session rotates on reopen and explicit sign out clears device',async()=>{
+ const records=new Map();
+ globalThis.localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)};
+ await loginOwner('owner@example.com','temporary-test-password',async()=>response({access_token:'first',refresh_token:'rotate-one',expires_in:3600}));
+ assert(records.size===1);
+ const stored=JSON.stringify([...records.values()]);
+ assert(!stored.includes('temporary-test-password'));
+ assert(!stored.includes('first'));
+ logoutOwner();
+ assert.equal(records.size,0);
+ records.set('alpha-v2-owner-session-v1',JSON.stringify({refresh_token:'rotate-one',expires_at:0}));
+ const restored=await restoreOwner(async(url,options)=>{
+  assert(url.endsWith('/auth/v1/token?grant_type=refresh_token'));
+  assert.equal(JSON.parse(options.body).refresh_token,'rotate-one');
+  return response({access_token:'second',refresh_token:'rotate-two',expires_in:3600});
+ });
+ assert.equal(restored.signedIn,true);
+ assert([...records.values()][0].includes('rotate-two'));
+ logoutOwner();
+ assert.equal(records.size,0);
+ delete globalThis.localStorage;
 });
