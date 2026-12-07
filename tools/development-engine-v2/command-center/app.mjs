@@ -60,7 +60,7 @@ function metric(label,value,kind,track='delivery'){
 }
 function batchView(batch){
  const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering',details=findDetails(batch.id);
- const start=details?.startedAt?'Started '+dateTime(details.startedAt):'Start not recorded';
+ const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
  const summary=details?.summary||'Individual task details are not yet available for this batch.';
  return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p></div><span class="chip">'+escapeHtml(batch.status)+'</span></div>'+
