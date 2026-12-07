@@ -30,12 +30,12 @@ export function notificationReadiness(){
 export async function enableDeviceNotifications(){
  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return 'This device does not support Home Screen Web Push.';
  if(!isInstalled())return 'Open Alpha V2 from its iPhone Home Screen icon to enable push.';
- // Fetch configuration before prompting; requestPermission stays inside the user click.
- const config=await ownerPushRequest('config');
- if(!/^[A-Za-z0-9_-]{86,88}$/.test(config.publicKey||''))throw Error('Private push sender is not configured. No iPhone permission was requested.');
+ // Request iOS permission directly from the user gesture, before any network await.
  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
  if(permission==='denied')return 'Notifications are denied. Check iPhone Settings, Notifications, Alpha V2.';
  if(permission!=='granted')return 'Notification permission was not granted. Try again from the installed Home Screen app.';
+ const config=await ownerPushRequest('config');
+ if(!/^[A-Za-z0-9_-]{86,88}$/.test(config.publicKey||''))throw Error('Private push sender configuration unavailable. Please retry.');
  const registration=await navigator.serviceWorker.ready;
  const existing=await registration.pushManager.getSubscription();
  const subscription=existing||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(config.publicKey)});
