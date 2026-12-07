@@ -1,8 +1,8 @@
 // Static shell only. Never cache authenticated API responses, credentials or task data.
-const CACHE='alpha-v2-command-center-static-v20';
+const CACHE='alpha-v2-command-center-static-v21';
 const STATIC=['./','./index.html','./styles.css','./app.mjs','./model.mjs','./auth.mjs','./haptics.mjs','./notifications.mjs','./icon.svg','./manifest.webmanifest'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC))));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('alpha-v2-command-center-static-')&&k!==CACHE).map(k=>caches.delete(k))))));
+self.addEventListener('install',event=>event.waitUntil(Promise.all([self.skipWaiting(),caches.open(CACHE).then(cache=>cache.addAll(STATIC))])));
+self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('alpha-v2-command-center-static-')&&k!==CACHE).map(k=>caches.delete(k))))])));
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||request.destination===''&&new URL(request.url).pathname.includes('/api/'))return;
