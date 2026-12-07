@@ -23,3 +23,14 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run check:crm
+      - name: Install browser acceptance tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Build private authenticated browser fixture
+        run: |
+          cd preview/cloudflare
+          node prepare.mjs
+      - name: Verify real menu UI across three viewport widths
+        run: node tools/development-engine-v2/batch002-luxury-browser-acceptance.mjs .
