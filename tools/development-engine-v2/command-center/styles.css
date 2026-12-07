@@ -167,3 +167,5 @@ body.auth-locked #protected-app{display:none!important}
 /* Contain expanded assignment evidence within the existing mobile shell. */
 #batch-list,#lab-list,.batch-card,.batch-details,.task-list,.task-row,.task-row-content,.task-row-content>div,.filter-feedback,.filter-feedback>span{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 .task-row-content>div{flex:1 1 0%}.task-number,.filter-feedback button{flex-shrink:0}.task-list{grid-template-columns:minmax(0,1fr)}
+
+.batch-card .batch-head{align-items:flex-start}.batch-card .batch-head>div{min-width:0}.batch-card .batch-head>.chip{flex-shrink:0}.batch-card>.batch-subtitle{overflow-wrap:anywhere}
