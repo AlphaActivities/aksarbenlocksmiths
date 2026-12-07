@@ -46,3 +46,11 @@ No production modification, no real customer data writes, no extra spend, preser
 ## Last observed state
 
 The protected Batch 002 signature was absent, `engine_v2.approval_registry`, `dynamic_batches` and `dynamic_tasks` had no Batch 002 rows, and Cloudflare had no Batch 002 activation instance. Review branch only, no signed release.
+
+## Engineering scope blocker discovered in source
+
+The existing autonomous edit contract in `tools/development-engine-v2/batch-001-executor.mjs` currently permits changes only to `src/admin/Settings.tsx`, `src/admin/Entrance.tsx` and `src/admin/admin.css`. Its scoped patch, anchored AI and multifile proposal validators use that same hardcoded three-file allowance. The real Batch 002 objectives require additional source such as `public/admin/sw.js`, `src/admin/api.ts`, `netlify/functions/lib/push.mjs` and `netlify/functions/crm.mjs`. The current runtime therefore cannot deliver all ten real objectives merely by supplying a signed manifest.
+
+Independently review a Batch 002 specific path policy covering only each actual assignment's required files. Preserve the existing three-file limits for all earlier batches and standing approvals. Validate source anchors, quarantine publication, independent CI and release guards with the expanded policy before allowing any backend or service worker edits. A policy change must never mean permission to deploy production or write real customer data.
+
+Assignments 019 and 020 are principally read-only audit and final evidence tasks. Their acceptance route must verify signed, task-specific audit and real device results without inventing file changes or accepting unrelated browser fixtures. The present release gate deliberately refuses to substitute a generic fixture for completion. This is an engineering design blocker, not a missing signature alone.
