@@ -10,6 +10,7 @@ on:
       - tools/development-engine-v2/reference-catalog.mjs
       - tools/development-engine-v2/reference-catalog.test.mjs
       - tools/development-engine-v2/reference-architecture-v1.json
+      - tools/development-engine-v2/fixtures/fifth-client-synthetic/**
   pull_request:
     paths:
       - tools/development-engine-v2/general-preview-candidate.mjs
@@ -34,4 +35,5 @@ jobs:
         run: |
           node --check tools/development-engine-v2/general-preview-candidate.mjs
           node --check tools/development-engine-v2/reference-catalog.mjs
-          node --test tools/development-engine-v2/general-preview-candidate.test.mjs tools/development-engine-v2/reference-catalog.test.mjs
+          node --check tools/development-engine-v2/fixtures/fifth-client-synthetic/app.mjs
+          node --test tools/development-engine-v2/general-preview-candidate.test.mjs tools/development-engine-v2/reference-catalog.test.mjs tools/development-engine-v2/fixtures/fifth-client-synthetic/preview.test.mjs
