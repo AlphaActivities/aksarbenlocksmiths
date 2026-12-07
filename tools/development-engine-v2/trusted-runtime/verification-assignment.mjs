@@ -14,7 +14,13 @@ export async function runVerificationAssignment({manifest,approved,position,queu
  try{
  result=await verifyPinnedSource({approved,position,readSource:base=>run('source',()=>v.readSource(base)),accept:req=>claim?v.accept(req):saved.receipt,recheck:(id,req,receipt)=>v.recheck(id,req,receipt)});
  }catch(error){
+ // The trusted GitHub submission may have committed an immutable request even
+ // when an API response was interrupted. Never turn this uncertainty into a
+ // terminal blocked receipt; a replay must recover its durable submission.
  if(!claim)throw error;
+ if(error?.message==='Fresh verification deadline exceeded'||
+    error?.message==='Quarantine request publication uncertain'||
+    error?.message==='Unconfirmed quarantine request publication')throw error;
  await run('blocked',()=>queue.finish(claim,{status:'blocked',evidence:JSON.stringify({kind:'verification-failed',message:String(error.message).slice(0,200)})}));
  return {status:'blocked',position};
  }
