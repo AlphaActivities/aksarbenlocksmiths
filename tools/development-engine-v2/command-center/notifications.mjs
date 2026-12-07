@@ -43,7 +43,7 @@ export async function enableDeviceNotifications(){
  if(!json?.endpoint||!json?.keys?.p256dh||!json?.keys?.auth)throw Error('Device returned an incomplete push subscription.');
  const result=await ownerAuthorizedRpc('alpha_v2_command_center_register_push',{p_endpoint:json.endpoint,p_p256dh:json.keys.p256dh,p_auth_key:json.keys.auth});
  if(result.registered!==true)throw Error('The Command Center did not confirm device registration.');
- return 'Device registered successfully. Select Send Test Notification to verify real delivery.';
+ return 'Device registered successfully.';
 }
 export async function sendDeviceTest(){
  const registration=await navigator.serviceWorker.ready;
