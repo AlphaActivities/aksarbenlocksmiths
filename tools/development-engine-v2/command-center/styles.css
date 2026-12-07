@@ -121,12 +121,20 @@ body.auth-locked #protected-app{display:none!important}
 #protected-app>.topbar #refresh,#protected-app>.topbar #notification-toggle{z-index:1;pointer-events:auto}
 .menu-backdrop{position:fixed;inset:0;z-index:74;background:rgba(2,7,18,.54);backdrop-filter:blur(2px)}
 .menu-backdrop[hidden]{display:none!important}
-#protected-app #menu-toggle{position:fixed;right:max(17px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));top:auto;z-index:100;width:59px;height:59px;display:grid;place-items:center;border-radius:19px;background:var(--gold);border-color:#b89c6a;color:#101b30;font-size:28px;box-shadow:0 8px 34px #0009;touch-action:manipulation}
-#protected-app #menu-toggle[aria-expanded="true"]{background:#f3d6a0}
-#protected-app #owner-menu{position:fixed!important;top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom));right:max(13px,env(safe-area-inset-right));left:auto;width:min(350px,calc(100vw - 26px));max-height:min(660px,calc(100dvh - 122px));z-index:90!important;padding:15px;display:flex;flex-direction:column;overflow-y:auto!important;overflow-x:hidden;gap:5px;box-shadow:0 16px 60px #000b}
+#protected-app #menu-toggle{position:relative;inset:auto;top:auto;right:auto;bottom:auto;left:auto;z-index:1;width:40px;height:40px;min-width:40px;min-height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:13px;background:#192740;border:1px solid var(--line);color:var(--gold);font-size:23px;box-shadow:none;transform:none;touch-action:manipulation;pointer-events:auto}
+#protected-app #menu-toggle[aria-expanded="true"]{background:#2a3d59;color:#f3d6a0}
+#protected-app #owner-menu{position:fixed!important;top:calc(93px + env(safe-area-inset-top))!important;bottom:auto!important;right:max(13px,env(safe-area-inset-right));left:auto;width:min(350px,calc(100vw - 26px));max-height:calc(100dvh - 116px - env(safe-area-inset-top));z-index:90!important;padding:15px;display:flex;flex-direction:column;overflow-y:auto!important;overflow-x:hidden;gap:5px;box-shadow:0 16px 60px #000b}
 #protected-app #owner-menu button[data-tab]{flex:0 0 auto;min-height:43px;touch-action:manipulation}
 #protected-app #owner-menu #owner-controls{display:block;flex:0 0 auto;margin-top:12px;padding-top:14px;border-top:1px solid #40516a}
 #protected-app #owner-menu #owner-controls[hidden]{display:none!important}
 #protected-app #owner-menu .logout-button{width:100%;min-height:44px;touch-action:manipulation}
 #protected-app #owner-menu .menu-owner{flex:0 0 auto;padding:9px 9px 12px}
-@media(max-height:720px){#protected-app #owner-menu{max-height:calc(100dvh - 115px)}}
+@media(max-height:720px){#protected-app #owner-menu{max-height:calc(100dvh - 116px - env(safe-area-inset-top))}}
+
+/* Header button isolation: the sticky blurred masthead must never contain a fixed launcher. */
+#protected-app>.topbar{isolation:isolate;align-items:center;flex-wrap:nowrap}
+#protected-app>.topbar #refresh,#protected-app>.topbar #notification-toggle,#protected-app>.topbar #menu-toggle{position:relative;inset:auto;flex:0 0 40px;width:40px;height:40px;min-width:40px;min-height:40px;margin:0;align-self:center;pointer-events:auto;touch-action:manipulation}
+#protected-app>.topbar .identity{flex:1 1 auto;min-width:0;overflow:hidden}
+#protected-app>.topbar .identity>div:last-child{min-width:0}
+#protected-app>.topbar .identity .eyebrow,#protected-app>.topbar .identity .brand-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:380px){#protected-app>.topbar{gap:5px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}#protected-app>.topbar .identity{gap:7px}#protected-app>.topbar .mark{width:36px;height:36px;flex:0 0 36px}}
