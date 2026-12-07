@@ -58,7 +58,22 @@ test('thumb navigation controls are independent and logout is last',()=>{
  assert.match(html,/id="menu-toggle"[^>]*class="icon-button thumb-menu-toggle"/);
  assert.match(html,/id="menu-backdrop"/);
  assert(html.indexOf('data-tab="settings"')<html.indexOf('id="owner-controls" class="menu-signout"'));
- assert.match(css,/#protected-app #menu-toggle\{position:fixed;right:/);
+ assert.match(css,/#protected-app #menu-toggle\{position:relative;inset:auto/);
+ assert.doesNotMatch(css,/#protected-app #menu-toggle\{position:fixed/);
+ assert.match(css,/#protected-app>\.topbar #refresh,#protected-app>\.topbar #notification-toggle,#protected-app>\.topbar #menu-toggle\{position:relative/);
+ assert.match(css,/#protected-app #owner-menu\{position:fixed!important;top:calc\(93px/);
  assert.match(app,/addEventListener\('click',toggleOwnerMenu\)/);
  assert.match(app,/addEventListener\('click',closeOwnerMenu\)/);
+});
+
+test('navigation uses header child positioning, not sticky-header floating positioning',()=>{
+ const header=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
+ assert(header.indexOf('id="refresh"')>=0);
+ assert(header.indexOf('id="notification-toggle"')>=0);
+ assert(header.indexOf('id="menu-toggle"')>=0);
+ assert(header.indexOf('id="refresh"')<header.indexOf('id="notification-toggle"'));
+ assert(header.indexOf('id="notification-toggle"')<header.indexOf('id="menu-toggle"'));
+ assert.match(css,/#protected-app>.topbar\{isolation:isolate;align-items:center;flex-wrap:nowrap\}/);
+ assert.match(css,/flex:0 0 40px;width:40px;height:40px;min-width:40px;min-height:40px/);
+ assert.match(app,/function showTab\(tab\)[\s\S]*?closeOwnerMenu\(\)/);
 });
