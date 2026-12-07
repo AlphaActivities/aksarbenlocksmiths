@@ -114,3 +114,19 @@ body.auth-locked #protected-app{display:none!important}
 #protected-app>.topbar .icon-button{width:40px;height:40px;flex:0 0 40px}
 @media(max-width:380px){#protected-app>.topbar{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));gap:6px}#protected-app>.topbar .identity{gap:8px}#protected-app>.topbar .mark{width:38px;height:38px;flex:0 0 38px}}
 @media(prefers-reduced-motion:reduce){.auth-loading-spinner{animation:none;border-top-color:var(--gold)}}
+
+/* Reliable thumb reachable navigation, no invisible native-switch overlays. */
+.alpha-native-switch,.alpha-tactile-wrapper>input.alpha-native-switch{display:none!important;pointer-events:none!important}
+#protected-app>.topbar{z-index:60}
+#protected-app>.topbar #refresh,#protected-app>.topbar #notification-toggle{z-index:1;pointer-events:auto}
+.menu-backdrop{position:fixed;inset:0;z-index:74;background:rgba(2,7,18,.54);backdrop-filter:blur(2px)}
+.menu-backdrop[hidden]{display:none!important}
+#protected-app #menu-toggle{position:fixed;right:max(17px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));top:auto;z-index:100;width:59px;height:59px;display:grid;place-items:center;border-radius:19px;background:var(--gold);border-color:#b89c6a;color:#101b30;font-size:28px;box-shadow:0 8px 34px #0009;touch-action:manipulation}
+#protected-app #menu-toggle[aria-expanded="true"]{background:#f3d6a0}
+#protected-app #owner-menu{position:fixed!important;top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom));right:max(13px,env(safe-area-inset-right));left:auto;width:min(350px,calc(100vw - 26px));max-height:min(660px,calc(100dvh - 122px));z-index:90!important;padding:15px;display:flex;flex-direction:column;overflow-y:auto!important;overflow-x:hidden;gap:5px;box-shadow:0 16px 60px #000b}
+#protected-app #owner-menu button[data-tab]{flex:0 0 auto;min-height:43px;touch-action:manipulation}
+#protected-app #owner-menu #owner-controls{display:block;flex:0 0 auto;margin-top:12px;padding-top:14px;border-top:1px solid #40516a}
+#protected-app #owner-menu #owner-controls[hidden]{display:none!important}
+#protected-app #owner-menu .logout-button{width:100%;min-height:44px;touch-action:manipulation}
+#protected-app #owner-menu .menu-owner{flex:0 0 auto;padding:9px 9px 12px}
+@media(max-height:720px){#protected-app #owner-menu{max-height:calc(100dvh - 115px)}}
