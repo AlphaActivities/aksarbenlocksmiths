@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const app=readFileSync(new URL('./app.mjs',import.meta.url),'utf8');
+const css=readFileSync(new URL('./styles.css',import.meta.url),'utf8');
+
+test('preauth private dashboard is hidden in the HTML before JavaScript loads',()=>{
+ assert.match(html,/<body class="auth-locked">/);
+ assert.match(html,/<div id="protected-app" hidden>/);
+ assert.match(html,/<div id="auth-screen"/);
+ assert(html.indexOf('id="auth-screen"')<html.indexOf('id="protected-app"'));
+ assert(!/<section id="owner-login"[^>]*hidden/.test(html));
+});
+test('locked login viewport cannot scroll and content is visually separated',()=>{
+ assert.match(css,/body\.auth-locked\{[^}]*overflow:hidden/);
+ assert.match(css,/body\.auth-locked #protected-app\{display:none!important\}/);
+ assert.match(css,/\[hidden\]\{display:none!important\}/);
+ assert.match(css,/#auth-screen\{position:fixed;inset:0/);
+});
+test('only one sign-in form is shown and signup is no longer offered for an existing owner',()=>{
+ assert.equal((html.match(/id="login-form"/g)||[]).length,1);
+ assert.equal((html.match(/id="owner-login"/g)||[]).length,1);
+ assert(!html.includes('signup-submit'));
+ assert.match(html,/yourcustomerflowguy@gmail\.com/);
+});
+test('successful protected status gates unlocking after owner authorization',()=>{
+ assert.match(app,/const live=normalizeSnapshot\(await fetchOwnerSnapshot\(\)\)/);
+ const refresh=app.slice(app.indexOf('async function refresh()'),app.indexOf('function renderDrafts('));
+ assert(refresh.indexOf('await fetchOwnerSnapshot()')<refresh.indexOf('setOwnerView(true)'));
+ assert.match(refresh,/setOwnerView\(true\)/);
+ assert.match(refresh,/clearProtectedView/);
+ assert(!refresh.includes("owner-login').hidden=true"));
+});
+test('failed login never reveals the private dashboard',()=>{
+ const login=app.slice(app.indexOf(" $('login-form').addEventListener"),app.indexOf(" $('logout').addEventListener"));
+ assert(login.indexOf('await refresh()')<login.indexOf('if(!ownerAllowed)throw'));
+ assert(!login.includes("owner-login').hidden=true"));
+ assert.match(login,/logoutOwner\(\);clearProtectedView\(\)/);
+});
