@@ -44,7 +44,9 @@ export function normalizedBatch(input,{demo=false}={}){
  const numbers=['total','verified','running','queued','blocked'];
  for(const field of numbers)if(!safeCount(input[field],10000))throw Error('Invalid batch count '+field);
  if(input.total>300||input.verified+input.running+input.queued+input.blocked!==input.total)throw Error('Inconsistent task count');
- if(!validTime(input.updatedAt))throw Error('Missing batch timestamp');
+ if(input.updatedAt!==null&&!validTime(input.updatedAt))throw Error('Missing batch timestamp');
+ // Null means the legacy execution registry has no trustworthy event timestamp.
+ // Never substitute the current dashboard refresh time as a completion time.
  if(!['queued','running','verified','blocked'].includes(input.status))throw Error('Invalid batch state');
  if(input.status==='verified'&&input.verified!==input.total)throw Error('Unverified completion reported');
  return Object.freeze({id,client:input.client,total:input.total,verified:input.verified,running:input.running,queued:input.queued,blocked:input.blocked,status:input.status,updatedAt:input.updatedAt});
@@ -61,7 +63,7 @@ export function normalizeSnapshot(input,{demo=false}={}){
 export function featuredBatch(snapshot){
  return [...snapshot.batches].sort((a,b)=>{
   if(a.running!==b.running)return b.running-a.running;
-  return Date.parse(b.updatedAt)-Date.parse(a.updatedAt);
+  return (b.updatedAt?Date.parse(b.updatedAt):0)-(a.updatedAt?Date.parse(a.updatedAt):0);
  })[0]??null;
 }
 export function clientCounts(snapshot,clientId){
