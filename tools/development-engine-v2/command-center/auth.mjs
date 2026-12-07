@@ -1,15 +1,46 @@
 // Supabase Auth public API integration. Never store passwords, credentials or service keys in source.
 const URL='https://zkmpjxqalntloinlaxmh.supabase.co';
 const KEY='sb_publishable_1YjbwGtOZGDBxb1_muzAMQ_KB42H8Z_';
-let accessToken=null,expiresAt=0,refreshToken=null;
+let accessToken=null,expiresAt=0,refreshToken=null,restorePromise=null;
+const SESSION_KEY='alpha-v2-owner-session-v1';
+let persistence=true;
+const storage=()=>{try{return typeof localStorage==='undefined'?null:localStorage}catch{return null}};
+function persist(){
+ const s=storage();
+ if(!s||!persistence)return;
+ try{if(refreshToken)s.setItem(SESSION_KEY,JSON.stringify({refresh_token:refreshToken,expires_at:expiresAt}));else s.removeItem(SESSION_KEY)}catch{}
+}
+function acceptSession(value){
+ if(typeof value?.access_token!=='string'||typeof value?.refresh_token!=='string'||!Number.isFinite(value?.expires_in)||value.expires_in<=0)
+  throw Error('Invalid authentication result.');
+ accessToken=value.access_token;
+ refreshToken=value.refresh_token;
+ expiresAt=Date.now()+Math.max(0,value.expires_in-30)*1000;
+ persist();
+}
+export async function restoreOwner(request=fetch){
+ if(restorePromise)return restorePromise;
+ if(accessToken&&Date.now()<expiresAt)return authState();
+ const s=storage();
+ let stored=null;
+ try{stored=JSON.parse(s?.getItem(SESSION_KEY)??'null')}catch{}
+ if(!stored||typeof stored.refresh_token!=='string'||stored.refresh_token.length<4)return {signedIn:false};
+ refreshToken=stored.refresh_token;
+ restorePromise=refreshOwner(request).finally(()=>{restorePromise=null});
+ return restorePromise;
+}
+export function setSessionPersistence(enabled){
+ persistence=!!enabled;
+ if(!persistence){try{storage()?.removeItem(SESSION_KEY)}catch{}}
+ else persist();
+}
 export function authState(){return {signedIn:!!accessToken&&Date.now()<expiresAt,expiresAt};}
 export async function loginOwner(email,password,request=fetch){
  if(typeof email!=='string'||!email.includes('@')||typeof password!=='string'||password.length===0)throw Error('Enter your email and password.');
  const response=await request(URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:email.trim(),password}),cache:'no-store',redirect:'error'});
  if(!response.ok)throw Error('Login could not be verified.');
  const value=await response.json();
- if(typeof value.access_token!=='string'||typeof value.refresh_token!=='string'||!Number.isFinite(value.expires_in))throw Error('Invalid authentication result.');
- accessToken=value.access_token;refreshToken=value.refresh_token;expiresAt=Date.now()+Math.max(0,value.expires_in-30)*1000;
+ acceptSession(value);
  return authState();
 }
 export async function refreshOwner(request=fetch){
@@ -17,10 +48,10 @@ export async function refreshOwner(request=fetch){
  const response=await request(URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken}),cache:'no-store',redirect:'error'});
  if(!response.ok){logoutOwner();throw Error('Session expired. Sign in again.')}
  const value=await response.json();
- accessToken=value.access_token;refreshToken=value.refresh_token;expiresAt=Date.now()+Math.max(0,value.expires_in-30)*1000;
+ acceptSession(value);
  return authState();
 }
-export function logoutOwner(){accessToken=null;refreshToken=null;expiresAt=0;}
+export function logoutOwner(){accessToken=null;refreshToken=null;expiresAt=0;try{storage()?.removeItem(SESSION_KEY)}catch{}}
 export async function fetchOwnerSnapshot(request=fetch){
  if(!accessToken)throw Error('Sign in required.');
  if(Date.now()>=expiresAt)await refreshOwner(request);
