@@ -1,5 +1,5 @@
 // Static shell only. Never cache authenticated API responses, credentials or task data.
-const CACHE='alpha-v2-command-center-static-v15';
+const CACHE='alpha-v2-command-center-static-v16';
 const STATIC=['./','./index.html','./styles.css','./app.mjs','./model.mjs','./auth.mjs','./haptics.mjs','./notifications.mjs','./icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('alpha-v2-command-center-static-')&&k!==CACHE).map(k=>caches.delete(k))))));
