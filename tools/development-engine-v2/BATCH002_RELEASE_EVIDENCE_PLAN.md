@@ -1,0 +1,48 @@
+# Batch 002 real assignment evidence and signing readiness
+
+Owner authorization is present in the conversation. This document is an unsigned engineering review checklist. It is not a signed approval, a new executable manifest, a completed assignment, a live device receipt or a release authorization.
+
+## Current trusted source
+
+The recovered isolated browser baseline is commit `d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4` in `AlphaActivities/aksarbenlocksmiths`. It already includes notification settings, a bounded service-worker readiness timeout, device registration and visual delivery receipt UI, browser badge updates, the admin service worker, a push dispatcher, and notification inbox SQL. Keep these verified pieces rather than rebuilding them.
+
+Read-only source inspected:
+
+* `src/admin/Settings.tsx`, enrollment, iOS permission request, registration status, device test, visual confirmation, user preferences
+* `src/admin/api.ts`, authenticated requests and `updateBadge`
+* `public/admin/sw.js`, service worker push, badge, foreground refresh and notificationclick
+* `netlify/functions/lib/push.mjs`, provider delivery, preference checks, outbox dedupe and delivery record updates
+* `netlify/functions/dispatch-push.mjs`, dispatcher entrypoint
+* `preview/cloudflare/push.mjs`, isolated staging push restrictions
+* `supabase/migrations/202611210001_notification_inbox.sql`, authoritative attention count and inbox
+* `src/admin/Notifications.tsx`, current notification display
+* `tests/crm/staging-push.test.mjs`, existing push test coverage
+
+## Ten assignments and actual evidence required
+
+| Assignment | Relevant implementation | Passing evidence that must exist before declaring complete |
+| --- | --- | --- |
+| 011, register device and recover worker readiness | `Settings.tsx`, `sw.js` | Real authorized device registration, matching server side device record, bounded readiness rejection and retry, browser width checks |
+| 012, persist enrollment across iPhone relaunch | `Settings.tsx`, authenticated CRM API and session | Same real device subscription and owner sign in survive closing and reopening installed PWA; no duplicate enrollment |
+| 013, deliver real push while PWA closed | `push.mjs`, `dispatch-push.mjs`, `sw.js` | Owner observed alert on actual enrolled iPhone while PWA was closed, matching provider and application delivery receipt; never treat provider acceptance alone as a visual receipt |
+| 014, accurate application badge | `sw.js`, `api.ts`, inbox count | Compare OS icon badge and authenticated attention count for 0, 1, 3 and more than 99 on a supported installed device; record unsupported platform separately |
+| 015, synchronize badge and bell count | `api.ts`, `Notifications.tsx`, notification inbox SQL | Same authoritative attention count after read, refresh, reconnect and state changes; no made up unread count |
+| 016, enforce notification preferences | `Settings.tsx`, `push.mjs`, CRM preference storage | An actual opted out test category is not delivered, an opted in permitted category is delivered, and audit uses only test records |
+| 017, recover changed permission | `Settings.tsx`, `sw.js` | On real device, denial and recovery instructions accurately reflect OS state and require explicit user interaction; no bypass |
+| 018, avoid duplicate subscriptions and pushes | `Settings.tsx`, CRM device upsert and `push.mjs` | Same device remains one authoritative enrollment after refresh and relogin, one delivery receipt per test outbox/device pair |
+| 019, read only parity across Mike, Missy and Juan | Each existing staging repository and UI | Dated read only screen and source comparison, with no changes to Missy or Juan, and a precise list of Mike gaps |
+| 020, final independent regression and archive | GitHub signed acceptance, staging, Supabase `engine_v2` | Approved source SHA, signed review entry, independently passing browser and physical iPhone evidence, matching immutable GitHub run and durable Supabase receipt |
+
+## Approval prerequisites
+
+The preflight file `tools/development-engine-v2/requests/batch002-authorization-preflight.json` on branch `review/batch002-authorized-preflight` documents all ten tasks but has no executable plans. Build an individually reviewed `approved-edits` or `scoped-ai-anchor` plan for each real assignment. Do not use a `verify-only` browser fixture as a substitute. Freeze one exact trusted manifest commit and have the existing independent signer sign that immutable commit using the original protected environment and Ed25519 key, preserving fingerprint `5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa`.
+
+The independent repository must contain a valid signed `approvals/002.json` entry before any verification-only GitHub workflow authorizes Batch 002. Supabase `engine_v2.approval_registry` must then map Batch 002 to the same immutable approved commit. Existing real task database rows are created only through the authorized queue path and never fabricated manually.
+
+## Release boundaries
+
+No production modification, no real customer data writes, no extra spend, preserve the 13 private Worker bindings, retain current Netlify production. Real physical iPhone proof must be supplied by an authorized enrolled owner device. If device evidence is unavailable, report pending and preserve all verified browser results, do not claim full acceptance.
+
+## Last observed state
+
+The protected Batch 002 signature was absent, `engine_v2.approval_registry`, `dynamic_batches` and `dynamic_tasks` had no Batch 002 rows, and Cloudflare had no Batch 002 activation instance. Review branch only, no signed release.
