@@ -103,3 +103,10 @@ test('separate real client batch one from standalone checkpoint and engineering 
  assert.equal(groupBatchTotals(lanes.engineering).verified,1);
  assert.equal(clientCounts(live,'mike').verified,10);
 });
+
+test('missing historical execution time stays unknown rather than pretending it just ran',()=>{
+ const base={id:'901',client:'mike',total:1,verified:1,running:0,queued:0,blocked:0,status:'verified',updatedAt:null};
+ assert.equal(normalizedBatch(base).updatedAt,null);
+ assert.equal(featuredBatch({batches:[base,{...base,id:'001',updatedAt:'2026-11-30T00:15:09Z'}]}).id,'001');
+ assert.throws(()=>normalizedBatch({...base,updatedAt:'not a date'}),/timestamp/);
+});
