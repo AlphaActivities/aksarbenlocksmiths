@@ -118,8 +118,7 @@ function showTab(tab){
   if(button.dataset.tab===tab)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
  });
- $('owner-menu').hidden=true;
- $('menu-toggle').setAttribute('aria-expanded','false');
+ closeOwnerMenu();
  const active=$(tab);active.classList.remove('panel-appear');void active.offsetWidth;active.classList.add('panel-appear');
 }
 export async function readProtectedStatus(fetchImpl=fetch){
