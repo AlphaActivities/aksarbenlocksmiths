@@ -28,7 +28,7 @@ test('only one sign-in form is shown and signup is no longer offered for an exis
 });
 test('successful protected status gates unlocking after owner authorization',()=>{
  assert.match(app,/const live=normalizeSnapshot\(await fetchOwnerSnapshot\(\)\)/);
- const refresh=app.slice(app.indexOf('async function refresh()'),app.indexOf('function renderDrafts('));
+ const refresh=app.slice(app.indexOf('async function refresh(animate=false)'),app.indexOf('function renderDrafts('));
  assert(refresh.indexOf('await fetchOwnerSnapshot()')<refresh.indexOf('setOwnerView(true)'));
  assert.match(refresh,/setOwnerView\(true\)/);
  assert.match(refresh,/clearProtectedView/);
