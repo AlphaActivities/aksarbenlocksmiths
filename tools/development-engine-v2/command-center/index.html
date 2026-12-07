@@ -32,7 +32,7 @@
     <div id="mode-banner" class="notice" role="status">Sign in to view private batch status.</div>
     <section id="owner-login" class="panel" aria-label="Owner login">
       <h2>Owner sign in</h2><p>View independently verified Alpha V2 progress. Your password is never stored in the source code.</p>
-      <form id="login-form" autocomplete="on"><label>Email<input id="login-email" type="email" autocomplete="username" required placeholder="Owner email"></label><label>Password<input id="login-password" type="password" autocomplete="current-password" required placeholder="Password"></label><button type="submit" id="login-submit">Unlock Command Center</button><span id="login-feedback" role="status"></span></form>
+      <form id="login-form" autocomplete="on"><label>Email<input id="login-email" type="email" autocomplete="username" required placeholder="Owner email"></label><label>Password<input id="login-password" type="password" autocomplete="current-password" required placeholder="Password"></label><button type="submit" id="login-submit">Unlock Command Center</button><button type="button" id="signup-submit" class="secondary-button">Create owner account</button><span id="login-feedback" role="status"></span><p class="fine">New owners must verify their email and receive separate database approval before live progress is unlocked.</p></form>
     </section>
     <div id="owner-controls" hidden><button id="logout" type="button" class="logout-button">Sign out</button></div>
     <section class="hero">
@@ -44,6 +44,7 @@
     <nav class="tabs" aria-label="Command Center views">
       <button type="button" data-tab="overview" aria-current="page">Overview</button>
       <button type="button" data-tab="batches">Batches</button>
+      <button type="button" data-tab="assignments">Assignments</button>
       <button type="button" data-tab="clients">Clients</button>
       <button type="button" data-tab="settings">Settings</button>
     </nav>
@@ -59,6 +60,19 @@
       <div class="section-heading"><div><span class="eyebrow">DURABLE RECORDS</span><h2>Batch history</h2></div></div>
       <p class="description">Verified means independent tests and the required private staging receipt passed. Blocked assignments never count as completed.</p>
       <div id="batch-list" class="stack"></div>
+    </section>
+    <section id="assignments" data-panel hidden aria-label="Private mobile assignment drafts">
+      <div class="section-heading"><div><span class="eyebrow">OWNER INTAKE</span><h2>Mobile assignment drafts</h2></div><span class="chip">Draft only</span></div>
+      <p class="description">Write instructions from your iPhone. Saving only creates a private draft. Nothing is signed, executed, deployed or released to a client.</p>
+      <form id="draft-form" class="panel draft-form">
+        <label>Client workspace<select id="draft-client" required><option value="mike">Mike, Aksarben Locksmiths</option><option value="missy">Missy, Real Estate CRM</option><option value="juan">Juan, Rodents Extermination</option><option value="darcy">Darcy, Pulse of Divinity</option></select></label>
+        <label>Assignment title<input id="draft-title" required minlength="3" maxlength="120" placeholder="What should Alpha V2 improve?"></label>
+        <label>Instructions<textarea id="draft-instructions" required minlength="10" maxlength="4000" rows="6" placeholder="Describe what to change and how you will verify the result."></textarea></label>
+        <button id="draft-submit" type="submit" disabled>Save private assignment draft</button>
+        <span id="draft-feedback" role="status">Owner authorization required before you can save.</span>
+      </form>
+      <div class="section-heading section-gap"><div><span class="eyebrow">PRIVATE INBOX</span><h2>Saved drafts</h2></div><button type="button" id="draft-refresh" class="secondary-button" disabled>Refresh</button></div>
+      <div id="draft-list" class="stack" aria-live="polite"></div>
     </section>
     <section id="clients" data-panel hidden aria-label="Client workspaces">
       <div class="section-heading"><div><span class="eyebrow">CLIENT NETWORK</span><h2>All four client workspaces</h2></div></div>
