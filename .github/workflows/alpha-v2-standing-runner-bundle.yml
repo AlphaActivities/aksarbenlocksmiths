@@ -10,6 +10,8 @@ on:
       - tools/development-engine-v2/trusted-runtime/scoped-multi-proposal.mjs
       - tools/development-engine-v2/trusted-runtime/mike-bell-visual-contract.mjs
       - tools/development-engine-v2/trusted-runtime/standing-staging.mjs
+      - tools/development-engine-v2/approved-ai-multi.mjs
+      - tools/development-engine-v2/requests/batch-915-standing-preview.json
 permissions:
   contents: write
 jobs:
