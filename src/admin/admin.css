@@ -1003,3 +1003,94 @@ body:has(.c1-shell) { isolation: isolate; background: #09111e; }
 @media (prefers-reduced-motion: reduce) {
   .c1-shell dialog.c1-mobile-menu { transition: none; }
 }
+
+
+/* Batch 002 luxury mobile navigation, private review prototype only. */
+.c1-shell .c1-menu-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--c1-brass);
+  border-radius: 12px;
+  background: linear-gradient(140deg, #26364a, #101b33);
+  color: var(--c1-brass);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 14%, transparent), 0 5px 18px #050a112b;
+  -webkit-tap-highlight-color: transparent;
+}
+.c1-shell .c1-mobile-panel > .c1-menu-close-button {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  border-color: var(--c1-brass);
+  border-radius: 12px;
+  background: linear-gradient(140deg, #26364a, #101b33);
+  color: var(--c1-brass);
+}
+.c1-shell .c1-menu-button::before {
+  content: "";
+  position: absolute;
+  inset: -65%;
+  z-index: 0;
+  background: linear-gradient(110deg, transparent 36%, color-mix(in srgb, var(--c1-brass) 52%, transparent) 50%, transparent 64%);
+  transform: translateX(-125%) rotate(15deg);
+  pointer-events: none;
+}
+.c1-shell .c1-menu-trigger:active::before,
+.c1-mobile-menu[open] .c1-menu-close-button::before {
+  animation: c1-luxury-menu-sweep 650ms cubic-bezier(.22,.7,.22,1) both;
+}
+@keyframes c1-luxury-menu-sweep {
+  from { transform: translateX(-125%) rotate(15deg); }
+  to { transform: translateX(125%) rotate(15deg); }
+}
+.c1-shell .c1-menu-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.c1-shell .c1-menu-glyph > span {
+  position: absolute;
+  left: 1px;
+  top: 10px;
+  display: block;
+  width: 20px;
+  height: 2px;
+  border-radius: 99px;
+  background: currentColor;
+  transform-origin: center;
+  transition: transform 270ms ease, opacity 180ms ease;
+}
+.c1-shell .c1-menu-trigger .c1-menu-glyph > span:first-child { transform: translateY(-6px); }
+.c1-shell .c1-menu-trigger .c1-menu-glyph > span:last-child { transform: translateY(6px); }
+.c1-shell .c1-menu-close-button .c1-menu-glyph > span:first-child { transform: rotate(45deg); }
+.c1-shell .c1-menu-close-button .c1-menu-glyph > span:nth-child(2) { opacity: 0; }
+.c1-shell .c1-menu-close-button .c1-menu-glyph > span:last-child { transform: rotate(-45deg); }
+.c1-shell .c1-menu-button:hover,
+.c1-shell .c1-menu-button:focus-visible {
+  border-color: #fff4de;
+  box-shadow: 0 0 0 1px var(--c1-brass), 0 0 20px color-mix(in srgb, var(--c1-brass) 24%, transparent);
+}
+.c1-shell .c1-mobile-panel nav a {
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.c1-shell .c1-mobile-panel nav a:active { transform: translateX(3px); }
+.c1-shell .c1-mobile-panel nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--c1-brass), 0 0 18px color-mix(in srgb, var(--c1-brass) 12%, transparent);
+}
+@media (max-width: 480px) {
+  .c1-shell .c1-menu-trigger { width: 42px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c1-shell .c1-menu-button::before { animation: none !important; }
+  .c1-shell .c1-menu-glyph > span,
+  .c1-shell .c1-mobile-panel nav a { transition: none !important; }
+  .c1-shell .c1-mobile-panel nav a:active { transform: none; }
+}
