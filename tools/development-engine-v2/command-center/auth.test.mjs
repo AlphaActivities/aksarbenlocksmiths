@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loginOwner,logoutOwner,authState,fetchOwnerSnapshot,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
+import {loginOwner,logoutOwner,authState,fetchOwnerSnapshot,signupOwner,createOwnerDraft,listOwnerDrafts,updateOwnerDraft,getEngineeringFailureDetails} from './auth.mjs';
 const response=(data,status=200)=>({ok:status===200,status,json:async()=>data});
 test('explicit login uses Supabase Auth only, does not encode password in URL',async()=>{
  const captured=[];
@@ -70,4 +70,30 @@ test('denied owner draft RPC revokes client session',async()=>{
  await loginOwner('owner@example.com','valid',async()=>response({access_token:'owner-test',refresh_token:'renew',expires_in:1800}));
  await assert.rejects(()=>listOwnerDrafts(async()=>response(null)),/Owner approval required/);
  assert.equal(authState().signedIn,false);
+});
+
+test('owner can edit an inert draft without queuing or approving execution',async()=>{
+ const id='8bed48e5-ef00-4db3-b957-595a8bcc01a8';
+ await loginOwner('owner@example.com','valid',async()=>response({access_token:'owner-test',refresh_token:'renew',expires_in:1800}));
+ const calls=[];
+ const result=await updateOwnerDraft({id,client:'missy',title:'Revised assignment',instructions:'This must remain a private draft.'},async(url,options)=>{
+  calls.push({url,options});
+  return response({id,status:'draft',released:false});
+ });
+ assert.equal(result.id,id);
+ assert.equal(result.released,false);
+ assert(calls[0].url.endsWith('/rest/v1/rpc/alpha_v2_command_center_update_draft'));
+ assert.equal(JSON.parse(calls[0].options.body).p_client,'missy');
+ await assert.rejects(()=>updateOwnerDraft({id,client:'unknown',title:'x',instructions:'test'}),/valid draft/);
+ logoutOwner();
+});
+test('owner-only diagnostic feed maps original failed engineering receipts to 8000 series',async()=>{
+ await loginOwner('owner@example.com','valid',async()=>response({access_token:'owner-test',refresh_token:'renew',expires_in:1800}));
+ const details=await getEngineeringFailureDetails(async(url)=>{
+  assert(url.endsWith('/rest/v1/rpc/alpha_v2_command_center_failure_details'));
+  return response({version:1,failures:[{testId:'8011',originalId:'911',reason:'Acceptance failed',status:'blocked'}]});
+ });
+ assert.equal(details[0].testId,'8011');
+ await assert.rejects(()=>getEngineeringFailureDetails(async()=>response({version:1,failures:[{testId:'8111',originalId:'911',reason:'wrong',status:'blocked'}]})),/Untrusted engineering failure record/);
+ logoutOwner();
 });
