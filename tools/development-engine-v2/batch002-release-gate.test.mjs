@@ -42,3 +42,24 @@ test('a reviewed bounded AI anchor is an allowed quarantined task mode',()=>{
  const approved=fixture();approved.tasks[2].execution={mode:'scoped-ai-anchor',base,path,anchor:'const registration = await navigator.serviceWorker.ready;',maxReplacementChars:500};
  assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
 });
+
+test('verified read only task may use approved verification-only plan without fabricating edits',()=>{
+ const approved=fixture();
+ approved.tasks[0].execution={mode:'verify-only',base,suite:'notification-healthy'};
+ assert.equal(requireBatch002ReleaseReady(structuredClone(approved),approved),true);
+});
+test('reject verification plan with unapproved scenario',()=>{
+ const approved=fixture();
+ approved.tasks[0].execution={mode:'verify-only',base,suite:'arbitrary'};
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/verification-only plan/);
+});
+test('reject verification plan containing publication instructions',()=>{
+ const approved=fixture();
+ approved.tasks[0].execution={mode:'verify-only',base,suite:'notification-healthy',publish:true};
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/verification-only plan/);
+});
+test('reject unsupported verification source',()=>{
+ const approved=fixture();
+ approved.tasks[0].execution={mode:'verify-only',base:'wrong',suite:'notification-healthy'};
+ assert.throws(()=>requireBatch002ReleaseReady(structuredClone(approved),approved),/verification-only plan/);
+});
