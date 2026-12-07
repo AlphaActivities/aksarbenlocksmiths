@@ -77,3 +77,12 @@ test('navigation uses header child positioning, not sticky-header floating posit
  assert.match(css,/flex:0 0 40px;width:40px;height:40px;min-width:40px;min-height:40px/);
  assert.match(app,/function showTab\(tab\)[\s\S]*?closeOwnerMenu\(\)/);
 });
+
+test('batch history and status tiles preserve security and provide navigation',()=>{
+ assert.match(app,/getOwnerBatchDetails\(\)/);
+ assert.match(app,/window\.scrollTo\(\{top:0,left:0,behavior:'instant'\}\)/);
+ assert.match(app,/function focusAssignmentStatus/);
+ assert.match(app,/batch-counts/);
+ assert.match(css,/alpha-stagger/);
+ assert.match(html,/SECURE STAGING/);
+});
