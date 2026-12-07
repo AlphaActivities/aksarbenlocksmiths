@@ -1,5 +1,5 @@
 import {validateMultiPlan,multiCandidate} from '../approved-ai-multi.mjs';
-import {checkMikeBellPreview} from './mike-bell-visual-contract.mjs';
+import {checkMikeBellPreview,checkMikeBellWobble} from './mike-bell-visual-contract.mjs';
 export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position,base,files}){
  if(freePlanConfirmed!==true||typeof ai?.run!=='function')throw Error('Free AI binding required');
  const task=approved.tasks[position-1],plan=validateMultiPlan(task.execution);
@@ -27,6 +27,7 @@ export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position
    if(typeof raw!=='string'||raw.length>16000)throw Error('Invalid AI response');
    const replacements=JSON.parse(raw);
    if(mikeEntrance)checkMikeBellPreview(replacements);
+   if(approved.client==='mike'&&approved.batchId==='915'&&plan.targets.length===1&&plan.targets[0].path==='src/admin/admin.css')checkMikeBellWobble(replacements);
    multiCandidate({plan,base,files,replacements});
    return {base,edits:plan.targets.map(t=>({path:t.path,before:t.anchor,after:replacements[t.path]}))};
   }catch(error){
