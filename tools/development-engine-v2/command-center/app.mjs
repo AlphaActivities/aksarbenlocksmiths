@@ -1,7 +1,7 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
-import {loadNotifications,markNotificationsRead,enableDeviceNotifications} from './notifications.mjs';
+import {loadNotifications,markNotificationsRead,enableDeviceNotifications,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function showAuthChecking(){
@@ -38,7 +38,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
- $('owner-menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false');
+ closeOwnerMenu();
  $('draft-feedback').textContent='Owner authorization required before you can save.';
  currentMode='demo';
  render(demoSnapshot());
@@ -96,6 +96,19 @@ export function render(snapshotToShow=snapshot){
  $('mode-banner').textContent='';
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
+}
+function closeOwnerMenu(){
+ $('owner-menu').hidden=true;
+ $('menu-backdrop').hidden=true;
+ $('menu-toggle').setAttribute('aria-expanded','false');
+ $('menu-toggle').setAttribute('aria-label','Open navigation');
+}
+function toggleOwnerMenu(){
+ const opened=$('owner-menu').hidden;
+ $('owner-menu').hidden=!opened;
+ $('menu-backdrop').hidden=!opened;
+ $('menu-toggle').setAttribute('aria-expanded',String(opened));
+ $('menu-toggle').setAttribute('aria-label',opened?'Close navigation':'Open navigation');
 }
 function showTab(tab){
  const names=['overview','batches','lab','assignments','clients','notifications','settings'];
@@ -277,17 +290,16 @@ export function bootstrap(){
    setOwnerView(false);
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
- $('refresh').addEventListener('click',()=>void refresh());
- $('menu-toggle').addEventListener('click',()=>{
-  const opened=$('owner-menu').hidden;
-  $('owner-menu').hidden=!opened;
-  $('menu-toggle').setAttribute('aria-expanded',String(opened));
- });
- $('notification-toggle').addEventListener('click',()=>showTab('notifications'));
+ $('refresh').addEventListener('click',()=>{closeOwnerMenu();void refresh()});
+ $('menu-toggle').addEventListener('click',toggleOwnerMenu);
+ $('menu-backdrop').addEventListener('click',closeOwnerMenu);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOwnerMenu()});
+ $('notification-toggle').addEventListener('click',()=>{closeOwnerMenu();showTab('notifications')});
  $('notification-mark-read').addEventListener('click',async()=>{
   if(!ownerAllowed)return;
   try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
  });
+ $('notification-diagnostics').addEventListener('click',()=>{$('push-feedback').textContent=notificationReadiness()});
  $('enable-notifications').addEventListener('click',async()=>{
   const button=$('enable-notifications');button.disabled=true;
   try{
