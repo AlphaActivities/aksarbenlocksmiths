@@ -33,7 +33,7 @@ export function checkMikeBellWobble(replacements){
  if(typeof css!=='string')throw Error('Mike wobble proposal missing scoped CSS');
  const rule=/\.c1-launch-bell-icon svg\s*\{([^}]*)\}/i.exec(css)?.[1]??'';
  if(!/\btransform-origin\s*:\s*center top\s*;/i.test(rule)||
-    !/\b-webkit-transform-origin\s*:\s*center top\s*;/i.test(rule)||
+    !/-webkit-transform-origin\s*:\s*center top\s*;/i.test(rule)||
     !/\banimation\s*:\s*c1-bell-wobble\s+3\.1s\s+ease-in-out\s+1s\s+infinite\s*;/i.test(rule))
   throw Error('Mike bell wobble contract missing pivot, duration or delay');
  const keyframes=/@keyframes\s+c1-bell-wobble\s*\{([\s\S]*?)\}\s*\}/i.exec(css);
