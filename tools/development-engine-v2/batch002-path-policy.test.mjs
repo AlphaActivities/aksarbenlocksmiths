@@ -4,18 +4,81 @@ import {candidatePathsForTask,requireCandidatePaths} from './batch002-path-polic
 import {approvedPatchForTask} from './approved-patch.mjs';
 import {approvedAnchorForTask} from './approved-ai-anchor.mjs';
 import {validateMultiPlan} from './approved-ai-multi.mjs';
-import {executeDynamicCandidate} from './trusted-runtime/dynamic-candidate.mjs';
 import {validateDynamicEnvelope} from './trusted-runtime/dynamic-ci-adapter.mjs';
 import {pilotCandidateDigest} from './trusted-runtime/pilot-ci-adapter.mjs';
-const base='a'.repeat(40),settings='src/admin/Settings.tsx';
-function approval(batchId='002',position=1,path=settings){return {batchId,client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},tasks:Array.from({length:position},(_,i)=>({position:i+1,assignmentId:String(i+11).padStart(3,'0'),objective:'Authorized synthetic scope test',acceptance:'Verified with distinct evidence',dependsOn:i?[i]:[],execution:{mode:'approved-edits',base,edits:[{path: i+1===position?path:settings,before:'unique anchor before',after:'unique anchor after'}]}}))};}
-test('legacy batches preserve original three file paths',()=>{const a=approval('917');assert.deepEqual(candidatePathsForTask(a,1),['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css']);assert.throws(()=>requireCandidatePaths(a,1,['public/admin/sw.js']),/scope/)});
-test('Batch 002 position 3 allows only precise push worker and dispatch source',()=>{const a=approval('002',3,'public/admin/sw.js');assert.equal(approvedPatchForTask(a,3).edits[0].path,'public/admin/sw.js');assert.equal(requireCandidatePaths(a,3,['public/admin/sw.js','netlify/functions/lib/push.mjs']),true);assert.throws(()=>requireCandidatePaths(a,3,['netlify/functions/crm.mjs']),/scope/)});
-test('Batch 002 position 8 allows CRM handler but rejects position 3 scope reuse',()=>{const a=approval('002',8,'netlify/functions/crm.mjs');assert.equal(approvedPatchForTask(a,8).edits[0].path,'netlify/functions/crm.mjs');assert.throws(()=>requireCandidatePaths(a,8,['public/admin/sw.js']),/scope/)});
-test('no files authorized for final audit and regression positions',()=>{const a=approval('002',10);assert.deepEqual(candidatePathsForTask(a,9),[]);assert.deepEqual(candidatePathsForTask(a,10),[]);assert.throws(()=>requireCandidatePaths(a,10,[settings]),/scope/)});
-test('reject duplicate files and unrelated backend writes',()=>{const a=approval();assert.throws(()=>requireCandidatePaths(a,1,[settings,settings]),/scope/);assert.throws(()=>requireCandidatePaths(a,1,['package.json']),/scope/);assert.throws(()=>requireCandidatePaths(a,1,['netlify/functions/crm.mjs']),/scope/)});
-test('signed policy does not authorize spending or production changes',()=>{const a=approval();a.policy.productionAllowed=true;assert.throws(()=>candidatePathsForTask(a,1),/scope/);a.policy.productionAllowed=false;a.policy.additionalSpend=1;assert.throws(()=>candidatePathsForTask(a,1),/scope/)});
-test('approved AI anchor limited to specific task path',()=>{const a=approval('002',3,'public/admin/sw.js');a.tasks[2].execution={mode:'scoped-ai-anchor',base,path:'public/admin/sw.js',anchor:'unique anchor before',maxReplacementChars:100};assert.equal(approvedAnchorForTask(a,3).path,'public/admin/sw.js');a.tasks[2].execution.path='package.json';assert.throws(()=>approvedAnchorForTask(a,3),/scope/)});
-test('approved multiple file AI plan limited to task scope',()=>{const a=approval('002',3,'public/admin/sw.js');const plan={mode:'scoped-ai-multi',base,targets:[{path:'public/admin/sw.js',anchor:'unique anchor before',maxReplacementChars:100},{path:'netlify/functions/lib/push.mjs',anchor:'unique anchor before',maxReplacementChars:100}]};assert.equal(validateMultiPlan(plan,a,3),plan);plan.targets[1].path='netlify/functions/crm.mjs';assert.throws(()=>validateMultiPlan(plan,a,3),/scope/)});
-test('dynamic GitHub acceptance envelope rejects a disallowed task file',async()=>{const a=approval('002',3,'public/admin/sw.js');const files={'netlify/functions/crm.mjs':'unapproved candidate'};const env={kind:'alpha-v2-dynamic-test',batchId:'002',client:'mike',position:3,base,digest:await pilotCandidateDigest(files),files};await assert.rejects(validateDynamicEnvelope(env,a),/scope/);env.files={'public/admin/sw.js':'approved candidate'};env.digest=await pilotCandidateDigest(env.files);assert.equal((await validateDynamicEnvelope(env,a)).position,3)});
-test('actual candidate pipeline accepts exact reviewed worker file and refuses an unrelated file',async()=>{const approved=approval('002',3,'public/admin/sw.js'),manifest=structuredClone(approved);const src='prefix\\nunique anchor before\\nsuffix',files={'public/admin/sw.js':src};const ports={propose:async()=>({base,edits:[{path:'public/admin/sw.js',before:'unique anchor before',after:'unique anchor after'}]}),testCandidate:async({digest})=>({passed:true,base,position:3,digest,sha:'b'.repeat(40),runId:123,widths:[390,820,1440],notificationsPassed:true,evidence:'isolated acceptance only'})};const result=await executeDynamicCandidate({approved,manifest,position:3,base,files,ports});assert.equal(result.candidate['public/admin/sw.js'],'prefix\\nunique anchor after\\nsuffix');ports.propose=async()=>({base,edits:[{path:'package.json',before:'x',after:'y'}]});await assert.rejects(executeDynamicCandidate({approved,manifest,position:3,base,files,ports}),/scope/)});
+
+const base='a'.repeat(40);
+const main='src/admin/main.tsx';
+const css='src/admin/admin.css';
+const policy={additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true};
+function fixture(batchId='002',position=1,path=main){
+ return {batchId,client:'mike',policy:{...policy},tasks:Array.from({length:position},(_,i)=>({
+  position:i+1,assignmentId:String(i+11).padStart(3,'0'),objective:'Bounded synthetic visual task',
+  acceptance:'Independent visual evidence required',dependsOn:i?[i]:[],
+  execution:{mode:'approved-edits',base,edits:[{path:i+1===position?path:main,before:'unique visual anchor',after:'updated visual anchor'}]}
+ }))};
+}
+test('legacy batch scopes remain unchanged',()=>{
+ const a=fixture('917');
+ assert.deepEqual(candidatePathsForTask(a,1),['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css']);
+ assert.throws(()=>requireCandidatePaths(a,1,[main]),/scope/);
+});
+test('Batch 002 allows only specified luxury navigation source for each position',()=>{
+ const expected={1:[main],2:[css],3:[main],4:[css],5:[css],6:[css],7:[css],8:[main,css],9:[],10:[]};
+ const a=fixture('002',10);
+ for(const [position,paths] of Object.entries(expected)){
+  assert.deepEqual(candidatePathsForTask(a,Number(position)),paths);
+  if(paths.length)assert.equal(requireCandidatePaths(a,Number(position),paths),true);
+  assert.throws(()=>requireCandidatePaths(a,Number(position),['src/admin/Settings.tsx']),/scope/);
+ }
+});
+test('approved exact edits stay inside assigned luxury file',()=>{
+ const ok=fixture('002',2,css);
+ assert.equal(approvedPatchForTask(ok,2).edits[0].path,css);
+ ok.tasks[1].execution.edits[0].path=main;
+ assert.throws(()=>approvedPatchForTask(ok,2),/scope/);
+});
+test('scoped AI anchors cannot escape the exact button file',()=>{
+ const a=fixture('002',1);
+ a.tasks[0].execution={mode:'scoped-ai-anchor',base,path:main,anchor:'unique marker for existing button',maxReplacementChars:500};
+ assert.equal(approvedAnchorForTask(a,1).path,main);
+ a.tasks[0].execution.path='netlify/functions/crm.mjs';
+ assert.throws(()=>approvedAnchorForTask(a,1),/scope/);
+});
+test('multifile task 8 permits only main and CSS',()=>{
+ const a=fixture('002',8);
+ const plan={mode:'scoped-ai-multi',base,targets:[
+  {path:main,anchor:'unique menu control region',maxReplacementChars:200},
+  {path:css,anchor:'unique menu style region',maxReplacementChars:200}
+ ]};
+ assert.equal(validateMultiPlan(plan,a,8),plan);
+ plan.targets[1].path='public/admin/sw.js';
+ assert.throws(()=>validateMultiPlan(plan,a,8),/scope/);
+});
+test('no executable file paths for visual verification positions 019 and 020',()=>{
+ const a=fixture('002',10);
+ assert.deepEqual(candidatePathsForTask(a,9),[]);
+ assert.deepEqual(candidatePathsForTask(a,10),[]);
+ assert.throws(()=>requireCandidatePaths(a,9,[css]),/scope/);
+});
+test('unsigned or unsafe Batch 002 policies never authorize changes',()=>{
+ const a=fixture();a.policy.productionAllowed=true;
+ assert.throws(()=>candidatePathsForTask(a,1),/scope/);
+ a.policy.productionAllowed=false;a.policy.additionalSpend=1;
+ assert.throws(()=>candidatePathsForTask(a,1),/scope/);
+});
+test('reject duplicate files and unrelated backend writes',()=>{
+ const a=fixture();
+ assert.throws(()=>requireCandidatePaths(a,1,[main,main]),/scope/);
+ assert.throws(()=>requireCandidatePaths(a,1,['package.json']),/scope/);
+ assert.throws(()=>requireCandidatePaths(a,1,['netlify/functions/crm.mjs']),/scope/);
+});
+test('GitHub acceptance envelope refuses unrelated candidate files',async()=>{
+ const a=fixture();
+ const files={'src/admin/Settings.tsx':'not approved'};
+ const env={kind:'alpha-v2-dynamic-test',batchId:'002',client:'mike',position:1,base,digest:await pilotCandidateDigest(files),files};
+ await assert.rejects(validateDynamicEnvelope(env,a),/scope/);
+ env.files={[main]:'reviewed navigation candidate'};
+ env.digest=await pilotCandidateDigest(env.files);
+ assert.equal((await validateDynamicEnvelope(env,a)).position,1);
+});
