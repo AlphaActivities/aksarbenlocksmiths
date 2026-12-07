@@ -10,7 +10,7 @@ const anchor='const registration = await navigator.serviceWorker.ready;';
 const replacement='const registration = await Promise.race([navigator.serviceWorker.ready, delay]);';
 const source='const check = true;\n'+anchor+'\nconst done = true;\n';
 function approval(){
- return {batchId:'002',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},
+ return {batchId:'998',client:'mike',policy:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true},
  tasks:[{position:1,objective:'Repair service worker readiness timeout',acceptance:'TypeScript, notification browser tests at 390,820,1440',dependsOn:[],execution:{mode:'scoped-ai-anchor',base,path,anchor,maxReplacementChars:500}}]};
 }
 function candidate(){return {[path]:source.replace(anchor,()=>replacement)}}
