@@ -23,6 +23,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('lab-diagnostics').textContent='';
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
+ if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
  $('owner-menu').hidden=true;$('menu-toggle').setAttribute('aria-expanded','false');
  $('draft-feedback').textContent='Owner authorization required before you can save.';
  currentMode='demo';
@@ -127,7 +128,8 @@ async function refresh(){
   await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
-  // Never retain previously authenticated progress after a failed or revoked session.
+  // Revoke the client session on a failed protected owner status check.
+  logoutOwner();
   clearProtectedView('PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.');
   if(!authState().signedIn){
     setOwnerView(false);
