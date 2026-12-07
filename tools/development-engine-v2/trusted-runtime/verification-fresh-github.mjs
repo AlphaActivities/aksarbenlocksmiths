@@ -7,8 +7,8 @@ const REQUIRED_STEPS=['Authorize independently registered verification request',
 const canonical=x=>JSON.stringify(Object.fromEntries(Object.entries(x).sort(([a],[b])=>a.localeCompare(b))));
 // A fresh run is evidence only when tied to its own immutable GitHub request commit.
 // Ports must use authenticated GitHub API operations and trusted signed approvals.
-export function freshVerificationGitHub({approved,publish,readRequest,readRun,readJobs}){
- if([publish,readRequest,readRun,readJobs].some(x=>typeof x!=='function'))throw Error('Missing authenticated GitHub acceptance port');
+export function freshVerificationGitHub({approved,publish,readRequest,readRun,readJobs,readWorkflow,approvedWorkflowBlob}){
+ if(!SHA.test(approvedWorkflowBlob??'')||[publish,readRequest,readRun,readJobs,readWorkflow].some(x=>typeof x!=='function'))throw Error('Missing authenticated GitHub acceptance port');
  return {
   async submit(request){
    validateFreshVerificationRequest(request,approved);
@@ -27,6 +27,8 @@ export function freshVerificationGitHub({approved,publish,readRequest,readRun,re
    if(run?.id!==runId||run.head_sha!==sha||run.head_branch!==BRANCH||run.path!==WORKFLOW||
       run.repository?.full_name!==REPO||run.event!=='push'||run.status!=='completed'||run.conclusion!=='success')
      throw Error('Fresh verification run identity mismatch');
+   const source=await readWorkflow(sha,WORKFLOW);
+   if(source?.sha!==approvedWorkflowBlob||source?.path!==WORKFLOW)throw Error('Unapproved fresh verification workflow code');
    const jobs=await readJobs(runId);
    if(!Array.isArray(jobs?.jobs)||jobs.total_count!==1)throw Error('Unexpected fresh verification job count');
    const job=jobs.jobs[0];
