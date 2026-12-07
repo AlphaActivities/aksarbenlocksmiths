@@ -1,6 +1,7 @@
 import {validateIntake} from './dynamic-intake.mjs';
 import {approvedPatchForTask} from './approved-patch.mjs';
 import {approvedAnchorForTask} from './approved-ai-anchor.mjs';
+import {validateVerificationOnlyPlan} from './verification-only-plan.mjs';
 
 // Batch 002 has ten real client assignments, starting with 011.
 // This check never creates an approval; the caller must already hold the
@@ -21,8 +22,9 @@ export function requireBatch002ReleaseReady(manifest, approved) {
    seen.add(task.assignmentId);
    const exact=approvedPatchForTask(approved,position);
    const bounded=approvedAnchorForTask(approved,position);
-   if((exact===null)===(bounded===null))
-     throw Error('Batch 002 requires one bounded reviewer-approved execution plan per task');
+   const verification=validateVerificationOnlyPlan(approved,position);
+   if([exact,bounded,verification].filter(plan=>plan!==null).length!==1)
+     throw Error('Batch 002 requires exactly one independently reviewed execution plan per task');
  }
  return true;
 }
