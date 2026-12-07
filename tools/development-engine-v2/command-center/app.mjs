@@ -381,16 +381,14 @@ export function bootstrap(){
   if(!ownerAllowed)return;
   try{await markNotificationsRead();await loadNotificationCenter()}catch{$('notifications-list').textContent='Unable to mark notifications read.'}
  });
- $('enable-notifications').addEventListener('click',async()=>{
-  const button=$('enable-notifications');button.disabled=true;
-  try{
-   $('push-feedback').textContent='Registering this device…';
-   $('push-feedback').textContent=await enableDeviceNotifications();
-   $('push-permission').textContent='Notification permission: '+(window.Notification?.permission||'Unavailable');
-   await loadNotificationCenter();
-  }catch(e){$('push-feedback').textContent=e.message;$('push-permission').textContent='Notification permission: '+(window.Notification?.permission||'Unavailable')}
+ const updatePushPermission=()=>{const p=window.Notification?.permission||'unavailable';$('push-permission').textContent=p.charAt(0).toUpperCase()+p.slice(1);};
+ const registerPushDevice=async()=>{const button=$('enable-notifications');if(button.disabled||!ownerAllowed)return;button.disabled=true;
+  try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
+  catch(e){$('push-feedback').textContent=e.message;updatePushPermission();button.textContent='Enable Notifications';}
   finally{button.disabled=false}
- });
+ };
+ $('enable-notifications').addEventListener('click',registerPushDevice);
+ updatePushPermission();
  wireTactileFeedback();
  render(snapshot);
  showAuthChecking();
@@ -398,6 +396,7 @@ export function bootstrap(){
   if(!state.signedIn){showOwnerLogin();$('login-feedback').textContent='';return}
   authEpoch++;
   await refresh();
+  if(ownerAllowed&&window.Notification?.permission==='granted'&&navigator.serviceWorker){void navigator.serviceWorker.getRegistration().then(async registration=>{if(registration&&await registration.pushManager?.getSubscription())await registerPushDevice();}).catch(()=>{});}
   if(!ownerAllowed){showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.';}
  }).catch(()=>{showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.'});
  // Never display saved private records without a fresh owner RPC authorization.
