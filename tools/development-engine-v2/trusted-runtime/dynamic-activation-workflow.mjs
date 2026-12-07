@@ -65,6 +65,8 @@ import {proposeScopedAnchor} from './scoped-anchor-proposal.mjs';
 import { dynamicQueue } from './dynamic-queue.mjs';
 import { runDynamicAssignment } from './dynamic-assignment.mjs';
 import { scopedDynamicGitHub } from './dynamic-live-github.mjs';
+import {scopedFreshVerification} from './verification-fresh-live.mjs';
+import {awaitFreshVerification,recheckFreshVerification} from './verification-acceptance-loop.mjs';
 import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
 import {publishStandingStaging} from './standing-staging.mjs';
 import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
@@ -95,6 +97,22 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
       }
       return {sha:sourceBase,files};
     });
+  }
+
+  async verificationSource(batchId,position) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification source not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).source(position);
+  }
+  async verificationSubmit(batchId,position) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification submission not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).submit(position);
+  }
+  async verificationPoll(batchId,position,submission) {
+    const approved=await approvalFor(this.env,batchId);
+    if(approved.tasks[position-1]?.execution?.mode!=='verify-only')throw Error('Verification polling not approved');
+    return scopedFreshVerification(this.env,approved,reviewed).poll(submission);
   }
 
   async submit(envelope,standingSubmitted=null) { return scopedDynamicGitHub(this.env, await approvalFor(this.env,envelope.batchId,standingSubmitted), reviewed).submit(envelope); }
@@ -173,6 +191,18 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
       },
       transport: { submit: envelope => git.submit(envelope,manifest), poll: request => git.poll(request, manifest.batchId,manifest) },
       ports: {
+        verification:task.execution?.mode==='verify-only'?{
+          readSource:()=>git.verificationSource(manifest.batchId,position),
+          accept:()=>awaitFreshVerification({
+            approved,position,step,
+            submit:()=>git.verificationSubmit(manifest.batchId,position),
+            poll:submission=>git.verificationPoll(manifest.batchId,position,submission)
+          }),
+          recheck:async(runId,request,receipt)=>recheckFreshVerification({
+            approved,position,step,receipt,
+            poll:submission=>git.verificationPoll(manifest.batchId,position,submission)
+          })
+        }:undefined,
         readDevelopment: () => git.readSource(manifest.batchId,position,manifest),
         propose: ({ base, files }) => {
           if(task.execution?.mode==='scoped-ai-multi') return proposeScopedMulti({ai:this.env.AI,freePlanConfirmed:this.env.WORKERS_FREE_CONFIRMED==='1',approved,position,base,files});
