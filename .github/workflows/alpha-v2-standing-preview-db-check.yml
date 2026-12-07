@@ -1,7 +1,7 @@
 name: Alpha V2 standing preview database checks
 on:
   push:
-    branches: [feat/alpha-v2-standing-preview]
+    branches: [feat/alpha-v2-standing-preview, qa/alpha-v2-intake-911]
   pull_request:
     paths:
       - tools/development-engine-v2/standing-preview-provision.sql
