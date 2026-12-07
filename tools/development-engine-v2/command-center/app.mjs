@@ -63,21 +63,28 @@ export async function readProtectedStatus(fetchImpl=fetch){
   return normalizeSnapshot(body);
  }finally{clearTimeout(timeout)}
 }
+let authEpoch=0;
 async function refresh(){
+ const startedEpoch=authEpoch;
  const button=$('refresh');
  if(button.disabled||!authState().signedIn)return;
  button.disabled=true;
  try{
   const live=normalizeSnapshot(await fetchOwnerSnapshot());
+  if(startedEpoch!==authEpoch||!authState().signedIn)return;
   currentMode='live';
   render(live);
  }catch{
-  if(currentMode!=='live')render(normalizeSnapshot(SAMPLE,{demo:true}));
-  $('mode-banner').textContent='PRIVATE STATUS LOCKED · Showing sample data only until authenticated access is configured.';
+  if(startedEpoch!==authEpoch)return;
+  // Never retain previously authenticated progress after a failed or revoked session.
+  currentMode='demo';
+  render(normalizeSnapshot(SAMPLE,{demo:true}));
+  $('mode-banner').textContent='PRIVATE STATUS LOCKED · Live progress unavailable. Sign in again to verify access.';
   $('mode-banner').classList.remove('live');
-  if(currentMode==='live'){
-   $('sync-state').textContent='Status temporarily unavailable';
-   $('mode-banner').textContent='PRIVATE STATUS UNAVAILABLE · Previous data remains visible. Verify access before relying on these counts.';
+  $('sync-state').textContent='Private status unavailable';
+  if(!authState().signedIn){
+    $('owner-login').hidden=false;
+    $('owner-controls').hidden=true;
   }
  }finally{button.disabled=false}
 }
@@ -88,6 +95,7 @@ export function bootstrap(){
    button.disabled=true;feedback.textContent='Verifying owner account…';
    try{
      await loginOwner($('login-email').value,$('login-password').value);
+     authEpoch++;
      $('login-password').value='';
      $('owner-login').hidden=true;
      $('owner-controls').hidden=false;
@@ -97,7 +105,7 @@ export function bootstrap(){
    finally{button.disabled=false}
  });
  $('logout').addEventListener('click',()=>{
-   logoutOwner();currentMode='demo';render(normalizeSnapshot(SAMPLE,{demo:true}));
+   authEpoch++;logoutOwner();currentMode='demo';render(normalizeSnapshot(SAMPLE,{demo:true}));
    $('owner-login').hidden=false;$('owner-controls').hidden=true;
    $('mode-banner').textContent='Signed out. Sample status only.';
  });
