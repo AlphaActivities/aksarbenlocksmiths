@@ -45,14 +45,23 @@ try{
           const bs=getComputedStyle(badge),ps=getComputedStyle(pill);
           return {left:b.left,right:b.right,iconWidth:icon?.getBoundingClientRect().width,
             badgeColor:bs.backgroundColor,border:parseFloat(ps.borderTopWidth),radius:parseFloat(ps.borderTopLeftRadius),bellColor:icon?getComputedStyle(icon).color:'',pillBorderColor:ps.borderTopColor,
-            animation:icon?getComputedStyle(icon).animationName:'none',pillRight:pill?.getBoundingClientRect().right};
+            animation:icon?getComputedStyle(icon).animationName:'none',pillRight:pill?.getBoundingClientRect().right,iconRight:icon?.getBoundingClientRect().right,pillLeft:pill?.getBoundingClientRect().left,textSize:parseFloat(ps.fontSize),background:ps.backgroundColor,centerOffset:Math.abs((icon?.getBoundingClientRect().top+icon?.getBoundingClientRect().bottom)/2-(pill?.getBoundingClientRect().top+pill?.getBoundingClientRect().bottom)/2)};
         });
         assert(geometry.left>=0&&geometry.right<=width+1&&geometry.pillRight<=width+1,'Entrance badge overflows viewport');
         assert(geometry.iconWidth>=24,'Notification bell is too small');
         assert.equal(geometry.badgeColor,'rgb(169, 47, 48)','Notification badge is not approved red');
-        assert(geometry.border>=1&&geometry.radius>=12,'Gold notification pill missing');
+        if(process.env.ALPHA_V2_REQUIRE_BARE_NOTIFICATION==='1'){
+          assert.equal(geometry.border,0,'Notification must have no border');
+          assert.equal(geometry.radius,0,'Notification must have no pill radius');
+          assert(['rgba(0, 0, 0, 0)','transparent'].includes(geometry.background),'Notification background must be transparent');
+          assert.equal(geometry.textSize,16,'Notification text must be 16px');
+          assert(geometry.pillLeft-geometry.iconRight>=14,'Bell and notification text are too close');
+          assert(geometry.centerOffset<6,'Bell and notification are not vertically aligned');
+        } else {
+          assert(geometry.border>=1&&geometry.radius>=12,'Gold notification pill missing');
+          assert.equal(geometry.pillBorderColor,'rgb(228, 196, 141)','Notification pill border must be gold');
+        }
         assert.equal(geometry.bellColor,'rgb(228, 196, 141)','Notification bell must remain gold');
-        assert.equal(geometry.pillBorderColor,'rgb(228, 196, 141)','Notification pill border must be gold');
         assert(geometry.animation!=='none','Bell animation missing');
         if(process.env.ALPHA_V2_REQUIRE_WOBBLE==='1'){
           const motion=await bell.evaluate(el=>{
