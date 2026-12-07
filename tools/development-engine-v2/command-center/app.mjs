@@ -98,7 +98,7 @@ export function render(snapshotToShow=snapshot){
  $('mode-banner').textContent='';
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>animateVisiblePanel());
+
 }
 function closeOwnerMenu(){
  $('owner-menu').hidden=true;
@@ -135,7 +135,7 @@ function showTab(tab){
  closeOwnerMenu();
  window.scrollTo({top:0,left:0,behavior:'instant'});
  document.documentElement.scrollTop=0;
- const active=$(tab);active.classList.remove('panel-appear');void active.offsetWidth;active.classList.add('panel-appear');
+
  animateVisiblePanel();
 }
 export async function readProtectedStatus(fetchImpl=fetch){
@@ -151,7 +151,7 @@ export async function readProtectedStatus(fetchImpl=fetch){
  }finally{clearTimeout(timeout)}
 }
 let authEpoch=0;
-async function refresh(){
+async function refresh(animate=false){
  const startedEpoch=authEpoch;
  const button=$('refresh');
  if(button.disabled||!authState().signedIn)return;
@@ -166,7 +166,8 @@ async function refresh(){
   $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
   render(live);
   setOwnerView(true);
-  void loadBatchDetails();
+  await loadBatchDetails();
+  if(animate&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
   await loadDrafts();
@@ -350,9 +351,12 @@ export function bootstrap(){
    setOwnerView(false);
  });
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
- $('refresh').addEventListener('click',()=>{closeOwnerMenu();void refresh()});
+ $('refresh').addEventListener('click',()=>{closeOwnerMenu();void refresh(true)});
  $('menu-toggle').addEventListener('click',toggleOwnerMenu);
  $('menu-backdrop').addEventListener('click',closeOwnerMenu);
+ window.addEventListener('scroll',closeOwnerMenu,{passive:true});
+ document.addEventListener('touchmove',event=>{if(!event.target.closest?.('#owner-menu'))closeOwnerMenu()},{passive:true});
+ document.addEventListener('wheel',event=>{if(!event.target.closest?.('#owner-menu'))closeOwnerMenu()},{passive:true});
  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOwnerMenu()});
  $('notification-toggle').addEventListener('click',()=>{closeOwnerMenu();showTab('notifications')});
  document.addEventListener('click',event=>{
