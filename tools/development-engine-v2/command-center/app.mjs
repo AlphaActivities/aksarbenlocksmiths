@@ -63,7 +63,7 @@ function batchView(batch){
  const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
  const summary=details?.summary||'Individual task details are not yet available for this batch.';
- return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
+ return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
@@ -255,7 +255,7 @@ async function loadEngineeringDiagnostics(){
   const details=await getEngineeringFailureDetails();
   if(!ownerAllowed||epoch!==authEpoch)return;
   target.innerHTML=details.length?details.map(f=>
-   '<article class="panel"><div class="batch-head"><h3 class="batch-title">Test '+escapeHtml(f.testId)+'</h3><span class="chip">Blocked</span></div>'+
+   '<article class="panel"><div class="batch-head"><h3 class="batch-title">Test '+escapeHtml(f.testId)+'</h3><span class="chip" data-status="blocked">Blocked</span></div>'+
    '<p class="diagnostic-reason">'+escapeHtml(f.reason)+'</p>'+
    '<p class="fine">Original audit receipt '+escapeHtml(f.originalId)+' · Not published</p></article>'
   ).join(''):'<div class="panel"><p>No blocked engineering tests.</p></div>';
