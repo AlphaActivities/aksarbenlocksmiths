@@ -1,8 +1,13 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,signupOwner,createOwnerDraft,listOwnerDrafts} from './auth.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
+ ownerAllowed=false;
+ $('draft-submit').disabled=true;
+ $('draft-refresh').disabled=true;
+ $('draft-list').textContent='';
+ $('draft-feedback').textContent='Owner authorization required before you can save.';
  currentMode='demo';
  render(demoSnapshot());
  $('mode-banner').textContent=reason;
@@ -13,6 +18,7 @@ const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
+let ownerAllowed=false,draftRequestId=null;
 function metric(label,value,kind){
  return '<article class="metric" data-kind="'+escapeHtml(kind)+'"><div class="label">'+escapeHtml(label)+'</div><div class="value">'+fmt(value)+'</div></article>';
 }
@@ -51,7 +57,7 @@ export function render(snapshotToShow=snapshot){
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
 }
 function showTab(tab){
- const names=['overview','batches','clients','settings'];
+ const names=['overview','batches','assignments','clients','settings'];
  if(!names.includes(tab))return;
  document.querySelectorAll('[data-panel]').forEach(panel=>panel.hidden=panel.id!==tab);
  document.querySelectorAll('[data-tab]').forEach(button=>{
@@ -81,7 +87,12 @@ async function refresh(){
   const live=normalizeSnapshot(await fetchOwnerSnapshot());
   if(startedEpoch!==authEpoch||!authState().signedIn)return;
   currentMode='live';
+  ownerAllowed=true;
+  $('draft-submit').disabled=false;
+  $('draft-refresh').disabled=false;
+  $('draft-feedback').textContent='Private inbox ready. Saving a draft never runs an assignment.';
   render(live);
+  await loadDrafts();
  }catch{
   if(startedEpoch!==authEpoch)return;
   // Never retain previously authenticated progress after a failed or revoked session.
@@ -92,7 +103,57 @@ async function refresh(){
   }
  }finally{button.disabled=false}
 }
+
+function renderDrafts(drafts){
+ if(!ownerAllowed){$('draft-list').textContent='';return;}
+ $('draft-list').innerHTML=drafts.length?drafts.map(d=>{
+  const title=escapeHtml(String(d.title??'')),client=CLIENTS.find(x=>x.id===d.client)?.name??'Client';
+  return '<article class="panel draft-card"><div class="batch-head"><div class="batch-title">'+title+'</div><span class="chip">Draft only</span></div>'+
+   '<p>'+escapeHtml(client)+' · '+escapeHtml(String(d.createdAt??''))+'</p><details><summary>View instructions</summary><p class="draft-details">'+escapeHtml(String(d.instructions??''))+'</p></details></article>';
+ }).join(''):'<article class="panel"><p>No private drafts yet. The executor remains untouched.</p></article>';
+}
+async function loadDrafts(){
+ if(!ownerAllowed)return;
+ const epoch=authEpoch;
+ try{
+  const drafts=await listOwnerDrafts();
+  if(!ownerAllowed||epoch!==authEpoch)return;
+  renderDrafts(drafts);
+ }catch{
+  if(epoch!==authEpoch)return;
+  $('draft-list').textContent='Unable to refresh drafts. Verify owner access.';
+ }
+}
+
 export function bootstrap(){
+ $('signup-submit').addEventListener('click',async()=>{
+   const button=$('signup-submit'),feedback=$('login-feedback');
+   button.disabled=true;feedback.textContent='Requesting owner account…';
+   try{
+     await signupOwner($('login-email').value,$('login-password').value);
+     $('login-password').value='';
+     feedback.textContent='Registration requested. Verify the email message, then request owner approval before live login.';
+   }catch(error){feedback.textContent=error.message}
+   finally{button.disabled=false}
+ });
+ $('draft-form').addEventListener('submit',async event=>{
+   event.preventDefault();
+   const button=$('draft-submit'),feedback=$('draft-feedback');
+   if(!ownerAllowed||!authState().signedIn){feedback.textContent='Owner sign in is required.';return;}
+   const requestId=draftRequestId??crypto.randomUUID();
+   draftRequestId=requestId;
+   button.disabled=true;feedback.textContent='Saving private draft…';
+   try{
+     await createOwnerDraft({requestId,client:$('draft-client').value,title:$('draft-title').value,instructions:$('draft-instructions').value});
+     draftRequestId=null;
+     $('draft-title').value='';$('draft-instructions').value='';
+     feedback.textContent='Draft saved privately. No autonomous execution was released.';
+     await loadDrafts();
+   }catch(error){feedback.textContent=error.message;}
+   finally{button.disabled=!ownerAllowed}
+ });
+ for(const id of ['draft-client','draft-title','draft-instructions'])$(id).addEventListener('input',()=>{draftRequestId=null});
+ $('draft-refresh').addEventListener('click',()=>void loadDrafts());
  $('login-form').addEventListener('submit',async event=>{
    event.preventDefault();
    const button=$('login-submit'),feedback=$('login-feedback');
@@ -105,7 +166,7 @@ export function bootstrap(){
      $('owner-controls').hidden=false;
      feedback.textContent='';
      await refresh();
-   }catch(error){feedback.textContent=error.message;logoutOwner();$('owner-login').hidden=false;$('owner-controls').hidden=true}
+   }catch(error){feedback.textContent=error.message;logoutOwner();clearProtectedView();$('owner-login').hidden=false;$('owner-controls').hidden=true}
    finally{button.disabled=false}
  });
  $('logout').addEventListener('click',()=>{
