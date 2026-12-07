@@ -1,0 +1,144 @@
+{
+  "schema": "alpha-v2-batch002-authorization-preflight",
+  "version": 1,
+  "batchId": "002",
+  "client": "mike",
+  "status": "review-only-not-executable",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "sourceOfTruth": "Batch 002 owner-approved scope, 011 through 020",
+  "tasks": [
+    {
+      "position": 1,
+      "assignmentId": "011",
+      "objective": "Notification registration and bounded service worker readiness recovery",
+      "acceptance": "Registration succeeds when permissions and worker are healthy, recovers cleanly when readiness stalls, no phantom device records, responsive behavior at 390, 820 and 1440 pixels.",
+      "dependsOn": [],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 2,
+      "assignmentId": "012",
+      "objective": "Persist notification device registration across iPhone close and reopen",
+      "acceptance": "Existing authorized device subscription and session survive PWA relaunch without requiring repeated manual registration.",
+      "dependsOn": [
+        1
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 3,
+      "assignmentId": "013",
+      "objective": "Deliver a real background test notification with the iPhone app closed",
+      "acceptance": "Actual enrolled test device receives a push while the PWA is closed; record a test delivery receipt, no customer data.",
+      "dependsOn": [
+        2
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 4,
+      "assignmentId": "014",
+      "objective": "Keep the application icon badge accurate",
+      "acceptance": "Badge follows verified unread attention count for zero, one, three and greater than 99; never fabricate counts.",
+      "dependsOn": [
+        3
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 5,
+      "assignmentId": "015",
+      "objective": "Synchronize notification count with current attention state",
+      "acceptance": "Bell count and app badge reconcile with authoritative unread state after read/clear, refresh and reconnect.",
+      "dependsOn": [
+        4
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 6,
+      "assignmentId": "016",
+      "objective": "Enforce notification preferences",
+      "acceptance": "Disabled notification choices prevent corresponding test notifications; enabled choices permit authorized test notifications only.",
+      "dependsOn": [
+        5
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 7,
+      "assignmentId": "017",
+      "objective": "Recover safely from denied, reset or changed notification permissions",
+      "acceptance": "Permission status is displayed accurately and recovery requests use browser-supported user gestures; no bypass of iOS permissions.",
+      "dependsOn": [
+        6
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 8,
+      "assignmentId": "018",
+      "objective": "Prevent duplicate device subscriptions",
+      "acceptance": "Repeated enable, refresh and login operations do not create duplicate registrations or duplicate test pushes.",
+      "dependsOn": [
+        7
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 9,
+      "assignmentId": "019",
+      "objective": "Compare Mike notification presentation against Missy and Juan without changing their applications",
+      "acceptance": "Read-only parity review of Missy and Juan; only approved Mike files may change; record any gaps with specific evidence.",
+      "dependsOn": [
+        8
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    },
+    {
+      "position": 10,
+      "assignmentId": "020",
+      "objective": "Run independent mobile regression and archive durable proof",
+      "acceptance": "Independent browser tests, actual mobile verification evidence, acceptance receipts and durable Supabase records match staged commit.",
+      "dependsOn": [
+        9
+      ],
+      "executionPlan": null,
+      "sourceInspection": "pending",
+      "independentApproval": "pending"
+    }
+  ],
+  "authorizationRequirements": [
+    "Existing Batch 002 gate requires ten independently approved bounded execution plans, exactly one approved-edits or scoped-ai-anchor for each task.",
+    "Standing preview grant and engine_v2.standing_preview_register allow at most two tasks and only src/admin/Entrance.tsx and src/admin/admin.css.",
+    "Do not turn verification-only checks into invented code changes. Separate independently approved review of verification-only policy is required before execution.",
+    "Original protected signer key and signing environment must remain unchanged.",
+    "Do not create any Batch 002 Supabase rows or Cloudflare instances before immutable approval is registered.",
+    "No Netlify production deployment or new spending."
+  ]
+}
