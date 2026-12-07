@@ -32,3 +32,33 @@ export async function fetchOwnerSnapshot(request=fetch){
  if(value===null){logoutOwner();throw Error('Account is not authorized as the Command Center owner.');}
  return value;
 }
+
+
+export async function signupOwner(email,password,request=fetch){
+ if(typeof email!=='string'||!email.includes('@')||typeof password!=='string'||password.length<12)throw Error('Use a valid email and a password of at least 12 characters.');
+ const response=await request(URL+'/auth/v1/signup',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:email.trim(),password}),cache:'no-store',redirect:'error'});
+ if(!response.ok)throw Error('Registration could not be completed. Check account or email settings.');
+ return {requested:true};
+}
+async function ownerDraftRpc(name,payload={},request=fetch){
+ if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts'].includes(name))throw Error('Unsupported private action.');
+ if(!accessToken)throw Error('Sign in required.');
+ if(Date.now()>=expiresAt)await refreshOwner(request);
+ const response=await request(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',redirect:'error'});
+ if(response.status===401||response.status===403){logoutOwner();throw Error('Private draft access expired or was denied. Sign in again.');}
+ if(!response.ok)throw Error('Private draft operation failed.');
+ const data=await response.json();
+ if(data===null){logoutOwner();throw Error('Owner approval required for private drafts.');}
+ return data;
+}
+export async function createOwnerDraft({requestId,client,title,instructions},request=fetch){
+ if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/i.test(requestId)||!['mike','missy','juan','darcy'].includes(client)||typeof title!=='string'||title.trim().length<3||title.trim().length>120||typeof instructions!=='string'||instructions.trim().length<10||instructions.trim().length>4000)throw Error('Provide a valid client, title and instructions.');
+ const result=await ownerDraftRpc('alpha_v2_command_center_create_draft',{p_request_id:requestId,p_client:client,p_title:title.trim(),p_instructions:instructions.trim()},request);
+ if(result.status!=='draft'||result.released!==false||typeof result.id!=='string')throw Error('Invalid draft confirmation.');
+ return result;
+}
+export async function listOwnerDrafts(request=fetch){
+ const result=await ownerDraftRpc('alpha_v2_command_center_list_drafts',{},request);
+ if(result.version!==1||!Array.isArray(result.drafts)||result.drafts.length>50)throw Error('Invalid private drafts response.');
+ return result.drafts;
+}
