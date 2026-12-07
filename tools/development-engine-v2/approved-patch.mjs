@@ -1,4 +1,3 @@
-import {applyProposal} from './batch-001-executor.mjs';
 import {requireCandidatePaths} from './batch002-path-policy.mjs';
 
 const commitSha = /^[a-f0-9]{40}$/;
