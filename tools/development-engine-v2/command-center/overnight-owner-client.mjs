@@ -2,6 +2,7 @@
 // This file is NOT deployed and does not create a public Worker API.
 // The caller must provide the user's current Supabase access token after login.
 const RPC='/rest/v1/rpc/alpha_v2_overnight_owner_status';
+const TRUSTED_SUPABASE_ORIGIN='https://zkmpjxqalntloinlaxmh.supabase.co';
 const isCount=x=>Number.isSafeInteger(x)&&x>=0&&x<=300;
 const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 
@@ -42,6 +43,7 @@ export async function fetchOwnerOvernightStatus({
   if(url.protocol!=='https:'||url.username||url.password||
    url.pathname!=='/'||url.search||url.hash)throw Error();
   origin=url.origin;
+  if(origin!==TRUSTED_SUPABASE_ORIGIN)throw Error();
  }catch{throw Error('Trusted Supabase origin required')}
  const response=await fetcher(origin+RPC,{
   method:'POST',redirect:'error',cache:'no-store',
