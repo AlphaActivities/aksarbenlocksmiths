@@ -1,0 +1,50 @@
+name: Alpha V2 Private Runner Bundle Review
+on:
+  push:
+    branches:
+      - review/alpha-v2-overnight-engine
+    paths:
+      - tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-private-status-bridge.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status-runtime.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-status-postgres.mjs
+      - tools/development-engine-v2/trusted-runtime/package.json
+      - tools/development-engine-v2/trusted-runtime/package-lock.json
+      - .github/workflows/alpha-v2-private-runner-bundle-review.yml
+permissions:
+  contents: read
+jobs:
+  compile-review-only:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact locked private runtime dependencies
+        run: npm ci --prefix tools/development-engine-v2/trusted-runtime --ignore-scripts --no-audit --no-fund
+      - name: Compile private Worker without touching Cloudflare
+        run: npm run build --prefix tools/development-engine-v2/trusted-runtime
+      - name: Check generated Worker module and existing closed fetch route
+        run: |
+          node --check tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const source=readFileSync('tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs','utf8');
+          assert(source.length>1000);
+          assert(source.includes('readProtectedOvernightStatus'));
+          assert(source.includes('overnight_status_summary'));
+          assert(source.includes('status:404')||source.includes('status: 404'));
+          assert(!source.includes('ALPHA_V2_OVERNIGHT_EXECUTION_ENABLED'));
+          console.log('Private bundle includes owner status reader but not autonomous activation');
+          NODE
+      - name: Record nondeployment review only
+        run: |
+          echo 'Build review only. No Cloudflare deployment, no schedules, no Supabase activation and no Netlify changes.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Pinned source $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
