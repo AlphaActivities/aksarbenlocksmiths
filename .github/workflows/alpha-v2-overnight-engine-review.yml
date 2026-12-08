@@ -21,6 +21,7 @@ on:
       - tools/development-engine-v2/overnight-workflow-port.mjs
       - tools/development-engine-v2/overnight-workflow-port.test.mjs
       - tools/development-engine-v2/overnight-sql-contract.test.mjs
+      - tools/development-engine-v2/sql/overnight-0800-activation-audit.sql
       - tools/development-engine-v2/trusted-runtime/overnight-owner-status.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-owner-status.test.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-v3-verifier.mjs
