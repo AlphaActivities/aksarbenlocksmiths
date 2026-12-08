@@ -51,7 +51,7 @@ export function verifyStandingDevelopmentAuthorization({entry,publicKey,ledger,m
  if(!keys(entry,['grant','signature'])||!entry.signature||!publicKey||
   !keys(ledger,['version','revokedIds'])||ledger.version!==1||!Array.isArray(ledger.revokedIds))
   throw Error('Independent standing authorization is missing');
- const key=createPublicKey(publicKey);
+ const key=publicKey?.type==='public'?publicKey:createPublicKey(publicKey);
  const fingerprint=createHash('sha256').update(key.export({type:'spki',format:'der'})).digest('hex');
  if(fingerprint!==expectedFingerprint)throw Error('Unknown independent signing authority');
  if(!verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-development',2,entry.grant])),key,
