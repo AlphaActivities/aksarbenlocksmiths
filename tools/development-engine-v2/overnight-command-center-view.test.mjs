@@ -12,6 +12,7 @@ function fixture(){
   productionAllowed:false,liveCustomerWritesAllowed:false,customerNote:'private customer information'};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,
   revoked:false,productionAllowed:false,additionalSpend:0,expiresAt:now+10000000,
+  windowStart:Date.parse('2026-12-09T04:00:00Z'),windowEnd:Date.parse('2026-12-09T12:00:00Z'),
   privateKey:'secret signing data'};
  return {checkpoint,authorization,now};
 }
