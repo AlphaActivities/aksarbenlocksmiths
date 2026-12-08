@@ -15,7 +15,8 @@ function fixture(count=300){
   maxAttemptsPerTask:3,remainingOperations:900,
   maxSpendCents:0,spentCents:0,productionAllowed:false,liveCustomerWritesAllowed:false};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,revoked:false,
-  productionAllowed:false,additionalSpend:0,expiresAt:end+10000};
+  productionAllowed:false,additionalSpend:0,expiresAt:end+10000,
+  windowStart:start,windowEnd:end};
  return {checkpoint,authorization,now:start+1000};
 }
 const tick=x=>evaluateOvernightTick(x);
@@ -93,4 +94,19 @@ test('invalid unverified completion and broken numbering are never accepted',()=
 });
 test('never processes more than 300 assignments',()=>{
  const x=fixture(301);assert.throws(()=>tick(x),/Invalid bounded/);
+});
+
+test('checkpoint window must exactly match independently verified signed grant',()=>{
+ for(const modify of [
+  a=>delete a.windowStart,
+  a=>a.windowStart=start+1,
+  a=>a.windowEnd=end-1,
+  a=>a.windowEnd=end+17*3600000,
+  a=>a.windowEnd=a.expiresAt+1
+ ]){
+  const x=fixture(1);modify(x.authorization);
+  assert.deepEqual(tick(x),{action:'pause',reason:'independent-authorization'});
+ }
+ const x=fixture(1);x.checkpoint.window.endsAt='2026-12-09T11:00:00Z';
+ assert.deepEqual(tick(x),{action:'pause',reason:'independent-authorization'});
 });
