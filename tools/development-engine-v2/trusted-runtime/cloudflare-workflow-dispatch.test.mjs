@@ -15,7 +15,7 @@ const manifest={
    targets:[{path:'src/admin/main.tsx',anchor:'const inspectedHamburger = true;',maxReplacementChars:200}]}}]
 };
 const manifestDigest=createHash('sha256').update(encode(manifest)).digest('hex');
-const instanceId='alpha-v2-standing-development-002-v2';
+const instanceId='alpha-v2-activation-002-v1';
 const ack={success:true,result:{id:instanceId,workflow_id:'e'.repeat(36),version_id:'f'.repeat(36),status:'queued'}};
 const request={instanceId,manifest,manifestDigest};
 const saved={batchId:'002',approvalCommit:'b'.repeat(40),manifest,
@@ -36,7 +36,7 @@ test('trusted adapter reuses deployed Workflow using Cloudflare documented JSON 
   const body=JSON.parse(init.body);
   assert.equal(body.instance_id,instanceId);
   assert.equal(typeof body.params,'string');
-  assert.equal(JSON.parse(body.params).manifestDigest,manifestDigest);
+  assert.deepEqual(JSON.parse(body.params),manifest);
   return {status:200,ok:true,json:async()=>ack};
  });
  const result=await fn(request);
@@ -63,7 +63,7 @@ test('Cloudflare HTTP 409 is safe only if immutable instance params match',async
   calls++;
   if(init.method==='POST')return {status:409,ok:false};
   return {status:200,ok:true,json:async()=>({success:true,
-   result:{status:'running',params:JSON.stringify({batchId:'002',manifest,manifestDigest})}})};
+   result:{status:'running',params:JSON.stringify(manifest)}})};
  });
  assert.equal((await fn(request)).status,'already-exists');
  assert.equal(calls,2);
@@ -74,7 +74,7 @@ test('duplicate instance with unrelated batch content is refused',async()=>{
   calls++;
   return init.method==='POST'?{status:409,ok:false}:{status:200,ok:true,
    json:async()=>({success:true,result:{status:'complete',
-    params:JSON.stringify({batchId:'002',manifest,manifestDigest:'0'.repeat(64)})}})};
+    params:JSON.stringify({...manifest,client:'juan'})}})};
  });
  await assert.rejects(fn(request),/differs/);
  assert.equal(calls,2);
