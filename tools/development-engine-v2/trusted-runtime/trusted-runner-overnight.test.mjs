@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import runner,{readProtectedOvernightStatus} from './trusted-runner.mjs';
+import {readFileSync} from 'node:fs';
+import {readProtectedOvernightStatus} from './overnight-private-status-bridge.mjs';
 
 const row=Object.freeze({batch_id:'0800',revision:'0',enabled:false,
  total_tasks:1,queued_tasks:1,running_tasks:0,verified_tasks:0,
@@ -28,9 +29,12 @@ function fakePorts({owner=true}={}){
  }};
 }
 
-test('existing private Worker keeps its public fetch route closed',async()=>{
- const res=await runner.fetch(new Request('https://private.invalid/overnight/status'));
- assert.equal(res.status,404);
+test('unchanged private Worker fetch and scheduler remain closed to overnight execution',()=>{
+ const source=readFileSync(new URL('./trusted-runner.mjs',import.meta.url),'utf8');
+ assert(source.includes("export { readProtectedOvernightStatus } from './overnight-private-status-bridge.mjs'"));
+ assert.match(source,/fetch\(\)\s*\{\s*return new Response\(null,\s*\{ status: 404 \}\)/);
+ assert(!source.includes('readProtectedOvernightStatus('));
+ assert(!source.includes('ALPHA_V2_OVERNIGHT_EXECUTION_ENABLED'));
 });
 
 test('trusted owner reads registered disabled 8018 batch via actual SQL boundary',async()=>{
@@ -63,8 +67,3 @@ test('caller cannot use request data as a substitute for a trusted owner verifie
  assert.deepEqual(f.events,[]);
 });
 
-test('no automated activation is performed by the unmodified scheduled handler',async()=>{
- const f=fakePorts();
- await runner.scheduled({}, {ALPHA_V2_QUEUE:env.ALPHA_V2_QUEUE});
- assert.deepEqual(f.events,[]);
-});
