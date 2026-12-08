@@ -51,3 +51,13 @@ In private review source only, the owner-gated read-only pilot readiness contrac
 GitHub run 47987820965 completed successfully on engineering commit 44eeade444fe24462d54f6dc0a53876240037c1c, 97/97 test cases passed, zero failures.
 
 Remaining protected blockers are unchanged: v3 signer approval and publication through existing protected environment, exact registration and checkpoint state, trusted private Worker wiring, owner authenticated mobile controls, independent browser evidence, and a separately authorized single assignment staged pilot. Do not bypass enabled=false, touch production, or claim live unattended automation. Additional spend $0.
+
+## December 7, protected runner checkpoint adapter repair
+
+GitHub engineering PR16 remains an isolated draft. The new, exact batch ID reader contract had a second shape mismatch: makeRegisteredCheckpointPorts.loadCheckpoint('0800') returned {checkpoint,registration} but runOvernightTick consumes a checkpoint object directly. Corrected the trusted read adapter to return the validated checkpoint itself, without leaking the independent registration into the execution payload. Invalid and legacy batches are still rejected before any read.
+
+GitHub workflow run 47988240898 passed 98 of 98 tests for string batch identity scope. GitHub workflow run 47988332885 passed 99 of 99 tests after the output shape correction. Both completed successfully, no failures. Source and tests committed to isolated branch only.
+
+Live Supabase Alpha Dev remains with 0 overnight checkpoints, 0 overnight tasks and 0 enabled rows. Cloudflare trusted runner and Command Center both retain 0 cron triggers; deployment versions unchanged. Netlify production deployment ready and unchanged. Signer draft PR14 remains unmerged, so no protected grant or actual pilot launch occurred.
+
+Still required: independently authorized v3 signing and protected approval; source and timestamp bounded registration; private runner contract wiring in a nonproduction environment; owner authentication and iPhone readiness view; a one-assignment staging pilot with durable independently verified receipts; then staged scaling. Preserve signer key and environment, original Batch 002, zero spending, and no production modifications. Do not elevate synthetic 300 assignment simulations to live execution claims.
