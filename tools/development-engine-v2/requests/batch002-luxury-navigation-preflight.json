@@ -1,10 +1,10 @@
 {
   "schema": "alpha-v2-batch002-replacement-luxury-navigation-preflight",
-  "version": 1,
+  "version": 2,
   "batchId": "002",
   "client": "mike",
   "title": "Mike luxury mobile navigation",
-  "status": "owner-authorized-pending-protected-signature-and-runtime-activation",
+  "status": "owner-authorized-pending-protected-standing-signature",
   "policy": {
     "additionalSpend": 0,
     "productionAllowed": false,
@@ -16,134 +16,35 @@
   "prototype": {
     "branch": "review/batch002-luxury-navigation",
     "originalCodeBase": "2c2ac3e793ebd55f3d2b08b63801b507a65df5d2",
-    "note": "Code in this branch is only a review candidate. It is NOT Alpha V2 execution or a signed batch receipt."
+    "note": "Isolated reviewed code candidate, not a signed engine execution or staging release."
+  },
+  "planning": {
+    "strategy": "automatic",
+    "minTasks": 1,
+    "maxTasks": 300,
+    "recommendedInitialTasks": 1,
+    "firstAssignmentId": "011",
+    "description": "Alpha V2 chooses the smallest independently testable task count instead of forcing ten."
   },
   "tasks": [
     {
       "position": 1,
       "assignmentId": "011",
-      "objective": "Accessible premium mobile hamburger button",
-      "acceptance": "A visually distinct luxury hamburger button appears on Mike's private dashboard, is keyboard operable, retains aria-controls and aria-expanded, and preserves existing sign-in/navigation semantics.",
+      "objective": "Create a premium gold animated mobile navigation experience for Mike's private admin dashboard",
+      "acceptance": "Visibly improved gold hamburger and drawer, responsive 390 820 and 1440 widths, keyboard focus and Escape, reduced motion, no backend or production changes, independent GitHub evidence and protected Supabase receipt.",
       "dependsOn": [],
       "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 2,
-      "assignmentId": "012",
-      "objective": "Metallic gold light sweep",
-      "acceptance": "A restrained gold light passes across the button on intentional interaction, with no persistent distracting animation.",
-      "dependsOn": [
-        1
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 3,
-      "assignmentId": "013",
-      "objective": "Hamburger and close visual transition",
-      "acceptance": "Three horizontal bars communicate closed state and an aligned X communicates open state, including a clear close action in the dialog.",
-      "dependsOn": [
-        2
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 4,
-      "assignmentId": "014",
-      "objective": "Refined mobile drawer entrance",
-      "acceptance": "Drawer remains modal, moves in smoothly without clipping, closes via Escape, backdrop, links and close control, and restores focus.",
-      "dependsOn": [
-        3
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 5,
-      "assignmentId": "015",
-      "objective": "Premium active navigation treatment",
-      "acceptance": "Active drawer destination has polished restrained gold highlight without obscuring labels.",
-      "dependsOn": [
-        4
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 6,
-      "assignmentId": "016",
-      "objective": "Improved mobile header proportions",
-      "acceptance": "Brand, title, bell and menu maintain balanced spacing and usable touch targets on narrow iPhone layouts.",
-      "dependsOn": [
-        5
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 7,
-      "assignmentId": "017",
-      "objective": "Luxury interaction feedback",
-      "acceptance": "Hover, focus, tap and active states feel responsive, without inconsistent shadows or excessive glow.",
-      "dependsOn": [
-        6
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 8,
-      "assignmentId": "018",
-      "objective": "Responsive and reduced motion refinement",
-      "acceptance": "At 390, 820 and 1440 viewport widths layout is stable; reduced motion preference disables decorative animations.",
-      "dependsOn": [
-        7
-      ],
-      "execution": null,
-      "sourceInspection": "completed-in-review-prototype",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 9,
-      "assignmentId": "019",
-      "objective": "Independent visual and accessibility regression",
-      "acceptance": "Independent checks prove menu open/close, focus, keyboard behavior, visual stability and no unintended client/backend changes; record real evidence.",
-      "dependsOn": [
-        8
-      ],
-      "execution": null,
-      "sourceInspection": "pending-independent-evidence",
-      "independentApproval": "pending"
-    },
-    {
-      "position": 10,
-      "assignmentId": "020",
-      "objective": "Private staging and durable verification",
-      "acceptance": "After independent signature and engine execution, confirm a new precise GitHub acceptance receipt and matching Supabase record, deploy only Mike private staging and obtain owner visual confirmation.",
-      "dependsOn": [
-        9
-      ],
-      "execution": null,
-      "sourceInspection": "pending-independent-evidence",
-      "independentApproval": "pending"
+      "independentApproval": "pending",
+      "sourceInspection": "review-prototype-tested"
     }
   ],
   "releaseRequirements": [
-    "Independently review and pin all ten executable plans",
-    "Obtain protected signer entry for exactly this replacement Batch 002 manifest",
-    "Register only through authorized Alpha V2 intake and durable Supabase gate",
-    "Require fresh GitHub CI plus matching durable receipt",
-    "Deploy only to Mike private staging, never Netlify production",
-    "Verify physically noticeable change on owner's enrolled device"
+    "Generate final bounded execution plan from inspected immutable source and standing grant",
+    "Independently issue protected Ed25519 standing visual development grant version 2",
+    "Verify current independent revocation ledger and signer fingerprint",
+    "Register automatically through protected provisioner and verify durable Supabase readback",
+    "Run Alpha V2 client acceptance and verify matching signed GitHub receipt",
+    "Publish only to Mike private staging after trusted approval",
+    "Obtain physical owner visual confirmation before declaring completion"
   ]
 }
