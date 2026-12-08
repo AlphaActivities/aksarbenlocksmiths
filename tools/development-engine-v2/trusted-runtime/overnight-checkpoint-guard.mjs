@@ -21,8 +21,8 @@ export function makeRegisteredCheckpointPorts({readCheckpoint,readRegistered}){
  if(typeof readCheckpoint!=='function'||typeof readRegistered!=='function')
   throw Error('Protected checkpoint and registration readers are missing');
  return {
-  loadCheckpoint:async({batchId})=>{
-   if(!BATCH.test(batchId??'')||batchId==='002')
+  loadCheckpoint:async(batchId)=>{
+   if(typeof batchId!=='string'||!BATCH.test(batchId)||batchId==='002')
     throw Error('Overnight checkpoint identity invalid');
    const [checkpoint,registration]=await Promise.all([
     readCheckpoint(batchId),readRegistered({batchId})
