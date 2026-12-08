@@ -7,14 +7,14 @@ const row={version:1,batchId:'0800',state:'disabled',revision:0,total:1,
  productionAllowed:false,additionalSpendCents:0,
  updatedAt:'2026-12-08T05:56:28Z'};
 const opts={
- supabaseUrl:'https://alpha.example.invalid/',
+ supabaseUrl:'https://zkmpjxqalntloinlaxmh.supabase.co/',
  publicApiKey:'sb_publishable_synthetic_test_only',
  ownerAccessToken:'synthetic.access.token'
 };
 
 test('signed in owner requests only the exact protected RPC',async()=>{
  const x=await fetchOwnerOvernightStatus({...opts,fetcher:async(url,init)=>{
-  assert.equal(url,'https://alpha.example.invalid/rest/v1/rpc/alpha_v2_overnight_owner_status');
+  assert.equal(url,'https://zkmpjxqalntloinlaxmh.supabase.co/rest/v1/rpc/alpha_v2_overnight_owner_status');
   assert.equal(init.method,'POST');
   assert.equal(init.redirect,'error');
   assert.equal(init.cache,'no-store');
@@ -32,9 +32,10 @@ test('owner authentication denied before network when credentials are missing',a
  let calls=0;
  for(const patch of [
   {ownerAccessToken:''},{publicApiKey:''},{supabaseUrl:'http://alpha.example.invalid/'},
-  {supabaseUrl:'https://alpha.example.invalid/other'},
+  {supabaseUrl:'https://zkmpjxqalntloinlaxmh.supabase.co/other'},
   {supabaseUrl:'https://user:pass@alpha.example.invalid/'},
-  {supabaseUrl:'https://alpha.example.invalid/?q=token'},
+  {supabaseUrl:'https://zkmpjxqalntloinlaxmh.supabase.co/?q=token'},
+  {supabaseUrl:'https://attacker.example.invalid/'},
  ]){
   await assert.rejects(fetchOwnerOvernightStatus({...opts,...patch,
    fetcher:async()=>{calls++;throw Error('Must not call network')}}));
