@@ -50,6 +50,9 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
   checkpoint.manifestDigest!==registration.manifestDigest||
   checkpoint.approvalCommit!==registration.approvalCommit||
   checkpoint.enabled!==true||
+  !Number.isFinite(checkpoint.windowStart)||!Number.isFinite(checkpoint.windowEnd)||
+  checkpoint.windowStart!==grant.windowStart||
+  checkpoint.windowEnd!==grant.windowEnd||
   !Number.isSafeInteger(checkpoint.revision)||checkpoint.revision<0||
   checkpoint.taskCount!==registration.taskCount||
   checkpoint.productionAllowed!==false||checkpoint.additionalSpend!==0)
