@@ -68,3 +68,27 @@ test('signed 8018 registration SQL is atomic and preserves dormant database lock
  assert(!/\bUPDATE\s+engine_v2\b|\bDELETE\s+FROM\s+engine_v2\b/i.test(sql));
  assert.equal((sql.match(/\bINSERT INTO engine_v2\./g)||[]).length,4);
 });
+
+test('future activation migration is a single signed batch gate and never enables rows',()=>{
+ const sql=readFileSync(new URL('./sql/overnight-0800-scoped-activation-gate.review.sql',import.meta.url),'utf8');
+ assert.match(sql,/DO \$guard\$/);
+ assert.match(sql,/Previous immutable activation lock is missing or changed/);
+ assert.match(sql,/require new owner approval/);
+ assert.match(sql,/Exact signed and still dormant registration is unavailable/);
+ assert.match(sql,/RESTRICTED RUNNER ROLE HAS UNSAFE DIRECT WRITE PRIVILEGES/i);
+ for(const value of [
+  '940b7695ffa0d1ce3bc83b451035c8a34292b92d38e8889683dbee7309c705d7',
+  'bd0a41001e20133e9f1274b17ccbc6848ab29873',
+  "batch_id='0800'",
+  "enabled=false OR (",
+  "checkpoint->>'enabled'='true'",
+  "checkpoint->>'productionAllowed'='false'",
+  "checkpoint->>'maxSpendCents'='0'",
+  "checkpoint->'tasks'->0->>'assignmentId'='8018'",
+  'NOT VALID;',
+  'VALIDATE CONSTRAINT overnight_checkpoints_enabled_check;',
+ ])assert(sql.includes(value),value);
+ assert(!/\bUPDATE\s+engine_v2\.overnight_checkpoints\b/i.test(sql));
+ assert(!/\bINSERT\s+INTO\s+engine_v2\b/i.test(sql));
+ assert(!/\bGRANT\b/i.test(sql.replace(/^--[^\n]*$/gm,'')));
+});
