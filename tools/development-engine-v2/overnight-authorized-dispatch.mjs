@@ -23,7 +23,12 @@ export async function dispatchVerifiedOvernight({
  if(grant?.verified!==true||grant.batchId!==batchId||
   grant.manifestDigest!==manifestDigest||grant.revoked!==false||
   grant.productionAllowed!==false||grant.additionalSpend!==0||
-  grant.taskCount<registered.taskCount||!Number.isFinite(grant.expiresAt)||
+  !Number.isInteger(grant.taskCount)||grant.taskCount<registered.taskCount||
+  !Number.isFinite(grant.expiresAt)||
+  !Number.isFinite(grant.windowStart)||!Number.isFinite(grant.windowEnd)||
+  grant.windowEnd<=grant.windowStart||grant.windowEnd-grant.windowStart>16*3600000||
+  grant.windowEnd>grant.expiresAt||
+  grant.windowStart>Date.now()||grant.windowEnd<=Date.now()||
   grant.expiresAt<=Date.now())
   throw Error('Independent overnight signer scope missing');
  const instanceId=activationInstanceId(batchId);
