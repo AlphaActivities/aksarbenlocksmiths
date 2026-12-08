@@ -13,7 +13,7 @@ export async function validateDynamicEnvelope(envelope,approved){
 // The caller must retrieve the envelope and run from authenticated GitHub APIs.
 export async function verifyDynamicAcceptance({envelope,approved,requestSha,status,run,workflowPath,branch}){
  await validateDynamicEnvelope(envelope,approved);
- const context='alpha-v2/dynamic-browser';
+ const context=approved?.batchId==='002'?'alpha-v2/batch002-browser':'alpha-v2/dynamic-browser';
  const url='https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/'+run?.id;
  if(!sha.test(requestSha)||status?.context!==context||status.creator?.login!=='github-actions[bot]'||status.state!=='success'||status.target_url!==url||status.description!==('Batch '+envelope.batchId+' position '+envelope.position+' passed')||!Number.isSafeInteger(run?.id)||run.id<1||run.head_sha!==requestSha||run.head_branch!==branch||run.path!==workflowPath||run.event!=='push'||run.status!=='completed'||run.conclusion!=='success'||run.repository?.full_name!=='AlphaActivities/aksarbenlocksmiths')throw Error('Dynamic acceptance identity mismatch');
  return {passed:true,base:envelope.base,position:envelope.position,digest:envelope.digest,sha:requestSha,runId:run.id,widths:[390,820,1440],notificationsPassed:true,evidence:url};
