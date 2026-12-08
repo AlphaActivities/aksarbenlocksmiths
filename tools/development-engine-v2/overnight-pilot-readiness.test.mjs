@@ -10,7 +10,8 @@ function fixture(){
   productionAllowed:false,additionalSpend:0,expiresAt:now+3600000,taskCount:1,
   windowStart:now-1000,windowEnd:now+1000000};
  const checkpoint={batchId:'0800',manifestDigest:digest,approvalCommit:commit,
-  enabled:true,revision:0,taskCount:1,productionAllowed:false,additionalSpend:0};
+  enabled:true,revision:0,taskCount:1,productionAllowed:false,additionalSpend:0,
+  windowStart:now-1000,windowEnd:now+1000000};
  const runner={privateDeploymentVerified:true,protectedRoleVerified:true,
   ownerControlsVerified:true,productionAllowed:false,additionalSpend:0};
  const ports={
@@ -89,4 +90,19 @@ test('time bounded signer grant must cover the pilot instant',async()=>{
  assert.equal(r.reason,'independent-grant-unavailable');
  assert.equal(r.canLaunch,false);
  assert(!f.calls.includes('checkpoint'));
+});
+
+test('pilot never reports ready if durable checkpoint window disagrees with signed grant',async()=>{
+ for(const mutate of [
+  c=>delete c.windowStart,
+  c=>c.windowStart=now-999,
+  c=>c.windowEnd=now+1000001,
+  c=>c.windowEnd=NaN
+ ]){
+  const f=fixture();mutate(f.checkpoint);
+  const r=await read(f.ports);
+  assert.equal(r.reason,'checkpoint-disabled-or-mismatched');
+  assert.equal(r.canLaunch,false);
+  assert(!f.calls.includes('runner'));
+ }
 });
