@@ -76,5 +76,6 @@ export function verifyOvernightV3Grant({
   manifestDigest:registered.manifestDigest,revoked:false,
   productionAllowed:false,additionalSpend:0,
   taskCount:registered.taskCount,expiresAt:expires,
+  windowStart:start,windowEnd:end,
   approvedPaths:[...g.allowedPaths]});
 }
