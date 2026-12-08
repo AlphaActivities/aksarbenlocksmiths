@@ -2,11 +2,14 @@
 const HEX=/^[a-f0-9]{64}$/;
 const BATCH=/^\d{3,6}$/;
 export function assertRegisteredOvernightCheckpoint(checkpoint,registration){
- if(!checkpoint||!registration||!BATCH.test(checkpoint.batchId??'')||
-  checkpoint.batchId==='002'||checkpoint.version!==1||
+ if(!checkpoint||!registration||typeof checkpoint.batchId!=='string'||
+  !BATCH.test(checkpoint.batchId)||checkpoint.batchId==='002'||
+  checkpoint.version!==1||
   checkpoint.manifestDigest!==registration.manifestDigest||
   !HEX.test(checkpoint.manifestDigest??'')||
   registration.batchId!==checkpoint.batchId||
+  checkpoint.approvalCommit!==registration.approvalCommit||
+  checkpoint.revision<0||!Number.isSafeInteger(checkpoint.revision)||
   registration.registrationVerified!==true||
   !Number.isInteger(registration.taskCount)||
   registration.taskCount!==checkpoint.tasks?.length||
