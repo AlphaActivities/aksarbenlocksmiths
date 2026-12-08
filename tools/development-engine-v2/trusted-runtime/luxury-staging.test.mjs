@@ -62,7 +62,7 @@ test('signed staging moves only existing private preview branch after independen
  const {h,args,digest}=await call();
  const result=await publishLuxuryStaging(args);
  assert.deepEqual(result,{sha:newCommit,digest});
- assert.deepEqual(h.events,['standing','guard','acceptance','standing']);
+ assert.deepEqual(h.events,['standing','guard','acceptance','standing','guard','acceptance']);
  assert(h.paths.some(x=>x.method==='PATCH'&&x.path.endsWith('git/refs/heads/preview/cloudflare')));
  assert(!h.paths.some(x=>/heads\/(main|master|production)/.test(x.path)));
 });
@@ -71,7 +71,7 @@ test('no signature means zero writable GitHub operations',async()=>{
  await assert.rejects(publishLuxuryStaging(args),/Protected signer/);
  assert.equal(h.paths.filter(x=>x.method!=='GET').length,0);
 });
-test('stale private base blocks all candidate publication',async()=>{
+test('acceptance disappearing immediately before publish refuses private ref update',async()=>{\n const {h,args}=await call();\n let count=0;args.verifyAcceptance=async input=>{\n  count++;\n  if(count===2)return {state:'failed'};\n  return h.verifyAcceptance(input);\n };\n await assert.rejects(publishLuxuryStaging(args),/final independent acceptance changed/);\n assert(!h.paths.some(x=>x.method==='PATCH'));\n});\ntest('stale private base blocks all candidate publication',async()=>{
  const {h,args}=await call({stale:true});
  await assert.rejects(publishLuxuryStaging(args),/source moved/);
  assert.equal(h.paths.filter(x=>x.method!=='GET').length,0);
