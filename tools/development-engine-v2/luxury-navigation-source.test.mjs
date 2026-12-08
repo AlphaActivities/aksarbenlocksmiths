@@ -29,19 +29,22 @@ test('drawer remains constrained and header adapts to iPhone screens',()=>{
  assert.match(css,/@media \(max-width: 480px\)/);
  assert.match(css,/\.c1-shell \.c1-mobile-panel nav a\[aria-current="page"\]/);
 });
-test('replacement Batch 002 has ten distinct ordered tasks and no signed claims',()=>{
+test('replacement Batch 002 delegates task count while preserving unsigned boundaries',()=>{
  assert.equal(preflight.batchId,'002');
  assert.equal(preflight.client,'mike');
- assert.equal(preflight.tasks.length,10);
+ assert.equal(preflight.version,2);
+ assert.equal(preflight.planning.strategy,'automatic');
+ assert.equal(preflight.planning.minTasks,1);
+ assert.equal(preflight.planning.maxTasks,300);
+ assert.equal(preflight.planning.recommendedInitialTasks,1);
+ assert.equal(preflight.tasks.length,1);
  assert.equal(preflight.policy.productionAllowed,false);
  assert.equal(preflight.policy.additionalSpend,0);
  assert.equal(preflight.policy.noLiveCustomerDataWrites,true);
- for(let i=0;i<10;i++){
-  const t=preflight.tasks[i];
-  assert.equal(t.position,i+1);
-  assert.equal(t.assignmentId,String(i+11).padStart(3,'0'));
-  assert.deepEqual(t.dependsOn,i?[i]:[]);
-  assert.equal(t.execution,null);
-  assert.equal(t.independentApproval,'pending');
- }
+ const t=preflight.tasks[0];
+ assert.equal(t.position,1);
+ assert.equal(t.assignmentId,'011');
+ assert.deepEqual(t.dependsOn,[]);
+ assert.equal(t.execution,null);
+ assert.equal(t.independentApproval,'pending');
 });
