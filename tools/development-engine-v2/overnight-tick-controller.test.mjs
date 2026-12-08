@@ -10,7 +10,8 @@ function fixture(count=2){
   maxAttemptsPerTask:3,remainingOperations:600,
   maxSpendCents:0,spentCents:0,productionAllowed:false,liveCustomerWritesAllowed:false};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,
-  revoked:false,productionAllowed:false,additionalSpend:0,expiresAt:time+86400000};
+  revoked:false,productionAllowed:false,additionalSpend:0,expiresAt:time+86400000,
+  windowStart:Date.parse('2026-12-09T04:00:00Z'),windowEnd:Date.parse('2026-12-09T12:00:00Z')};
  const calls=[];
  const ports={
   loadCheckpoint:async batchId=>{calls.push('load');assert.equal(batchId,'0800');return structuredClone(checkpoint)},
