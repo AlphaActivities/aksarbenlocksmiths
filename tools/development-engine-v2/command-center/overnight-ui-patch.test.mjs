@@ -24,7 +24,7 @@ test('private owner UI patch is additive, requires exact existing anchors and no
  assert(o['/auth.mjs'].includes("'alpha_v2_overnight_owner_status'].includes(name)"));
  assert(o['/index.html'].includes('id="overnight-owner-status"'));
  assert(o['/app.mjs'].includes("ownerAuthorizedRpc('alpha_v2_overnight_owner_status')"));
- assert(o['/app.mjs'].includes("status.state==='disabled'"));
+ assert(o['/app.mjs'].includes("value.state==='disabled'"));
  assert(o['/app.mjs'].includes("value.productionAllowed!==false"));
  assert(o['/app.mjs'].includes("box.replaceChildren(title,detail)"));
  assert(o['/app.mjs'].includes("box.textContent='Overnight status temporarily unavailable.'"));
