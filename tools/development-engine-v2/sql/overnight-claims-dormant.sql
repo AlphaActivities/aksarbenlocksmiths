@@ -15,7 +15,7 @@ create table if not exists engine_v2.overnight_tasks (
  unique (batch_id,assignment_id),
  constraint overnight_verified_evidence check(
   (status='verified' and receipt is not null and receipt->>'verified'='true'
-    and coalesce(receipt->>'digest' ~ '^[a-f0-9]{64})
+    and coalesce(receipt->>'digest' ~ '^[a-f0-9]{64}$',false))
   or (status<>'verified' and receipt is null)
  ),
  constraint overnight_running_lease check(status<>'running' or lease is not null),
