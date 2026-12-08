@@ -26,7 +26,7 @@ test('incomplete audit cannot substitute for approval',()=>{
  assert.throws(()=>requireBatch002ReleaseReady(structuredClone(m),m),/audit plan/);
 });
 for(const [name,change] of Object.entries({
- missingTask:m=>m.tasks.pop(),wrongDependency:m=>m.tasks[1].dependsOn=[],
+ missingPosition:m=>m.tasks[1].position=3,wrongDependency:m=>m.tasks[1].dependsOn=[],
  duplicateAssignment:m=>m.tasks[1].assignmentId='011',
  unsupportedExecution:m=>delete m.tasks[0].execution,
  unauthorizedPath:m=>m.tasks[0].execution.edits[0].path='netlify/functions/crm.mjs',
