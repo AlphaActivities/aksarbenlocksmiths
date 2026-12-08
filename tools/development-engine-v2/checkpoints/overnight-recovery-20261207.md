@@ -73,3 +73,15 @@ A real intermodule contract mismatch was identified: the read only overnight-pil
 GitHub Actions policy review run 47988705621 passed 99 of 99 isolated tests, zero failures, after review branch code updates through commit dab854ca99319188f5c1090740d7718f1e624a0b.
 
 Still blocked: protected v3 signer approval and actual signed publication, registered batch and enabled durable checkpoint under independent approval, secure runtime wiring, owner auth mobile acceptance, one assignment live staging pilot with durable independent receipts, then evidence based scaling to 300. No new spend authorized. Existing keys, signing environment, historical Batch 002, and production must remain intact.
+
+## December 7, owner status identity hardening and live service readback
+
+GitHub engineering PR16 remained draft, head 4e1c282235e44b5b3bf5f2d08885369571d67b86 at start of review, signer PR14 remained draft at 4bf3350aca213df21cf4656969b387c5069cc162. A critical Supabase security issues check completed with zero critical issues reported, without claiming a broader security audit. Alpha Dev overnight_checkpoints=0, overnight_tasks=0, enabled=0.
+
+Cloudflare runner version cb101cae-a2a3-41cd-832e-37fc27cc6844 and Command Center version 307635f6-949d-4a87-a4d2-2300914af316 are unchanged and both have zero cron schedules. Netlify published deploy 6b00e538bb927938de80a8ce remains ready and unchanged.
+
+The owner status boundary previously accepted numeric IDs via regex coercion. It now requires a string before authentication or SQL reads, matching the other batch identity guards. Regression tests cover numeric, null, undefined and object batch IDs without authentication or read access.
+
+Isolated GitHub Actions run 47988891588 on 98192b66836b8c5c8c0a36c101afb633ffcfff25 passed 100/100 tests, zero failures. No live runtime, production, signing environment or database DDL changes.
+
+Still blocked on protected signing review, genuine runtime wiring, authenticated iPhone Command Center integration, authorized single assignment staged execution and independent durable receipts. Overnight completion estimate remains inherited 76 percent, not verified unattended operation. Additional spending limit $0. Preserve Batch 002, signer key and protected environment.
