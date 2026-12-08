@@ -8,7 +8,7 @@ export async function dispatchVerifiedOvernight({
 }={}){
  if(typeof batchId!=='string'||!/^\d{3,6}$/.test(batchId)||
   batchId==='002'||!SHA.test(manifestDigest??'')||
-  !ports||['readRegistered','verifyIndependentSigner','findInstance','createInstance']
+  !ports||['readRegistered','verifyIndependentSigner','findInstance','createInstance','readClock']
    .some(k=>typeof ports[k]!=='function'))
   throw Error('Trusted reusable overnight dispatch inputs missing');
  const registered=await ports.readRegistered({batchId});
@@ -16,6 +16,8 @@ export async function dispatchVerifiedOvernight({
   !registered.registrationVerified||!Number.isInteger(registered.taskCount)||
   registered.taskCount<1||registered.taskCount>300)
   throw Error('Independently registered overnight manifest missing');
+ const now=await ports.readClock();
+ if(!Number.isFinite(now))throw Error('Trusted overnight dispatch clock unavailable');
  const grant=await ports.verifyIndependentSigner({
   batchId,manifestDigest,approvalCommit:registered.approvalCommit,
   authorization
@@ -28,8 +30,8 @@ export async function dispatchVerifiedOvernight({
   !Number.isFinite(grant.windowStart)||!Number.isFinite(grant.windowEnd)||
   grant.windowEnd<=grant.windowStart||grant.windowEnd-grant.windowStart>16*3600000||
   grant.windowEnd>grant.expiresAt||
-  grant.windowStart>Date.now()||grant.windowEnd<=Date.now()||
-  grant.expiresAt<=Date.now())
+  grant.windowStart>now||grant.windowEnd<=now||
+  grant.expiresAt<=now)
   throw Error('Independent overnight signer scope missing');
  const instanceId=activationInstanceId(batchId);
  const existing=await ports.findInstance({instanceId});
