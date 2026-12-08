@@ -11,7 +11,8 @@ function fixture(){
   maxAttemptsPerTask:3,remainingOperations:20,maxSpendCents:0,spentCents:0,
   productionAllowed:false,liveCustomerWritesAllowed:false,customerNote:'private customer information'};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,
-  revoked:false,productionAllowed:false,additionalSpend:0,expiresAt:now+10000000,
+  revoked:false,productionAllowed:false,additionalSpend:0,
+  expiresAt:Date.parse('2026-12-09T13:00:00Z'),
   windowStart:Date.parse('2026-12-09T04:00:00Z'),windowEnd:Date.parse('2026-12-09T12:00:00Z'),
   privateKey:'secret signing data'};
  return {checkpoint,authorization,now};
