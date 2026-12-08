@@ -24,7 +24,8 @@ export async function readOvernightOwnerStatus({batchId,ports}={}){
   row.revision<0||typeof row.enabled!=='boolean'||
   ![row.total_tasks,row.queued_tasks,row.running_tasks,row.verified_tasks,
     row.retryable_tasks,row.blocked_tasks].every(x=>Number.isInteger(x)&&x>=0)||
-  row.total_tasks>300||row.running_tasks>1||
+  row.total_tasks<1||row.total_tasks>300||row.running_tasks>1||
+  (row.enabled===false&&row.running_tasks>0)||
   row.total_tasks!==row.queued_tasks+row.running_tasks+
    row.verified_tasks+row.retryable_tasks+row.blocked_tasks)
   throw Error('Untrusted overnight status readback rejected');
