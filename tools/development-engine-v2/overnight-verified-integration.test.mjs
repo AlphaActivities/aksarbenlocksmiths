@@ -27,7 +27,7 @@ function fixture(){
   registrationVerified:true,taskCount:1,firstAssignmentId:8000,
   sourceCommit:'e'.repeat(40),sourceRef:'preview/cloudflare',
   allowedPaths:['src/admin/main.tsx']};
- const checkpoint={version:1,revision:0,batchId:'0800',manifestDigest,
+ const checkpoint={version:1,revision:0,batchId:'0800',manifestDigest,approvalCommit,
   tasks:[{position:1,assignmentId:'8000',dependencies:[],status:'queued',attempts:0}],
   window:{startsAt:'2026-12-09T04:00:00Z',endsAt:'2026-12-09T12:00:00Z'},
   maxAttemptsPerTask:3,remainingOperations:10,maxSpendCents:0,spentCents:0,
