@@ -47,3 +47,10 @@ test('multiple conflicting aggregate records fail closed',async()=>{
  const f=fixture();f.ports.readStatusSummary=async()=>[row,row];
  await assert.rejects(readOvernightOwnerStatus({batchId:'0800',ports:f.ports}),/status query failed/);
 });
+
+test('owner status refuses numeric batch IDs before authentication or querying',async()=>{
+ const f=fixture();
+ for(const id of [800,null,undefined,{batchId:'0800'}])
+  await assert.rejects(readOvernightOwnerStatus({batchId:id,ports:f.ports}),/inputs unavailable/);
+ assert.deepEqual(f.calls,[]);
+});
