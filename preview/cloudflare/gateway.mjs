@@ -1,4 +1,5 @@
 import {createRemoteJWKSet, jwtVerify} from 'jose';
+export {PrivateVisualAssets} from './visual-assets-entrypoint.mjs';
 
 const issuer = 'https://red-brook-6c8d.cloudflareaccess.com';
 const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
