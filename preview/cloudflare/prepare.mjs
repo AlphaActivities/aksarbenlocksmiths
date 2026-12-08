@@ -1,6 +1,7 @@
 import {readFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {buildPrivateVisualAssetMap} from './visual-assets-service.mjs';
 if(createHash('sha256').update(readFileSync('baseline.tar.gz')).digest('hex') !== '4ede1bda1fc97f2cedb974999152af667e14a1eb609d5fb38a4a881226971d50') throw Error('Baseline checksum mismatch');
 mkdirSync('baseline',{recursive:true});
 execFileSync('tar',['-xzf','baseline.tar.gz','-C','baseline']);
@@ -19,4 +20,8 @@ for (const name of readdirSync(bundle + '/assets')) {
   add('/assets/' + name, bundle + '/assets/' + name, type + '; charset=utf-8');
 }
 writeFileSync('baseline/worker/assets.mjs', 'export const assets = ' + JSON.stringify(assets) + ';\n');
+const visualAssets = buildPrivateVisualAssetMap({
+  html: readFileSync(bundle + '/admin/index.html', 'utf8'), assets
+});
+writeFileSync('baseline/worker/visual-assets.mjs', 'export const visualAssetPaths = ' + JSON.stringify(Object.keys(visualAssets)) + ';\n');
 rmSync(bundle, {recursive: true});

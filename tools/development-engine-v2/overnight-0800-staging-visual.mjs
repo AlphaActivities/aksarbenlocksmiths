@@ -60,27 +60,7 @@ export async function collectOvernight0800StagingVisual({browser,sessionState,re
    const page=await context.newPage();
    const response=await page.goto(queue,{waitUntil:'domcontentloaded',timeout:20000});
    if(response?.status()!==200||page.url()!==queue)throw Error('Private staging queue unavailable');
-   const rows=[];
-   for(const [kind,expected] of Object.entries(colors)){
-    const group=page.locator('.c1-queue-group.c1-queue-'+kind);
-    await group.waitFor({state:'visible',timeout:15000});
-    await group.scrollIntoViewIfNeeded();
-    const style=await group.evaluate(element=>{
-     const s=getComputedStyle(element),r=element.getBoundingClientRect();
-     const x=Math.ceil(r.left)+1,y=Math.max(80,Math.ceil(r.top)+12);
-     const sampleVisible=y+6<r.bottom-12&&document.elementFromPoint(x,y+3)===element;
-     return {width:s.borderInlineStartWidth,color:s.borderInlineStartColor,
-      accent:s.getPropertyValue('--queue-accent').trim(),direction:s.direction,
-      x,y,sampleVisible};
-    });
-    if(style.width!=='5px'||style.color!==expected.color||style.accent!==expected.accent||
-       style.direction!=='ltr'||style.sampleVisible!==true||style.x<0||style.x+2>width||style.y<0||style.y+6>1000)
-     throw Error('Staged callback accent differs from the accepted candidate');
-    // Record a tiny border-only sample. Customer fields never enter the evidence.
-    const pixels=await page.screenshot({animations:'disabled',
-     clip:{x:style.x,y:style.y,width:2,height:6}});
-    rows.push({kind,width:style.width,color:style.color,accent:style.accent,pixelDigest:hash(pixels)});
-   }
+   const rows=await captureOvernight0800QueueAccents(page,width);
    samples.push({width,rows});
   }finally{
    await context.close();
@@ -91,4 +71,29 @@ export async function collectOvernight0800StagingVisual({browser,sessionState,re
   assignmentId:'8018',commit:receipt.sha,version:receipt.version,candidateDigest:candidate.digest,
   candidateSha:candidate.sha,browserRunId:candidate.runId,stagingRunId:receipt.runId,widths:[...widths],samples};
  return {...proof,evidenceDigest:await overnightVisualEvidenceDigest(proof)};
+}
+
+export async function captureOvernight0800QueueAccents(page,width){
+ const rows=[];
+ for(const [kind,expected] of Object.entries(colors)){
+  const group=page.locator('.c1-queue-group.c1-queue-'+kind);
+  await group.waitFor({state:'visible',timeout:15000});
+  await group.scrollIntoViewIfNeeded();
+  const style=await group.evaluate(element=>{
+   const s=getComputedStyle(element),r=element.getBoundingClientRect();
+   const x=Math.ceil(r.left)+1,y=Math.max(80,Math.ceil(r.top)+12);
+   const sampleVisible=y+6<r.bottom-12&&document.elementFromPoint(x,y+3)===element;
+   return {width:s.borderInlineStartWidth,color:s.borderInlineStartColor,
+    accent:s.getPropertyValue('--queue-accent').trim(),direction:s.direction,
+    x,y,sampleVisible};
+  });
+  if(style.width!=='5px'||style.color!==expected.color||style.accent!==expected.accent||
+     style.direction!=='ltr'||style.sampleVisible!==true||style.x<0||style.x+2>width||style.y<0||style.y+6>1000)
+   throw Error('Staged callback accent differs from the accepted candidate');
+  // Record a tiny border-only sample. Customer fields never enter the evidence.
+  const pixels=await page.screenshot({animations:'disabled',
+   clip:{x:style.x,y:style.y,width:2,height:6}});
+  rows.push({kind,width:style.width,color:style.color,accent:style.accent,pixelDigest:hash(pixels)});
+ }
+ return rows;
 }

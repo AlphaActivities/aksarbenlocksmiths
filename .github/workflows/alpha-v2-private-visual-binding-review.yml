@@ -1,0 +1,58 @@
+name: Alpha V2 private visual binding rehearsal
+on:
+  push:
+    branches: [review/alpha-v2-overnight-capacity-1000]
+    paths:
+      - .github/workflows/alpha-v2-private-visual-binding-review.yml
+      - preview/cloudflare/visual-assets-service.mjs
+      - tools/development-engine-v2/overnight-0800-service*.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-deployment-reader.mjs
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths' && github.ref == 'refs/heads/review/alpha-v2-overnight-capacity-1000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: .review
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 61a05e351c739933f35bf91bd21533b20cedf89f
+          path: .candidate
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 0c959b498a05cb2f866c2d610d618f00aba8dd9b
+          path: .request
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate the previously accepted CSS as a rehearsal fixture
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {pilotCandidateDigest} from './.review/tools/development-engine-v2/trusted-runtime/pilot-ci-adapter.mjs';
+          const root='.candidate/';
+          const path='src/admin/admin.css';
+          const envelope=JSON.parse(await readFile('.request/tools/development-engine-v2/qa/overnight-candidate.json','utf8'));
+          assert.deepEqual(Object.keys(envelope.files),[path]);
+          assert.equal(envelope.base,'61a05e351c739933f35bf91bd21533b20cedf89f');
+          assert.equal(await pilotCandidateDigest(envelope.files),'748f990f93e94ba16e6226845e32b35e830d418d857beb65fe7f8cef92fad9fe');
+          await writeFile(root+path,envelope.files[path]);
+          JS
+          test "$(git -C .candidate diff --name-only)" = src/admin/admin.css
+      - name: Test restricted asset scope and render in isolated Chromium
+        run: |
+          npm --prefix .review ci --no-audit --no-fund
+          ln -s "$PWD/.review/node_modules" .candidate/node_modules
+          cp .review/preview/cloudflare/{prepare.mjs,visual-assets-service.mjs} .candidate/preview/cloudflare/
+          (cd .candidate/preview/cloudflare && node prepare.mjs)
+          .review/node_modules/.bin/playwright install --with-deps chromium
+          node --test .review/tools/development-engine-v2/overnight-0800-private-visual-transport.test.mjs
+          node .review/tools/development-engine-v2/overnight-0800-service-browser-rehearsal.mjs .candidate/preview/cloudflare/baseline/worker
