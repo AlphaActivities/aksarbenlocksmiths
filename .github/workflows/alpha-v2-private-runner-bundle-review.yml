@@ -6,6 +6,9 @@ on:
     paths:
       - tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-private-status-bridge.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-pilot-preflight.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer-readback.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-registration-postgres.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-owner-status-runtime.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-owner-status.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-status-postgres.mjs
@@ -39,6 +42,7 @@ jobs:
           const source=readFileSync('tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs','utf8');
           assert(source.length>1000);
           assert(source.includes('readProtectedOvernightStatus'));
+          assert(source.includes('makePrivateOvernight0800Preflight'));
           assert(source.includes('overnight_status_summary'));
           assert(source.includes('status:404')||source.includes('status: 404'));
           assert(!source.includes('ALPHA_V2_OVERNIGHT_EXECUTION_ENABLED'));
