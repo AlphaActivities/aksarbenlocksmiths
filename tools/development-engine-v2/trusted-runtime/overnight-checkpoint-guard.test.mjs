@@ -29,7 +29,7 @@ test('read only checkpoint port returns separately registered receipt',async()=>
   readRegistered:async({batchId})=>{calls.push('registered:'+batchId);return x.registration}
  });
  const v=await p.loadCheckpoint('0800');
- assert.equal(v.checkpoint.batchId,'0800');
+ assert.equal(v.batchId,'0800');
  assert.deepEqual(calls,['checkpoint:0800','registered:0800']);
  await assert.rejects(p.loadCheckpoint('002'),/invalid/);
 });
@@ -44,6 +44,17 @@ test('registered checkpoint reader accepts exactly a string batch id and does no
   await assert.rejects(p.loadCheckpoint(invalid),/identity invalid/);
  assert.deepEqual(calls,[]);
  const result=await p.loadCheckpoint('0800');
- assert.equal(result.checkpoint.batchId,'0800');
+ assert.equal(result.batchId,'0800');
  assert.deepEqual(calls,['checkpoint:0800','registered:0800']);
+});
+
+test('registered checkpoint wrapper returns the exact checkpoint expected by overnight controller',async()=>{
+ const x=fixture();const p=makeRegisteredCheckpointPorts({
+  readCheckpoint:async()=>x.checkpoint,readRegistered:async()=>x.registration
+ });
+ const loaded=await p.loadCheckpoint('0800');
+ assert.strictEqual(loaded,x.checkpoint);
+ assert.equal(loaded.batchId,'0800');
+ assert.equal(loaded.version,1);
+ assert(!Object.hasOwn(loaded,'registration'));
 });
