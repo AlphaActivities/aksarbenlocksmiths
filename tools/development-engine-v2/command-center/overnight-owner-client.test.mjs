@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchOwnerOvernightStatus,validateOwnerOvernightSnapshot} from './overnight-owner-client.mjs';
+import {fetchOwnerOvernightStatus,fetchOvernightThroughExistingOwnerAuth,validateOwnerOvernightSnapshot} from './overnight-owner-client.mjs';
 
 const row={version:1,batchId:'0800',state:'disabled',revision:0,total:1,
  queued:1,running:0,verified:0,retryable:0,blocked:0,
@@ -71,4 +71,26 @@ test('a disabled or missing owner status is never described as an active executi
   productionAllowed:false,additionalSpendCents:0});
  assert.equal(x.state,'not-registered');
  assert.equal(x.running,0);
+});
+
+test('existing Command Center RPC adapter returns only validated aggregate without handling tokens',async()=>{
+ const calls=[];
+ const status=await fetchOvernightThroughExistingOwnerAuth({authorizedRpc:async(name,data)=>{
+  calls.push({name,data});
+  return row;
+ }});
+ assert.deepEqual(calls,[{name:'alpha_v2_overnight_owner_status',data:{}}]);
+ assert.equal(status.batchId,'0800');
+ assert.equal(status.state,'disabled');
+ assert.equal(status.running,0);
+ assert.equal(status.total,1);
+ assert(!JSON.stringify(status).includes('accessToken'));
+});
+
+test('unapproved RPC response and absent owner auth fail closed',async()=>{
+ await assert.rejects(fetchOvernightThroughExistingOwnerAuth(),/Signed in owner session required/);
+ await assert.rejects(fetchOvernightThroughExistingOwnerAuth({
+  authorizedRpc:async()=>null}),/Signed in owner session required/);
+ await assert.rejects(fetchOvernightThroughExistingOwnerAuth({
+  authorizedRpc:async()=>({...row,productionAllowed:true})}),/Untrusted private overnight owner status/);
 });
