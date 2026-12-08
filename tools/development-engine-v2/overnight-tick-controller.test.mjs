@@ -66,7 +66,8 @@ test('collision from compare and swap pauses for reconciliation',async()=>{
  const f=fixture();
  f.ports.claimExpected=async()=>({state:'already-claimed'});
  const x=await runOvernightTick({ports:f.ports});
- assert.deepEqual(x,{state:'reconcile',batchId:'0800',position:1,reason:'atomic-claim-collision'});
+ assert.deepEqual(x,{state:'reconciled',batchId:'0800',position:1,status:'running',reason:'atomic-claim-collision'});
+ assert.equal(f.calls.filter(x=>x==='reconcile').length,1);
 });
 test('independent permission denial cannot issue a claim',async()=>{
  const f=fixture();f.authorization.revoked=true;
@@ -94,4 +95,10 @@ test('missing trusted runtime port fails before reading the database',async()=>{
  const f=fixture();delete f.ports.verifyIndependentGrant;
  await assert.rejects(runOvernightTick({ports:f.ports}),/trusted durable overnight ports/i);
  assert.equal(f.calls.length,0);
+});
+
+test('claim collision without independent lease proof fails closed',async()=>{
+ const f=fixture();f.ports.claimExpected=async()=>({state:'already-claimed'});
+ f.ports.reconcileLease=async()=>null;
+ await assert.rejects(runOvernightTick({ports:f.ports}),/Conflicting durable assignment state unavailable/);
 });
