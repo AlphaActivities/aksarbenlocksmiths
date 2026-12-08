@@ -34,7 +34,7 @@ export function createOvernightAIProposal({
  ai,freePlanConfirmed,model,maxCalls=2
 }={}){
  if(freePlanConfirmed!==true||typeof ai?.run!=='function'||
-  typeof model!=='string'||!/^@cf\/[a-z0-9/_-]+$/.test(model)||
+  typeof model!=='string'||!/^@cf\/[a-z0-9/_.-]+$/.test(model)||
   !Number.isInteger(maxCalls)||maxCalls<1||maxCalls>2)
   throw Error('Private bounded AI capacity and provider unavailable');
  let calls=0;
