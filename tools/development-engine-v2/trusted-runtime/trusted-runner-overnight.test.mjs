@@ -32,6 +32,7 @@ function fakePorts({owner=true}={}){
 test('unchanged private Worker fetch and scheduler remain closed to overnight execution',()=>{
  const source=readFileSync(new URL('./trusted-runner.mjs',import.meta.url),'utf8');
  assert(source.includes("export { readProtectedOvernightStatus } from './overnight-private-status-bridge.mjs'"));
+ assert(source.includes("export { makePrivateOvernight0800Preflight } from './overnight-0800-pilot-preflight.mjs'"));
  assert.match(source,/fetch\(\)\s*\{\s*return new Response\(null,\s*\{ status: 404 \}\)/);
  assert(!source.includes('readProtectedOvernightStatus('));
  assert(!source.includes('ALPHA_V2_OVERNIGHT_EXECUTION_ENABLED'));
