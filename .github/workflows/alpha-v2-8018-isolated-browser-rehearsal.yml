@@ -1,0 +1,60 @@
+name: Alpha V2 8018 Isolated Synthetic Browser Rehearsal
+on:
+  push:
+    branches:
+      - review/alpha-v2-overnight-engine
+    paths:
+      - tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer-readback.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer.public.pem
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-grant.review.json
+      - .github/workflows/alpha-v2-8018-isolated-browser-rehearsal.yml
+permissions:
+  contents: read
+jobs:
+  isolated-rehearsal:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: .qa
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 61a05e351c739933f35bf91bd21533b20cedf89f
+          persist-credentials: false
+          path: .candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independently signed 8018 grant and edit only throwaway checkout
+        run: |
+          node --check .qa/tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs
+          node .qa/tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs prepare .candidate
+          test "$(git -C .candidate diff --name-only)" = 'src/admin/admin.css'
+          git -C .candidate diff --check
+      - name: Compile isolated private CRM source and install approved browser test dependencies
+        run: |
+          npm --prefix .candidate ci --no-audit --no-fund
+          (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json)
+          .candidate/node_modules/.bin/playwright install --with-deps chromium
+          (cd .candidate/preview/cloudflare && node prepare.mjs)
+      - name: Run synthetic authenticated Chrome acceptance at all three widths
+        env:
+          PILOT_PLAYWRIGHT: ${{ github.workspace }}/.candidate/node_modules/playwright
+          ALPHA_V2_BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/alpha-v2-8018-browser
+        run: node .qa/tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs accept .candidate
+      - name: Upload visual evidence with synthetic only markers
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-8018-synthetic-rehearsal
+          path: ${{ runner.temp }}/alpha-v2-8018-browser/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Record no release assertion
+        run: |
+          echo 'Synthetic browser rehearsal only, not a durable execution claim.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'No signing, Supabase writes, Cloudflare activation, customer data or Netlify deploy.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Reviewed source $GITHUB_SHA, CSS baseline 61a05e351c739933f35bf91bd21533b20cedf89f" >> "$GITHUB_STEP_SUMMARY"
