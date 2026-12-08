@@ -11,7 +11,7 @@ const REVOKED=base+'main/policies/revocations.json';
 const PEM=['-----BEGIN PUBLIC KEY-----','MCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=','-----END PUBLIC KEY-----',''].join(String.fromCharCode(10));
 const MAX_BYTES=10000;
 const readJson=async(url,fetcher)=>{
- const r=await fetcher(url,{method:'GET',redirect:'error',cache:'no-store'});
+ const r=await fetcher(url,{method:'GET',redirect:'manual',cache:'no-store'});
  if(r?.ok!==true||r.status!==200)throw Error('Independent signer source unavailable');
  const body=await r.text();
  if(typeof body!=='string'||body.length>MAX_BYTES)throw Error('Untrusted signer response size');

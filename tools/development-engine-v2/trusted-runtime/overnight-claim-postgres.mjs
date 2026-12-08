@@ -6,6 +6,7 @@ import {MAX_OVERNIGHT_ASSIGNMENTS} from '../batch-identity.mjs';
 const BATCH=/^\d{3,6}$/;
 const DIGEST=/^[a-f0-9]{64}$/;
 const TASK=/^\d{4,12}$/;
+const LEASE=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
  if(typeof env?.ALPHA_V2_QUEUE?.connectionString!=='string'||
   !env.ALPHA_V2_QUEUE.connectionString.trim()||typeof postgresFactory!=='function')
@@ -61,6 +62,25 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
     return {state:'claimed',batchId:rows[0].batch_id,
      manifestDigest:rows[0].manifest_digest,position:rows[0].task_position,
      lease:rows[0].lease};
+   });
+  },
+  finishExpected:async input=>{
+   if(input?.batchId!=='0800'||input.assignmentId!=='8018'||input.position!==1||
+    !DIGEST.test(input.manifestDigest??'')||!LEASE.test(input.lease??'')||
+    !Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<1||
+    input.receipt?.assignmentId!=='8018'||input.receipt.verified!==true||
+    !DIGEST.test(input.receipt.digest??''))
+    throw Error('Overnight completion scope rejected');
+   return withSql(async sql=>{
+    const [row,...extra]=await sql`select engine_v2.overnight_finish_verified_0800(
+     ${input.manifestDigest},${input.expectedRevision},${input.lease}::uuid,
+     ${JSON.stringify(input.receipt)}::jsonb) as completion`;
+    const saved=row?.completion;
+    if(extra.length||saved?.assignmentId!==input.assignmentId||saved.status!=='verified'||
+     saved.digest!==input.receipt.digest||saved.leased!==false||
+     saved.revision!==input.expectedRevision+1)
+     throw Error('Protected completion receipt mismatch');
+    return saved;
    });
   },
   reconcileLease:async input=>{
