@@ -31,6 +31,8 @@ test('ephemeral signature permits private scope only with exact durable registra
  assert.equal(x.verified,true);assert.equal(x.batchId,'0800');
  assert.equal(x.taskCount,300);assert.equal(x.productionAllowed,false);
  assert.equal(x.additionalSpend,0);
+ assert.equal(x.windowStart,Date.parse('2026-12-08T04:00:00Z'));
+ assert.equal(x.windowEnd,Date.parse('2026-12-08T12:00:00Z'));
 });
 test('persistent pinned key refuses unrecognized ephemeral test signing authority',()=>{
  const input=fixture();delete input.expectedFingerprint;
