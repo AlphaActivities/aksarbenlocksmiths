@@ -6,7 +6,8 @@ const BATCH=/^\d{3,6}$/;
 const DIGEST=/^[a-f0-9]{64}$/;
 const TASK=/^\d{4,12}$/;
 export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
- if(!env?.ALPHA_V2_QUEUE?.connectionString||typeof postgresFactory!=='function')
+ if(typeof env?.ALPHA_V2_QUEUE?.connectionString!=='string'||
+  !env.ALPHA_V2_QUEUE.connectionString.trim()||typeof postgresFactory!=='function')
   throw Error('Protected overnight database connection unavailable');
  const withSql=async callback=>{
   if(enabled!==true)throw Error('Overnight database operations are disabled');
@@ -21,7 +22,7 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
   // Current implementation reads only an exact, separately authorized
   // manifest receipt. It never provisions or signs a grant.
   loadCheckpoint:async batchId=>{
-   if(!BATCH.test(batchId??'')||batchId==='002')
+   if(typeof batchId!=='string'||!BATCH.test(batchId)||batchId==='002')
     throw Error('Overnight checkpoint batch scope rejected');
    return withSql(async sql=>{
     const rows=await sql`select * from engine_v2.overnight_read_checkpoint(
@@ -34,10 +35,12 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
    });
   },
   claimExpected:async input=>{
-   if(!BATCH.test(input?.batchId??'')||!DIGEST.test(input.manifestDigest??'')||
+   if(typeof input?.batchId!=='string'||!BATCH.test(input.batchId)||
+    !DIGEST.test(input.manifestDigest??'')||
     !Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||
     !Number.isInteger(input.position)||input.position<1||input.position>300||
-    !TASK.test(input.assignmentId??'')||BigInt(input.assignmentId)<8000n||
+    typeof input.assignmentId!=='string'||!TASK.test(input.assignmentId)||
+    BigInt(input.assignmentId)<8000n||
     !['claim','retry'].includes(input.mode)||
     input.maxSpendCents!==0||input.productionAllowed!==false)
     throw Error('Overnight atomic claim scope rejected');
@@ -60,7 +63,7 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
    });
   },
   reconcileLease:async input=>{
-   if(!BATCH.test(input?.batchId??'')||
+   if(typeof input?.batchId!=='string'||!BATCH.test(input.batchId)||
     !Number.isInteger(input.position)||input.position<1||input.position>300)
     throw Error('Overnight lease read scope rejected');
    return withSql(async sql=>{
