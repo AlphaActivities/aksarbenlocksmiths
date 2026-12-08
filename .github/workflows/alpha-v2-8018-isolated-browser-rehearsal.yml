@@ -37,6 +37,8 @@ jobs:
           git -C .candidate diff --check
       - name: Compile isolated private CRM source and install approved browser test dependencies
         run: |
+          mkdir -p .candidate/scripts
+          cp .qa/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           npm --prefix .candidate ci --no-audit --no-fund
           (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json)
           .candidate/node_modules/.bin/playwright install --with-deps chromium
