@@ -5,9 +5,10 @@ const digest='a'.repeat(64),commit='b'.repeat(40),now=Date.parse('2026-12-09T05:
 function fixture(){
  const calls=[];
  const registration={batchId:'0800',manifestDigest:digest,approvalCommit:commit,
-  registrationVerified:true,taskCount:1,productionAllowed:false,additionalSpend:0};
+  registrationVerified:true,taskCount:1,firstAssignmentId:8000,
+  productionAllowed:false,additionalSpend:0};
  const grant={verified:true,batchId:'0800',manifestDigest:digest,revoked:false,
-  productionAllowed:false,additionalSpend:0,expiresAt:now+3600000,taskCount:1,
+  productionAllowed:false,additionalSpend:0,expiresAt:now+3600000,taskCount:1,firstAssignmentId:8000,
   windowStart:now-1000,windowEnd:now+1000000};
  const checkpoint={batchId:'0800',manifestDigest:digest,approvalCommit:commit,
   enabled:true,revision:0,taskCount:1,productionAllowed:false,additionalSpend:0,
@@ -103,6 +104,21 @@ test('pilot never reports ready if durable checkpoint window disagrees with sign
   const r=await read(f.ports);
   assert.equal(r.reason,'checkpoint-disabled-or-mismatched');
   assert.equal(r.canLaunch,false);
+  assert(!f.calls.includes('runner'));
+ }
+});
+
+test('pilot readiness cannot hide assignment numbering changes behind task counts',async()=>{
+ for(const alter of [
+  f=>{f.registration.firstAssignmentId=7999},
+  f=>{f.registration.firstAssignmentId=8001;f.grant.firstAssignmentId=8002},
+  f=>{f.registration.firstAssignmentId=Number.MAX_SAFE_INTEGER;f.registration.taskCount=2},
+  f=>{delete f.registration.firstAssignmentId}
+ ]){
+  const f=fixture();alter(f);
+  const x=await read(f.ports);
+  assert.equal(x.readyForProtectedReview,false);
+  assert.equal(x.canLaunch,false);
   assert(!f.calls.includes('runner'));
  }
 });
