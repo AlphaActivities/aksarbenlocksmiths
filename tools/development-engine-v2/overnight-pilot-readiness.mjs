@@ -1,0 +1,62 @@
+// Read only owner pilot preflight. This file never signs, registers, claims,
+// launches a Cloudflare Workflow, runs AI or deploys code.
+// All evidence comes from separately authenticated trusted read ports.
+const BATCH=/^0[89]\d{2}$/;
+const SHA=/^[0-9a-f]{64}$/;
+const COMMIT=/^[0-9a-f]{40}$/;
+const blocked=(batchId,reason)=>Object.freeze({
+ batchId,state:'blocked',reason,readyForProtectedReview:false,
+ canLaunch:false,productionAllowed:false,additionalSpendCents:0
+});
+export async function readOvernightPilotReadiness({batchId,ports}={}){
+ if(typeof batchId!=='string'||!BATCH.test(batchId)||
+  !ports||['requireOwner','readClock','readRegistration','verifyGrant',
+   'readCheckpoint','inspectRunner'].some(p=>typeof ports[p]!=='function'))
+  throw Error('Private overnight pilot readiness ports unavailable');
+ // Authentication before any database, signer or infrastructure inspection.
+ if(await ports.requireOwner()!==true)throw Error('Owner authorization required');
+ const now=await ports.readClock();
+ if(!Number.isFinite(now))throw Error('Trusted readiness clock unavailable');
+ const registration=await ports.readRegistration({batchId});
+ if(registration===null)return blocked(batchId,'registration-missing');
+ if(registration?.batchId!==batchId||
+  !SHA.test(registration.manifestDigest??'')||
+  !COMMIT.test(registration.approvalCommit??'')||
+  registration.registrationVerified!==true||
+  !Number.isInteger(registration.taskCount)||registration.taskCount<1||
+  registration.taskCount>300||
+  registration.productionAllowed!==false||registration.additionalSpend!==0)
+  return blocked(batchId,'registration-invalid');
+ const grant=await ports.verifyGrant({
+  batchId,manifestDigest:registration.manifestDigest,
+  approvalCommit:registration.approvalCommit
+ });
+ if(grant?.verified!==true||grant.batchId!==batchId||
+  grant.manifestDigest!==registration.manifestDigest||
+  grant.revoked!==false||grant.productionAllowed!==false||
+  grant.additionalSpend!==0||
+  !Number.isFinite(grant.expiresAt)||grant.expiresAt<=now||
+  !Number.isInteger(grant.taskCount)||grant.taskCount<registration.taskCount)
+  return blocked(batchId,'independent-grant-unavailable');
+ const checkpoint=await ports.readCheckpoint({batchId});
+ if(checkpoint===null)return blocked(batchId,'checkpoint-unavailable');
+ if(checkpoint?.batchId!==batchId||
+  checkpoint.manifestDigest!==registration.manifestDigest||
+  checkpoint.approvalCommit!==registration.approvalCommit||
+  checkpoint.enabled!==true||
+  !Number.isSafeInteger(checkpoint.revision)||checkpoint.revision<0||
+  checkpoint.taskCount!==registration.taskCount||
+  checkpoint.productionAllowed!==false||checkpoint.additionalSpend!==0)
+  return blocked(batchId,'checkpoint-disabled-or-mismatched');
+ const runner=await ports.inspectRunner({batchId});
+ if(runner?.privateDeploymentVerified!==true||
+  runner?.protectedRoleVerified!==true||
+  runner?.ownerControlsVerified!==true||
+  runner?.productionAllowed!==false||runner?.additionalSpend!==0)
+  return blocked(batchId,'private-runtime-not-ready');
+ // Even a fully green readback is NOT launch authority.
+ return Object.freeze({batchId,state:'protected-review-eligible',
+  reason:null,readyForProtectedReview:true,canLaunch:false,
+  totalTasks:registration.taskCount,productionAllowed:false,
+  additionalSpendCents:0});
+}
