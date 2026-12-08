@@ -28,7 +28,7 @@ export async function activateAutonomousObjective({objective,ai,freePlanConfirme
  const registered=await registerSignedObjective({manifest:plan.manifest,
   signedGrant,publicKey,ledger,signerCommit,now,
   register:ports.registerManifest,readBack:ports.readRegistered});
- const instanceId='alpha-v2-standing-development-002-v2';
+ const instanceId='alpha-v2-activation-002-v1';
  const result=await ports.dispatchWorkflow({instanceId,
   manifest:plan.manifest,manifestDigest:registered.manifestDigest});
  if(result?.instanceId!==instanceId||result?.manifestDigest!==registered.manifestDigest||
