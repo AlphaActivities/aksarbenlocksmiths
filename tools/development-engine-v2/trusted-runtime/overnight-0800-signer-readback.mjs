@@ -8,8 +8,7 @@ const signerCommit='bd0a41001e20133e9f1274b17ccbc6848ab29873';
 const base='https://raw.githubusercontent.com/'+signerRepo+'/';
 const SIGNED=base+signerCommit+'/policies/overnight/0800.signed.json';
 const REVOKED=base+'main/policies/revocations.json';
-const PEM='-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----\n';
-const MAX_BYTES=10000;
+const PEM=`-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----\n`;\nconst MAX_BYTES=10000;
 const readJson=async(url,fetcher)=>{
  const r=await fetcher(url,{method:'GET',redirect:'error',cache:'no-store'});
  if(r?.ok!==true||r.status!==200)throw Error('Independent signer source unavailable');
