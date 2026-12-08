@@ -1,5 +1,6 @@
 import {pilotCandidateDigest} from './pilot-ci-adapter.mjs';
 import {validateMultiPlan} from '../approved-ai-multi.mjs';
+import {approvedPatchForTask} from '../approved-patch.mjs';
 
 // The replacement Batch 002 has exactly one private staging destination.
 // Never use the production branch, a caller-provided branch, or Netlify.
@@ -21,8 +22,11 @@ export async function publishLuxuryStaging({
   approved.tasks?.length!==1||receipt?.position!==1||
   receipt?.base!==base||!SHA.test(base??'')||!SHA.test(receipt.sha??''))
   throw Error('Luxury staging scope rejected');
- const plan=validateMultiPlan(approved.tasks[0].execution,approved,1);
- const paths=plan.targets.map(t=>t.path).sort();
+ const execution=approved.tasks[0].execution;
+ const plan=execution?.mode==='scoped-ai-multi'?
+  validateMultiPlan(execution,approved,1):approvedPatchForTask(approved,1);
+ if(!plan)throw Error('Unapproved luxury staging execution plan');
+ const paths=(plan.mode==='scoped-ai-multi'?plan.targets:plan.edits).map(t=>t.path).sort();
  if(plan.base!==base||paths.length<1||paths.length>2||
    paths.some(p=>!PATHS.has(p))||!candidate||
    Object.keys(candidate).length!==paths.length||
