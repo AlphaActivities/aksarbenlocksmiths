@@ -61,6 +61,8 @@ jobs:
           set -euo pipefail
           (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json && npm run test:crm)
           (cd .candidate/preview/cloudflare && node prepare.mjs)
+          mkdir -p .candidate/scripts
+          cp .trusted/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
           node .trusted/tools/development-engine-v2/batch002-luxury-browser-acceptance.mjs .candidate
       - name: Recheck current independent grant and revocation after browser acceptance
         env:
