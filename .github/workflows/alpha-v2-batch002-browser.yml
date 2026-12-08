@@ -1,0 +1,91 @@
+name: Alpha V2 Batch 002 isolated signed browser acceptance
+on:
+  push:
+    branches: [review/batch002-acceptance]
+    paths: [tools/development-engine-v2/qa/dynamic-candidate.json]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      batch: ${{ steps.source.outputs.batch }}
+      position: ${{ steps.source.outputs.position }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: .request
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 19353ca072a00af233e0af42f0f179638c59765e
+          path: .trusted
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independently validate protected v2 grant and immutable candidate source
+        id: source
+        env:
+          ALPHA_BATCH002_PUBLIC_KEY: ${{ vars.ALPHA_PERMANENT_APPROVAL_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          request=.request/tools/development-engine-v2/qa/dynamic-candidate.json
+          test -n "$ALPHA_BATCH002_PUBLIC_KEY"
+          sha=$(node .trusted/tools/development-engine-v2/browser-batch002-signed-approval.mjs source "$request" "$RUNNER_TEMP/approved-002.json")
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "batch=002" >> "$GITHUB_OUTPUT"
+          echo "position=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          path: .candidate
+          persist-credentials: false
+      - name: Apply only independently signed exact candidate edits
+        run: |
+          set -euo pipefail
+          node .trusted/tools/development-engine-v2/dynamic-ci-prepare.mjs             .request/tools/development-engine-v2/qa/dynamic-candidate.json             "$RUNNER_TEMP/approved-002.json" .candidate
+      - name: Install reproducible application and independent browser tools
+        run: |
+          set -euo pipefail
+          npm --prefix .candidate ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/engine-tools" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/engine-tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PILOT_PLAYWRIGHT=$RUNNER_TEMP/engine-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Verify private CRM source, responsive navigation and browser acceptance
+        run: |
+          set -euo pipefail
+          (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json && npm run test:crm)
+          (cd .candidate/preview/cloudflare && node prepare.mjs)
+          node .trusted/tools/development-engine-v2/batch002-luxury-browser-acceptance.mjs .candidate
+      - name: Recheck current independent grant and revocation after browser acceptance
+        env:
+          ALPHA_BATCH002_PUBLIC_KEY: ${{ vars.ALPHA_PERMANENT_APPROVAL_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          node .trusted/tools/development-engine-v2/browser-batch002-signed-approval.mjs recheck             .request/tools/development-engine-v2/qa/dynamic-candidate.json "$RUNNER_TEMP/approved-002.json"
+  receipt:
+    needs: browser
+    if: always() && github.ref == 'refs/heads/review/batch002-acceptance' && (needs.browser.result == 'success' || needs.browser.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish independent Batch 002 request commit acceptance receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          set -euo pipefail
+          if [ "$BROWSER_RESULT" != success ]; then
+            gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA"               -f state=failure -f context=alpha-v2/batch002-browser               -f description="Batch 002 independent acceptance failed"               -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
+            exit 0
+          fi
+          gh api --method POST "repos/AlphaActivities/aksarbenlocksmiths/statuses/$REQUEST_SHA"             -f state=success -f context=alpha-v2/batch002-browser             -f description="Batch 002 position 1 passed"             -f target_url="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/$RUN_ID"
