@@ -222,10 +222,13 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
         task.execution.targets.every(t=>['src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)));
     const luxuryStandingScope=manifest.batchId==='002'&&
       manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
-      approved.tasks.length===1&&approved.tasks.every(task=>
-        task.execution?.mode==='scoped-ai-multi' &&
-        task.execution.targets.length>=1&&
-        task.execution.targets.every(t=>['src/admin/main.tsx','src/admin/admin.css'].includes(t.path)));
+      approved.tasks.length===1&&approved.tasks.every(task=>{
+        const execution=task.execution;
+        const items=execution?.mode==='scoped-ai-multi'?execution.targets:
+          execution?.mode==='approved-edits'?execution.edits:null;
+        return Array.isArray(items)&&items.length>=1&&items.length<=2&&
+          items.every(t=>['src/admin/main.tsx','src/admin/admin.css'].includes(t.path));
+      });
     const signedBrowserScope=legacyStandingScope||luxuryStandingScope;
     if(manifest.batchId==='002'&&!luxuryStandingScope)
       throw Error('Batch 002 protected private luxury staging path unavailable');
