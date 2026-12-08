@@ -6,7 +6,7 @@ const allowedColumns=[
  'running_tasks','verified_tasks','retryable_tasks','blocked_tasks','updated_at'
 ];
 export async function readOvernightOwnerStatus({batchId,ports}={}){
- if(!batchPattern.test(batchId??'')||batchId==='002'||
+ if(typeof batchId!=='string'||!batchPattern.test(batchId)||batchId==='002'||
   typeof ports?.requireOwner!=='function'||
   typeof ports?.readStatusSummary!=='function')
   throw Error('Protected overnight owner status inputs unavailable');
