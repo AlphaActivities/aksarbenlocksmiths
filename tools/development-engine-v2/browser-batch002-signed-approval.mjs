@@ -21,7 +21,7 @@ export async function verifyBatch002BrowserRequest({candidate,publicKey,read=rea
  const manifest=candidate?.standingManifest;
  if(!manifest||candidate?.batchId!=='002'||candidate?.position!==1||
   manifest.batchId!=='002'||manifest.tasks?.length!==1||
-  manifest.tasks[0]?.execution?.mode!=='scoped-ai-multi'||
+  !['scoped-ai-multi','approved-edits'].includes(manifest.tasks[0]?.execution?.mode)||
   !SHA.test(manifest.tasks[0].execution.base??'')||
   manifest.tasks[0].execution.base!==candidate.base)
   throw Error('Batch 002 exact private staging plan missing');
