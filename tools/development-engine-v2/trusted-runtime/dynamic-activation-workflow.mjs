@@ -105,6 +105,7 @@ import {scopedFreshVerification} from './verification-fresh-live.mjs';
 import {awaitFreshVerification,recheckFreshVerification} from './verification-acceptance-loop.mjs';
 import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
 import {publishStandingStaging} from './standing-staging.mjs';
+import {publishLuxuryStaging} from './luxury-staging.mjs';
 import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
 import { pilotCandidateDigest } from './pilot-ci-adapter.mjs';
 
@@ -164,6 +165,12 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
       };
       if(standingSubmitted){
         if(this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1')throw Error('Standing publisher disabled');
+        if(approved.batchId==='002')return publishLuxuryStaging({
+          ...options,
+          verifyStanding:manifest=>requireSignedDevelopmentManifest({
+            manifest,publicKey:this.env.ALPHA_V2_STANDING_PUBLIC_KEY
+          })
+        });
         return publishStandingStaging({
           ...options,
           verifyStanding:manifest=>approvedStandingManifest({
@@ -208,10 +215,20 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     };
     await step.do('verify provisioned activation manifest', once,
       async () => { await useQueue(queue => queue.submit(manifest)); return true; });
-    const signedBrowserScope=manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
+    const legacyStandingScope=manifest.batchId!=='002'&&
+      manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
       approved.tasks.length<=2&&approved.tasks.every(task=>
         task.execution?.mode==='scoped-ai-multi' &&
         task.execution.targets.every(t=>['src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)));
+    const luxuryStandingScope=manifest.batchId==='002'&&
+      manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
+      approved.tasks.length===1&&approved.tasks.every(task=>
+        task.execution?.mode==='scoped-ai-multi' &&
+        task.execution.targets.length>=1&&
+        task.execution.targets.every(t=>['src/admin/main.tsx','src/admin/admin.css'].includes(t.path)));
+    const signedBrowserScope=legacyStandingScope||luxuryStandingScope;
+    if(manifest.batchId==='002'&&!luxuryStandingScope)
+      throw Error('Batch 002 protected private luxury staging path unavailable');
     const git = this.ctx.exports.DynamicActivationOperations;
     const results = [];
     for (const task of manifest.tasks) {
