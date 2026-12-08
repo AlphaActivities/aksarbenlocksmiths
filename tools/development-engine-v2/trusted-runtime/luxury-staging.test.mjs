@@ -16,8 +16,7 @@ const approved=compileObjectiveDraft({
   acceptance:'Independent keyboard, iPhone drawer and desktop browser verification',
   targets:[{path:main,anchor:'const testedHamburger = true;',maxReplacementChars:200}]}]
 }).manifest;
-const candidate={[main]:'const testedHamburger = false;
-// verified private luxury preview'};
+const candidate={[main]:'const testedHamburger = false;\n// verified private luxury preview'};
 function harness({signatureFailure=false,stale=false}={}){
  let head=stale?'e'.repeat(40):base;
  const paths=[],events=[];
