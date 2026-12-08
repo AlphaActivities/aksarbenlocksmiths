@@ -28,7 +28,7 @@ export function makeRegisteredCheckpointPorts({readCheckpoint,readRegistered}){
     readCheckpoint(batchId),readRegistered({batchId})
    ]);
    assertRegisteredOvernightCheckpoint(checkpoint,registration);
-   return {checkpoint,registration};
+   return checkpoint;
   }
  };
 }
