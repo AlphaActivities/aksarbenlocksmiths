@@ -233,6 +233,8 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     const results = [];
     for (const task of manifest.tasks) {
       const position = task.position;
+      // Existing staging publisher accepts each verified candidate only when its
+      // plan is a one-task, independently signed, private preview operation.
       const result = await runDynamicAssignment({
       manifest, approved, position, step,
       standingManifest:signedBrowserScope?manifest:null,
