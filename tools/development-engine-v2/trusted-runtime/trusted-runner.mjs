@@ -2,17 +2,7 @@ import { checkMikeGitHubIdentity } from './mike-github-identity.mjs';
 import { checkNavigationQueue, verifyQueueConnection } from './queue-check.mjs';
 import { standaloneInference } from '../standalone-inference.mjs';
 import { models } from '../workers-ai.mjs';
-import { makePrivateOvernightOwnerStatus } from './overnight-owner-status-runtime.mjs';
-
-// Private owner status composition only, not an exposed HTTP endpoint.
-// Existing Worker behavior remains unchanged until a separately reviewed
-// trusted owner-authenticated invocation calls this exported function.
-export async function readProtectedOvernightStatus({ env, postgresFactory, requireOwner, batchId } = {}) {
-  if (typeof requireOwner !== 'function') throw Error('Trusted owner verifier missing');
-  if (batchId !== '0800') throw Error('Unapproved owner status batch');
-  const reader = makePrivateOvernightOwnerStatus({ env, postgresFactory, requireOwner });
-  return reader.readStatus(batchId);
-}
+export { readProtectedOvernightStatus } from './overnight-private-status-bridge.mjs';
 
 export default {
   fetch() {
