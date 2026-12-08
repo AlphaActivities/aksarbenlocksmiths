@@ -6,10 +6,13 @@ import { pilotCandidateDigest } from './pilot-ci-adapter.mjs';
 import { dynamicQuarantinePath, publishPilotCandidate } from './pilot-publisher.mjs';
 
 const repo = '/repos/AlphaActivities/aksarbenlocksmiths';
-const branch = 'dev/development-engine-v2-results';
-const workflowPath = '.github/workflows/alpha-v2-dynamic-browser.yml';
+const legacyBranch = 'dev/development-engine-v2-results';
+const luxuryBranch = 'review/batch002-acceptance';
+const legacyWorkflow = '.github/workflows/alpha-v2-dynamic-browser.yml';
+const luxuryWorkflow = '.github/workflows/alpha-v2-batch002-browser.yml';
 const sha = /^[a-f0-9]{40}$/;
-const context = 'alpha-v2/dynamic-browser';
+const legacyContext = 'alpha-v2/dynamic-browser';
+const luxuryContext = 'alpha-v2/batch002-browser';
 
 async function textAt(request, path, commit) {
   if (!sha.test(commit ?? '')) throw Error('Invalid GitHub commit');
@@ -21,6 +24,10 @@ async function textAt(request, path, commit) {
 }
 
 export function dynamicGitHubTransport(request, approved) {
+  const isLuxury=approved?.batchId==='002';
+  const branch=isLuxury?luxuryBranch:legacyBranch;
+  const workflowPath=isLuxury?luxuryWorkflow:legacyWorkflow;
+  const context=isLuxury?luxuryContext:legacyContext;
   return dynamicAcceptanceTransport({ approved, branch, workflowPath, transport: {
     async publishRequest(envelope) {
       const head = await request(repo + '/git/ref/heads/' + branch);
@@ -48,7 +55,7 @@ export function dynamicGitHubTransport(request, approved) {
       }
       const candidate = { [dynamicQuarantinePath]: JSON.stringify(envelope) + '\n' };
       return publishPilotCandidate(request, {
-        mode: 'dynamicQuarantine', base, candidate,
+        mode: isLuxury?'luxuryQuarantine':'dynamicQuarantine', base, candidate,
         acceptance: { base, digest: await pilotCandidateDigest(candidate), passed: true }
       });
     },
