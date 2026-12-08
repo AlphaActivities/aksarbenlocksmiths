@@ -25,3 +25,19 @@ Do not merge PR #16 into client production or PR #14 into signer main without pr
 
 ## Provenance and scope
 Checkpoint assembled from connector read-only inspection on December 7, 2026 America/Los_Angeles. No user or customer secrets included.
+
+## December 7 Trench 3 continuation, verified engineering
+
+Review code fixed the protected overnight tick mismatch: runOvernightTick now requires an exact text batchId and passes that identity to loadCheckpoint(batchId). It rejects legacy 002, malformed or numeric identifiers, and a durable checkpoint whose batch identity differs. This matches the actual engine_v2.overnight_read_checkpoint(p_batch text) PostgreSQL contract.
+
+New owner-gated, read-only overnight-pilot-readiness.mjs and tests assess exact signed registration, a current nonrevoked independent grant, aligned database checkpoint, and protected runner/owner controls. Even full success returns canLaunch=false; this inspection never signs, launches, registers, schedules, deploys or claims.
+
+GitHub engineering CI run 47987582511, commit f92cb81311df1b65beb2bcded502255c24876a31, passed 96 of 96 automated tests with zero failures. An earlier intermediate run 47987262040 failed when a numeric batchId was coerced to text; validation was corrected, rerun 47987327239 passed 88/88, and the expanded readiness suite was added and confirmed in the final 96/96 run. Intermediate errors are recorded rather than concealed.
+
+Live Alpha Dev verification: project ACTIVE_HEALTHY, engine_v2.overnight_checkpoints=0 rows, overnight_tasks=0 rows, enabled checkpoints=0, enabled=false table constraint present, RLS enabled on both tables. All four overnight functions have EXECUTE granted for alpha_v2_runner, with anon, authenticated and service_role unable to execute. Owner registry contains one record, overnight_status_summary('0800') yields zero rows. This verifies DB restrictions, not live execution readiness.
+
+Cloudflare trusted runner and private Command Center remained deployed, with no schedules found on either. Netlify published site remains ready. No live runtime modifications made.
+
+Signing PR14 still remains a protected draft. No v3 signed grant, new independent authorization approval, permitted private provisioner wiring, live overnight registration, Cloudflare workflow start or new unattended pilot was performed. Do not relax the enabled=false constraint or skip protected owner approval. Additional spending authorization remains $0. Independent verified browser acceptance and progressive live batch capacity are still blocked.
+
+The code workflow can now request the precise permitted database batch. Next is a separately reviewed protected v3 grant and exact time bound registration, then private runtime binding, owner auth acceptance and a one assignment staged pilot. Retest before any activation.
