@@ -5,6 +5,7 @@ const refs = Object.freeze({
   probe: 'dev/development-engine-v2-results',
   quarantine: 'dev/development-engine-v2-results',
   dynamicQuarantine: 'dev/development-engine-v2-results',
+  luxuryQuarantine: 'review/batch002-acceptance',
   development: 'dev/v2-crm-navigation',
   staging: 'preview/cloudflare'
 });
@@ -16,7 +17,7 @@ const gitSha = /^[0-9a-f]{40}$/;
 export async function publishPilotCandidate(request, { mode, base, candidate, acceptance }) {
   const branch = Object.hasOwn(refs, mode) ? refs[mode] : null;
   const permitted = mode === 'probe' ? [proofPath] : mode === 'quarantine' ? [quarantinePath] :
-    mode === 'dynamicQuarantine' ? [dynamicQuarantinePath] : allowedPaths;
+    ['dynamicQuarantine','luxuryQuarantine'].includes(mode) ? [dynamicQuarantinePath] : allowedPaths;
   const entries = Object.entries(candidate ?? {}).sort(([a], [b]) => a.localeCompare(b));
   if (!branch || !gitSha.test(base ?? '') || !entries.length ||
       entries.some(([path, content]) => !permitted.includes(path) || typeof content !== 'string' ||
@@ -50,7 +51,7 @@ export async function publishPilotCandidate(request, { mode, base, candidate, ac
   });
   if (!gitSha.test(tree.sha ?? '') || tree.sha === parent.tree.sha) throw Error('Candidate did not produce a new tree');
   const commit = await request(api + '/git/commits', 'POST', {
-    message: mode === 'dynamicQuarantine' ? '[skip netlify] Alpha V2 dynamic isolated test request' :
+    message: ['dynamicQuarantine','luxuryQuarantine'].includes(mode) ? '[skip netlify] Alpha V2 dynamic isolated test request' :
       '[skip netlify] Alpha V2 Batch 001 ' + (mode === 'probe' ? 'publisher verification' : mode === 'quarantine' ? 'isolated test request' : 'verified candidate'),
     tree: tree.sha, parents: [base]
   });
