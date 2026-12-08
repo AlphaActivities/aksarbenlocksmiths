@@ -112,3 +112,25 @@ test('owner Command Center overnight status RPC is read only and owner gated',()
  assert(!/\b(?:lease|receipt|access_token|secret|private_key)\b/i.test(body));
  assert(!/\b(?:GRANT\s+ALL|TO\s+anon|TO\s+PUBLIC)\b/i.test(body));
 });
+
+test('pending review 0800 registration reader exposes exact signed scope to runner only',()=>{
+ const sql=readFileSync(new URL('./sql/overnight-0800-registration-reader.review.sql',import.meta.url),'utf8');
+ for(const expected of [
+  'CREATE OR REPLACE FUNCTION engine_v2.overnight_read_registration(p_batch text)',
+  'STABLE SECURITY DEFINER',
+  "SET search_path TO 'pg_catalog'",
+  'engine_v2.overnight_checkpoints',
+  'engine_v2.approval_registry',
+  'engine_v2.dynamic_batches',
+  'engine_v2.overnight_tasks',
+  "p_batch='0800'",
+  "'bd0a41001e20133e9f1274b17ccbc6848ab29873'",
+  "'940b7695ffa0d1ce3bc83b451035c8a34292b92d38e8889683dbee7309c705d7'",
+  "'61a05e351c739933f35bf91bd21533b20cedf89f'",
+  "'src/admin/admin.css'",
+  'REVOKE ALL ON FUNCTION',
+  'FROM PUBLIC, anon, authenticated',
+  'TO alpha_v2_runner'
+ ])assert(sql.includes(expected),expected);
+ assert(!/\\b(?:DROP TABLE|ALTER TABLE|UPDATE engine_v2|DELETE FROM engine_v2|INSERT INTO engine_v2)\\b/i.test(sql));
+});
