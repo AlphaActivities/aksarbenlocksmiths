@@ -35,7 +35,8 @@ export function makeCloudflareWorkflowDispatcher({
    throw Error('Cloudflare dispatch missing matching signed Supabase receipt');
   const url='https://api.cloudflare.com/client/v4/accounts/'+accountId+
    '/workflows/'+WORKFLOW+'/instances';
-  // The existing Workflow expects the approved manifest itself as event.payload.\n  const payload=manifest;
+  // The existing Workflow expects the approved manifest itself as event.payload.
+  const payload=manifest;
   const init={method:'POST',redirect:'manual',headers:{
     'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'
   },body:JSON.stringify({instance_id:ID,params:JSON.stringify(payload)})};
