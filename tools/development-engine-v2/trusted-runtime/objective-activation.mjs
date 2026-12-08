@@ -1,5 +1,6 @@
 import {planObjectiveAutomatically} from '../objective-planning-ai.mjs';
 import {registerSignedObjective} from '../objective-registration.mjs';
+import {activationInstanceId} from '../batch-identity.mjs';
 
 // Internal authenticated Cloudflare Workflow orchestration.
 // Caller cannot provide authority, source files, signer or registration receipts.
@@ -30,7 +31,7 @@ export async function activateAutonomousObjective({objective,ai,freePlanConfirme
  const registered=await registerSignedObjective({manifest:plan.manifest,
   signedGrant,publicKey,ledger,signerCommit,now,
   register:ports.registerManifest,readBack:ports.readRegistered});
- const instanceId='alpha-v2-activation-002-v1';
+ const instanceId=activationInstanceId(plan.manifest.batchId);
  const result=await ports.dispatchWorkflow({instanceId,
   manifest:plan.manifest,manifestDigest:registered.manifestDigest});
  if(result?.instanceId!==instanceId||result?.manifestDigest!==registered.manifestDigest||
