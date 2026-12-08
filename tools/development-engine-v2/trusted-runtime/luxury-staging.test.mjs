@@ -16,7 +16,8 @@ const approved=compileObjectiveDraft({
   acceptance:'Independent keyboard, iPhone drawer and desktop browser verification',
   targets:[{path:main,anchor:'const testedHamburger = true;',maxReplacementChars:200}]}]
 }).manifest;
-const candidate={[main]:'const testedHamburger = false;\n// verified private luxury preview'};
+const candidate={[main]:'const testedHamburger = false;
+// verified private luxury preview'};
 function harness({signatureFailure=false,stale=false}={}){
  let head=stale?'e'.repeat(40):base;
  const paths=[],events=[];
@@ -71,7 +72,17 @@ test('no signature means zero writable GitHub operations',async()=>{
  await assert.rejects(publishLuxuryStaging(args),/Protected signer/);
  assert.equal(h.paths.filter(x=>x.method!=='GET').length,0);
 });
-test('acceptance disappearing immediately before publish refuses private ref update',async()=>{\n const {h,args}=await call();\n let count=0;args.verifyAcceptance=async input=>{\n  count++;\n  if(count===2)return {state:'failed'};\n  return h.verifyAcceptance(input);\n };\n await assert.rejects(publishLuxuryStaging(args),/final independent acceptance changed/);\n assert(!h.paths.some(x=>x.method==='PATCH'));\n});\ntest('stale private base blocks all candidate publication',async()=>{
+test('acceptance disappearing immediately before publish refuses private ref update',async()=>{
+ const {h,args}=await call();
+ let count=0;args.verifyAcceptance=async input=>{
+  count++;
+  if(count===2)return {state:'failed'};
+  return h.verifyAcceptance(input);
+ };
+ await assert.rejects(publishLuxuryStaging(args),/final independent acceptance changed/);
+ assert(!h.paths.some(x=>x.method==='PATCH'));
+});
+test('stale private base blocks all candidate publication',async()=>{
  const {h,args}=await call({stale:true});
  await assert.rejects(publishLuxuryStaging(args),/source moved/);
  assert.equal(h.paths.filter(x=>x.method!=='GET').length,0);
