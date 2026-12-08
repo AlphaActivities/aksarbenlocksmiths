@@ -41,3 +41,13 @@ Cloudflare trusted runner and private Command Center remained deployed, with no 
 Signing PR14 still remains a protected draft. No v3 signed grant, new independent authorization approval, permitted private provisioner wiring, live overnight registration, Cloudflare workflow start or new unattended pilot was performed. Do not relax the enabled=false constraint or skip protected owner approval. Additional spending authorization remains $0. Independent verified browser acceptance and progressive live batch capacity are still blocked.
 
 The code workflow can now request the precise permitted database batch. Next is a separately reviewed protected v3 grant and exact time bound registration, then private runtime binding, owner auth acceptance and a one assignment staged pilot. Retest before any activation.
+
+## December 7 protected pilot window hardening
+
+Verified current live state before write: engineering PR16 remained draft at commit 272c9b98178fe7b3907b5f2a736c958fb29868a2. Independent signer PR14 remained draft at commit 4bf3350aca213df21cf4656969b387c5069cc162. Alpha Dev overnight_checkpoints=0, overnight_tasks=0, enabled=0. Both private Cloudflare workers retain zero cron triggers. Netlify public production deploy remains unchanged and ready.
+
+In private review source only, the owner-gated read-only pilot readiness contract now requires the signer grant's explicit valid time window covering the trusted current instant, maximum 16 hours, and an expiration extending through the end of the window. Expired, future, malformed, and oversized windows fail closed before any checkpoint or private runner access. This neither signs, registers, activates, schedules nor deploys.
+
+GitHub run 47987820965 completed successfully on engineering commit 44eeade444fe24462d54f6dc0a53876240037c1c, 97/97 test cases passed, zero failures.
+
+Remaining protected blockers are unchanged: v3 signer approval and publication through existing protected environment, exact registration and checkpoint state, trusted private Worker wiring, owner authenticated mobile controls, independent browser evidence, and a separately authorized single assignment staged pilot. Do not bypass enabled=false, touch production, or claim live unattended automation. Additional spend $0.
