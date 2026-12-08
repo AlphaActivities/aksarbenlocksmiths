@@ -26,7 +26,7 @@ export async function executeDynamicCandidate({manifest,approved,position,base,f
  if(!Object.keys(candidate).length||Object.keys(candidate).some(p=>!authorizedPaths.includes(p)))throw Error('Candidate scope rejected');
  if(task.execution?.mode==='scoped-ai-multi'){
  validateMultiPlan(task.execution,approved,position);
- assertMultiCandidate({plan:task.execution,base,files,candidate});
+ assertMultiCandidate({plan:task.execution,base,files,candidate,approved,position});
  }else if(approvedPatchForTask(approved,position)){
  assertApprovedPatchCandidate({approved,position,base,files,candidate});
  }else if(approvedAnchorForTask(approved,position)){
