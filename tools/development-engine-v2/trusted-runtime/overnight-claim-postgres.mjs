@@ -5,15 +5,11 @@
 const BATCH=/^\d{3,6}$/;
 const DIGEST=/^[a-f0-9]{64}$/;
 const TASK=/^\d{4,12}$/;
-const ROLE_CALLS=Object.freeze({
- claim:'engine_v2.overnight_claim_expected',
- reconcile:'engine_v2.overnight_reconcile_lease'
-});
 export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
  if(!env?.ALPHA_V2_QUEUE?.connectionString||typeof postgresFactory!=='function')
   throw Error('Protected overnight database connection unavailable');
  const withSql=async callback=>{
-  if(enabled!==true)throw Error('Overnight database writes are disabled');
+  if(enabled!==true)throw Error('Overnight database operations are disabled');
   const sql=postgresFactory(env.ALPHA_V2_QUEUE.connectionString,{
    max:1,prepare:false,fetch_types:false,connect_timeout:10
   });
@@ -22,6 +18,21 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
   try{return await callback(sql)}finally{await sql.end({timeout:5})}
  };
  return Object.freeze({
+  // Current implementation reads only an exact, separately authorized
+  // manifest receipt. It never provisions or signs a grant.
+  loadCheckpoint:async batchId=>{
+   if(!BATCH.test(batchId??'')||batchId==='002')
+    throw Error('Overnight checkpoint batch scope rejected');
+   return withSql(async sql=>{
+    const rows=await sql`select * from engine_v2.overnight_read_checkpoint(
+     ${batchId})`;
+    if(rows.length!==1||rows[0]?.batch_id!==batchId||
+     typeof rows[0]?.checkpoint!=='object'||!rows[0]?.checkpoint||
+     rows[0]?.checkpoint?.batchId!==batchId)
+     throw Error('Protected checkpoint receipt missing');
+    return rows[0].checkpoint;
+   });
+  },
   claimExpected:async input=>{
    if(!BATCH.test(input?.batchId??'')||!DIGEST.test(input.manifestDigest??'')||
     !Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||
