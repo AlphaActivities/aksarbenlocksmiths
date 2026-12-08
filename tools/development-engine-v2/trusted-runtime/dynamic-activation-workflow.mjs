@@ -2,6 +2,7 @@ import {validateMultiPlan} from '../approved-ai-multi.mjs';
 import {candidatePathsForTask} from '../batch002-path-policy.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
 import {approvedStandingManifest} from './standing-preview-live.mjs';
+import {requireSignedDevelopmentManifest} from './standing-development-live.mjs';
 import { Buffer } from 'node:buffer';
 import { WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 import postgres from 'postgres';
@@ -20,6 +21,36 @@ import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
 import { assertExactApproval } from './dynamic-approval-registry.mjs';
 import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
 async function approvalFor(env,id,standingSubmitted=null) {
+  // Batch 002 never falls back to the v1 entrance styling grant or caller
+  // supplied unsigned proof. The live Supabase record must match the
+  // independently signed and currently unrevoked private UI grant.
+  if(id==='002'){
+    if(env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1'||!standingSubmitted||
+       !env.ALPHA_V2_STANDING_PUBLIC_KEY)
+      throw Error('Batch 002 protected standing authorization unavailable');
+    await requireSignedDevelopmentManifest({
+      manifest:standingSubmitted,publicKey:env.ALPHA_V2_STANDING_PUBLIC_KEY
+    });
+    const sql=postgres(env.ALPHA_V2_QUEUE.connectionString,{
+      max:1,prepare:false,fetch_types:false,connect_timeout:10
+    });
+    try{
+      const rows=await sql`
+        select b.manifest, a.approval_commit
+        from engine_v2.dynamic_batches b
+        join engine_v2.approval_registry a on a.batch_id=b.batch_id
+        where b.batch_id=${id}`;
+      const canonical=x=>Array.isArray(x)?x.map(canonical):
+        x&&typeof x==='object'?Object.fromEntries(
+          Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+      if(rows.length!==1||
+         !/^[a-f0-9]{40}$/.test(rows[0].approval_commit??'')||
+         JSON.stringify(canonical(rows[0].manifest))!==
+         JSON.stringify(canonical(standingSubmitted)))
+        throw Error('Batch 002 matching protected Supabase registration unavailable');
+      return standingSubmitted;
+    }finally{await sql.end({timeout:5})}
+  }
   const legacy = approvedBatches.get(id);
   if (legacy) return legacy;
   const read = createPinnedApprovalReader(pinnedApprovalCommits, ({commit,path}) =>
