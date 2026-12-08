@@ -12,6 +12,10 @@ on:
       - tools/development-engine-v2/overnight-tick-controller.test.mjs
       - tools/development-engine-v2/overnight-retry-decision.mjs
       - tools/development-engine-v2/overnight-retry-decision.test.mjs
+      - tools/development-engine-v2/batch-identity.mjs
+      - tools/development-engine-v2/batch-identity.test.mjs
+      - tools/development-engine-v2/trusted-runtime/objective-activation.mjs
+      - tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
       - .github/workflows/alpha-v2-overnight-engine-review.yml
   workflow_dispatch:
 permissions:
@@ -32,7 +36,8 @@ jobs:
         run: |
           node --check tools/development-engine-v2/overnight-execution-window.mjs
           node --check tools/development-engine-v2/overnight-tick-controller.mjs
-          node --test tools/development-engine-v2/overnight-batch-policy.test.mjs tools/development-engine-v2/overnight-execution-window.test.mjs tools/development-engine-v2/overnight-tick-controller.test.mjs tools/development-engine-v2/overnight-retry-decision.test.mjs
+          node --check tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+          node --test tools/development-engine-v2/overnight-batch-policy.test.mjs tools/development-engine-v2/overnight-execution-window.test.mjs tools/development-engine-v2/overnight-tick-controller.test.mjs tools/development-engine-v2/overnight-retry-decision.test.mjs tools/development-engine-v2/batch-identity.test.mjs tools/development-engine-v2/trusted-runtime/objective-activation.test.mjs
       - name: Record nondeployment checkpoint
         run: |
           echo "Execution policy only, no production, no database writes, no Cloudflare Worker activation and no overnight schedule." >> "$GITHUB_STEP_SUMMARY"
