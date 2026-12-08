@@ -7,7 +7,7 @@ import {evaluateOvernightTick} from './overnight-execution-window.mjs';
 const BATCH=/^\d{3,6}$/;
 const required=['loadCheckpoint','verifyIndependentGrant','claimExpected','reconcileLease','readClock'];
 export async function runOvernightTick({batchId,ports}={}){
- if(!BATCH.test(batchId??'')||batchId==='002')
+ if(typeof batchId!=='string'||!BATCH.test(batchId)||batchId==='002')
   throw Error('Trusted overnight batch identity required');
  if(!ports||required.some(k=>typeof ports[k]!=='function'))
   throw Error('Trusted durable overnight ports are missing');
