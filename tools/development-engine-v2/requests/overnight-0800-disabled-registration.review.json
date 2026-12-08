@@ -1,0 +1,53 @@
+{
+  "status": "signed-grant-published-registration-disabled-only",
+  "kind": "overnight-registration-review",
+  "batchId": "0800",
+  "signerPublicationCommit": "bd0a41001e20133e9f1274b17ccbc6848ab29873",
+  "signedGrantPath": "AlphaActivities/alpha-v2-independent-signer:policies/overnight/0800.signed.json",
+  "signingRunId": 47997107764,
+  "sourceRef": "preview/cloudflare",
+  "sourceCommit": "61a05e351c739933f35bf91bd21533b20cedf89f",
+  "allowedFiles": [
+    "src/admin/admin.css"
+  ],
+  "assignmentId": "8018",
+  "enabled": false,
+  "maxSpendCents": 0,
+  "productionAllowed": false,
+  "window": {
+    "startsAt": "2026-12-08T06:00:00.000Z",
+    "endsAt": "2026-12-08T20:00:00.000Z"
+  },
+  "manifest": {
+    "batchId": "0800",
+    "client": "mike",
+    "policy": {
+      "additionalSpend": 0,
+      "productionAllowed": false,
+      "stagingOnlyAfterTests": true,
+      "stopOnUnverifiedFailure": true,
+      "noLiveCustomerDataWrites": true,
+      "autonomousExecutionRequired": true
+    },
+    "tasks": [
+      {
+        "position": 1,
+        "assignmentId": "8018",
+        "objective": "In Mike's isolated private Cloudflare staging preview only, increase the colored callback queue group accent stripe from 3px to 5px. This is a small reversible visual pilot proving the autonomous executor can make one precise change without altering application logic or customer information.",
+        "acceptance": "After protected v3 owner approval and restricted durable registration, verify one exact CSS replacement only. Pass TypeScript and CRM tests, independently authenticate into Mike's private staging dashboard and compare callback queue screenshots at widths 390, 820 and 1440 pixels. Confirm each .c1-queue-group has computed border-inline-start-width 5px and retains its original accent color; confirm no customer data edits, no public Netlify deployment, no extra spend, and save the matching GitHub run, browser evidence and Supabase durable receipt. Refuse launch or publication without all safety gates.",
+        "dependsOn": [],
+        "execution": {
+          "mode": "approved-edits",
+          "base": "61a05e351c739933f35bf91bd21533b20cedf89f",
+          "edits": [
+            {
+              "path": "src/admin/admin.css",
+              "before": "  border-inline-start: 3px solid var(--queue-accent);",
+              "after": "  border-inline-start: 5px solid var(--queue-accent);"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
