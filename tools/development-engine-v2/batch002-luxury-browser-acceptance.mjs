@@ -41,7 +41,7 @@ const acceptance=`
         assert(await navDialog.getByRole('link',{name:'Overview'}).isVisible());
         await close.click();
         await navDialog.waitFor({state:'hidden'});
-        assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+        await page.waitForFunction(()=>document.querySelector('.c1-menu-trigger')?.getAttribute('aria-expanded')==='false');
         assert(await trigger.evaluate(el=>document.activeElement===el),'Close did not restore keyboard focus');
         await trigger.press('Enter');
         await wait(navDialog);
