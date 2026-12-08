@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {runOvernightTick} from './overnight-tick-controller.mjs';
 import {makeRegisteredCheckpointPorts} from './trusted-runtime/overnight-checkpoint-guard.mjs';
+import {makeOvernightClaimPorts} from './trusted-runtime/overnight-claim-postgres.mjs';
 import {verifyOvernightV3Grant} from './trusted-runtime/overnight-v3-verifier.mjs';
 
 // Synthetic in-memory integration, no production credentials, signer or DB writes.
@@ -74,4 +75,53 @@ test('invalid legacy batch cannot read the protected registration',async()=>{
  const f=fixture();
  await assert.rejects(runOvernightTick({batchId:'002',ports:f.ports}),/batch identity/);
  assert.deepEqual(f.calls,[]);
+});
+
+test('synthetic signed grant crosses actual guarded SQL adapter and durable claim transport',async()=>{
+ const f=fixture(),statements=[];
+ const sqlFactory=(connection,options)=>{
+  assert.equal(connection,'postgres://synthetic.invalid/unused');
+  assert.equal(options.prepare,false);
+  const sql=async(strings,...values)=>{
+   const statement=strings.join('?');statements.push(statement);
+   if(statement.includes('overnight_read_checkpoint')){
+    assert.deepEqual(values,['0800']);
+    return [{batch_id:'0800',checkpoint:f.checkpoint}];
+   }
+   if(statement.includes('overnight_claim_expected')){
+    assert.equal(values[0],'0800');assert.equal(values[1],manifestDigest);
+    return [{state:'claimed',batch_id:'0800',manifest_digest:manifestDigest,
+     task_position:1,lease:'synthetic-durable-claim'}];
+   }
+   throw Error('Unexpected protected SQL operation');
+  };
+  sql.end=async()=>{statements.push('closed')};
+  return sql;
+ };
+ const env={ALPHA_V2_QUEUE:{connectionString:'postgres://synthetic.invalid/unused'}};
+ const db=makeOvernightClaimPorts({env,postgresFactory:sqlFactory,enabled:true});
+ const loader=makeRegisteredCheckpointPorts({
+  readCheckpoint:db.loadCheckpoint,
+  readRegistered:async({batchId})=>{assert.equal(batchId,'0800');return f.registered}
+ });
+ const ports={...f.ports,...loader,claimExpected:db.claimExpected,
+  reconcileLease:db.reconcileLease};
+ const result=await runOvernightTick({batchId:'0800',ports});
+ assert.deepEqual(result,{state:'claimed',batchId:'0800',position:1,
+  assignmentId:'8000',lease:'synthetic-durable-claim'});
+ assert.equal(statements.filter(s=>s.includes('overnight_read_checkpoint')).length,1);
+ assert.equal(statements.filter(s=>s.includes('overnight_claim_expected')).length,1);
+ assert.equal(statements.filter(s=>s==='closed').length,2);
+});
+test('disabled protected SQL adapter cannot claim even with a synthetic valid grant',async()=>{
+ const f=fixture(),connections=[];
+ const env={ALPHA_V2_QUEUE:{connectionString:'postgres://synthetic.invalid/unused'}};
+ const db=makeOvernightClaimPorts({env,postgresFactory:()=>{connections.push(1);throw Error('Unexpected connect')}});
+ const loader=makeRegisteredCheckpointPorts({
+  readCheckpoint:db.loadCheckpoint,readRegistered:async()=>f.registered
+ });
+ await assert.rejects(runOvernightTick({batchId:'0800',ports:{
+  ...f.ports,...loader,claimExpected:db.claimExpected,reconcileLease:db.reconcileLease
+ }}),/database operations are disabled/);
+ assert.deepEqual(connections,[]);
 });
