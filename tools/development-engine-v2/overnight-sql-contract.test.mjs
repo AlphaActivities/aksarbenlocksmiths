@@ -47,3 +47,24 @@ test('exact 0800 SQL audit is read only and preserves the signed provisioning ga
  assert.match(code,/DB_ONLY_READY_INDEPENDENT_SIGNER_AND_CLOUDFLARE_REQUIRED/);
  assert(!/^\s*(?:INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE|CREATE|REVOKE|GRANT|CALL|DO)\b/im.test(code));
 });
+
+test('signed 8018 registration SQL is atomic and preserves dormant database lock',()=>{
+ const sql=readFileSync(new URL('./sql/overnight-0800-disabled-registration.review.sql',import.meta.url),'utf8');
+ for(const term of [
+  '940b7695ffa0d1ce3bc83b451035c8a34292b92d38e8889683dbee7309c705d7',
+  'bd0a41001e20133e9f1274b17ccbc6848ab29873',
+  '61a05e351c739933f35bf91bd21533b20cedf89f',
+  "a.manifest->>'batchId'='0800'",
+  "a.manifest->'tasks'->0->>'assignmentId'='8018'",
+  "pg_get_constraintdef(oid)='CHECK ((enabled = false))'",
+  'NOT has_table_privilege',
+  'false AS activation_enabled',
+  "SELECT c.batch_id,1,'8018'",
+  'WITH input AS',
+  'RETURNING batch_id',
+ ])assert(sql.includes(term),term);
+ assert(!/\bALTER\s+TABLE\b|\bDROP\s+CONSTRAINT\b|\bCREATE\s+ROLE\b|\bGRANT\s+ALL\b/i.test(sql));
+ assert(!/\benabled\s*=\s*true\b/i.test(sql));
+ assert(!/\bUPDATE\s+engine_v2\b|\bDELETE\s+FROM\s+engine_v2\b/i.test(sql));
+ assert.equal((sql.match(/\bINSERT INTO engine_v2\./g)||[]).length,4);
+});
