@@ -17,6 +17,8 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
  if(await ports.requireOwner()!==true)throw Error('Owner authorization required');
  const now=await ports.readClock();
  if(!Number.isFinite(now))throw Error('Trusted readiness clock unavailable');
+ // Refuse a future instance before the owner has entered the authorized window.
+ // This is a read-only eligibility check, never permission to launch.
  const registration=await ports.readRegistration({batchId});
  if(registration===null)return blocked(batchId,'registration-missing');
  if(registration?.batchId!==batchId||
@@ -36,6 +38,10 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
   grant.revoked!==false||grant.productionAllowed!==false||
   grant.additionalSpend!==0||
   !Number.isFinite(grant.expiresAt)||grant.expiresAt<=now||
+  !Number.isFinite(grant.windowStart)||!Number.isFinite(grant.windowEnd)||
+  now<grant.windowStart||now>=grant.windowEnd||
+  grant.windowEnd<=grant.windowStart||grant.windowEnd-grant.windowStart>16*3600000||
+  grant.expiresAt<grant.windowEnd||
   !Number.isInteger(grant.taskCount)||grant.taskCount<registration.taskCount)
   return blocked(batchId,'independent-grant-unavailable');
  const checkpoint=await ports.readCheckpoint({batchId});
