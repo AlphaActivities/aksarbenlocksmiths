@@ -23,19 +23,21 @@ test('legacy batch scopes remain unchanged',()=>{
  assert.deepEqual(candidatePathsForTask(a,1),['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css']);
  assert.throws(()=>requireCandidatePaths(a,1,[main]),/scope/);
 });
-test('Batch 002 allows only specified luxury navigation source for each position',()=>{
- const expected={1:[main],2:[css],3:[main],4:[css],5:[css],6:[css],7:[css],8:[main,css],9:[],10:[]};
- const a=fixture('002',10);
- for(const [position,paths] of Object.entries(expected)){
-  assert.deepEqual(candidatePathsForTask(a,Number(position)),paths);
-  if(paths.length)assert.equal(requireCandidatePaths(a,Number(position),paths),true);
-  assert.throws(()=>requireCandidatePaths(a,Number(position),['src/admin/Settings.tsx']),/scope/);
+test('Batch 002 permits bounded UI paths for any approved task count',()=>{
+ for(const n of [1,2,8,10,22,300]){
+  const a=fixture('002',n);
+  for(const position of [1,n]){
+   assert.deepEqual(candidatePathsForTask(a,position),[main,css]);
+   assert.equal(requireCandidatePaths(a,position,[main]),true);
+   assert.equal(requireCandidatePaths(a,position,[css]),true);
+   assert.throws(()=>requireCandidatePaths(a,position,['src/admin/Settings.tsx']),/scope/);
+  }
  }
 });
 test('approved exact edits stay inside assigned luxury file',()=>{
  const ok=fixture('002',2,css);
  assert.equal(approvedPatchForTask(ok,2).edits[0].path,css);
- ok.tasks[1].execution.edits[0].path=main;
+ ok.tasks[1].execution.edits[0].path='netlify/functions/crm.mjs';
  assert.throws(()=>approvedPatchForTask(ok,2),/scope/);
 });
 test('scoped AI anchors cannot escape the exact button file',()=>{
@@ -55,11 +57,13 @@ test('multifile task 8 permits only main and CSS',()=>{
  plan.targets[1].path='public/admin/sw.js';
  assert.throws(()=>validateMultiPlan(plan,a,8),/scope/);
 });
-test('no executable file paths for visual verification positions 019 and 020',()=>{
+test('audit only work cannot produce code change regardless of position',()=>{
  const a=fixture('002',10);
- assert.deepEqual(candidatePathsForTask(a,9),[]);
- assert.deepEqual(candidatePathsForTask(a,10),[]);
- assert.throws(()=>requireCandidatePaths(a,9,[css]),/scope/);
+ for(const position of [1,9,10]){
+  a.tasks[position-1].execution={mode:'audit-only'};
+  assert.deepEqual(candidatePathsForTask(a,position),[]);
+  assert.throws(()=>requireCandidatePaths(a,position,[css]),/scope/);
+ }
 });
 test('unsigned or unsafe Batch 002 policies never authorize changes',()=>{
  const a=fixture();a.policy.productionAllowed=true;
