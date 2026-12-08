@@ -1,0 +1,77 @@
+name: Alpha V2 overnight v3 independent candidate browser acceptance
+on:
+  push:
+    branches: [dev/development-engine-v2-results]
+    paths: [tools/development-engine-v2/qa/overnight-candidate.json]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths' && github.ref == 'refs/heads/dev/development-engine-v2-results'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7d9d5a88ea8b8c41e69fea5f884415c09940ee20
+          path: .qa
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 61a05e351c739933f35bf91bd21533b20cedf89f
+          path: .candidate
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: .request
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate the exact signed candidate in an isolated source checkout
+        run: |
+          node .qa/tools/development-engine-v2/overnight-0800-browser-prepare.mjs accept-request .candidate .request/tools/development-engine-v2/qa/overnight-candidate.json
+          test "$(git -C .candidate diff --name-only)" = src/admin/admin.css
+      - name: Build, test and prepare the isolated screenshot fixture
+        run: |
+          mkdir -p .candidate/scripts
+          cp .qa/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          npm --prefix .candidate ci --no-audit --no-fund
+          (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json && npm run test:crm)
+          .candidate/node_modules/.bin/playwright install --with-deps chromium
+          (cd .candidate/preview/cloudflare && node prepare.mjs)
+      - name: Verify the candidate visually in isolated Chrome
+        env:
+          PILOT_PLAYWRIGHT: ${{ github.workspace }}/.candidate/node_modules/playwright
+          ALPHA_V2_BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/alpha-v2-0800-candidate
+        run: node .qa/tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs accept .candidate
+      - name: Retain only synthetic candidate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-0800-synthetic-candidate
+          path: ${{ runner.temp }}/alpha-v2-0800-candidate/
+          retention-days: 7
+          if-no-files-found: error
+
+  receipt:
+    needs: browser
+    if: always() && github.repository == 'AlphaActivities/aksarbenlocksmiths' && github.ref == 'refs/heads/dev/development-engine-v2-results' && (needs.browser.result == 'success' || needs.browser.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Publish isolated browser acceptance on the exact request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          set -euo pipefail
+          state=failure
+          description='Overnight v3 independent candidate acceptance failed'
+          if [ "$BROWSER_RESULT" = success ]; then
+            state=success
+            description='Overnight v3 batch 0800 assignment 8018 position 1 passed'
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=alpha-v2/overnight-v3-candidate -f description="$description" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
