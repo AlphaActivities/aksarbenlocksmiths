@@ -10,6 +10,8 @@ function fixture(){
   const sql=async(strings,...values)=>{
    const statement=strings.join('?');
    calls.push({statement,values});
+   if(statement.includes('overnight_read_checkpoint'))
+    return [{batch_id:'0800',checkpoint:{batchId:'0800',revision:10}}];
    if(statement.includes('overnight_claim_expected'))
     return [{state:'claimed',batch_id:'0800',manifest_digest:hash,task_position:1,lease:'verified-durable-lease'}];
    if(statement.includes('overnight_reconcile_lease'))
@@ -58,4 +60,15 @@ test('malformed or out of authorization scope submissions never reach SQL',async
 });
 test('unavailable database connection fails closed without leaking credentials',()=>{
  assert.throws(()=>makeOvernightClaimPorts({env:{},postgresFactory:()=>{}}),/connection unavailable/);
+});
+
+test('checkpoint readback returns exact validated batch only',async()=>{
+ const f=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:f.factory,enabled:true});
+ assert.deepEqual(await p.loadCheckpoint('0800'),{batchId:'0800',revision:10});
+ assert.equal(f.calls[0].statement.includes('engine_v2.overnight_read_checkpoint'),true);
+});
+test('checkpoint readback refuses completed Batch 002',async()=>{
+ const f=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:f.factory,enabled:true});
+ await assert.rejects(p.loadCheckpoint('002'),/scope rejected/);
+ assert.equal(f.calls.length,0);
 });
