@@ -1,0 +1,34 @@
+// CI lint for the already deployed dormant SQL contract.
+// These are source invariants; live role and negative-claim probes are separate.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const checkpoint=readFileSync(new URL('./sql/overnight-checkpoint-dormant.sql',import.meta.url),'utf8');
+const claims=readFileSync(new URL('./sql/overnight-claims-dormant.sql',import.meta.url),'utf8');
+test('dormant checkpoint cannot be enabled by normal UPDATE',()=>{
+ assert.match(checkpoint,/enabled boolean not null default false check\(enabled=false\)/);
+ assert.match(checkpoint,/enable row level security/);
+ assert.match(checkpoint,/revoke all on engine_v2\.overnight_checkpoints/);
+ assert.match(checkpoint,/approval_commit=c\.approval_commit/);
+ assert.match(checkpoint,/c\.enabled=true/);
+ assert(!/grant\s+(insert|update|delete)\s+on\s+engine_v2\.overnight_checkpoints/i.test(checkpoint));
+});
+test('claims permit no parallel running tasks or direct protected table writes',()=>{
+ assert.match(claims,/overnight_single_running_task/);
+ assert.match(claims,/status='running'/);
+ assert.match(claims,/for update/);
+ assert.match(claims,/c\.enabled is distinct from true/);
+ assert.match(claims,/c\.revision<>p_revision/);
+ assert.match(claims,/prev\.status<>'verified'/);
+ assert.match(claims,/q\.attempts\+1/);
+ assert.match(claims,/revoke all on engine_v2\.overnight_tasks/);
+ assert(!/grant\s+(insert|update|delete)\s+on\s+engine_v2\.overnight_tasks/i.test(claims));
+});
+test('public clients receive no overnight execution or read permissions',()=>{
+ for(const s of [checkpoint,claims]){
+  assert.match(s,/from public,anon,authenticated,service_role/);
+  assert(!/grant execute .* to (?:anon|authenticated|service_role)/i.test(s));
+ }
+ assert.match(claims,/grant execute on function engine_v2\.overnight_claim_expected/);
+ assert.match(claims,/to alpha_v2_runner/);
+});
