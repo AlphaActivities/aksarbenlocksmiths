@@ -2,6 +2,8 @@ import { checkMikeGitHubIdentity } from './mike-github-identity.mjs';
 import { checkNavigationQueue, verifyQueueConnection } from './queue-check.mjs';
 import { standaloneInference } from '../standalone-inference.mjs';
 import { models } from '../workers-ai.mjs';
+export { readProtectedOvernightStatus } from './overnight-private-status-bridge.mjs';
+export { makePrivateOvernight0800Preflight } from './overnight-0800-pilot-preflight.mjs';
 
 export default {
   fetch() {

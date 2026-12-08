@@ -1,0 +1,97 @@
+name: Alpha V2 Overnight Engine Policy Review
+on:
+  push:
+    branches:
+      - review/alpha-v2-overnight-engine
+    paths:
+      - tools/development-engine-v2/overnight-batch-policy.mjs
+      - tools/development-engine-v2/overnight-batch-policy.test.mjs
+      - tools/development-engine-v2/overnight-execution-window.mjs
+      - tools/development-engine-v2/overnight-execution-window.test.mjs
+      - tools/development-engine-v2/overnight-tick-controller.mjs
+      - tools/development-engine-v2/overnight-tick-controller.test.mjs
+      - tools/development-engine-v2/overnight-verified-integration.test.mjs
+      - tools/development-engine-v2/overnight-retry-decision.mjs
+      - tools/development-engine-v2/overnight-retry-decision.test.mjs
+      - tools/development-engine-v2/overnight-signed-intake.mjs
+      - tools/development-engine-v2/overnight-signed-intake.test.mjs
+      - tools/development-engine-v2/requests/overnight-0800-assignment-8018.proposed.json
+      - tools/development-engine-v2/requests/overnight-0800-disabled-registration.review.json
+      - tools/development-engine-v2/overnight-authorized-dispatch.mjs
+      - tools/development-engine-v2/overnight-authorized-dispatch.test.mjs
+      - tools/development-engine-v2/overnight-workflow-port.mjs
+      - tools/development-engine-v2/overnight-workflow-port.test.mjs
+      - tools/development-engine-v2/overnight-sql-contract.test.mjs
+      - tools/development-engine-v2/sql/overnight-0800-activation-audit.sql
+      - tools/development-engine-v2/sql/overnight-0800-disabled-registration.review.sql
+      - tools/development-engine-v2/sql/overnight-0800-scoped-activation-gate.review.sql
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-v3-verifier.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-v3-verifier.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer-readback.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer-readback.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-registration-postgres.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-registration-postgres.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-pilot-preflight.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-pilot-preflight.test.mjs
+      - tools/development-engine-v2/sql/overnight-0800-registration-reader.review.sql
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-signer.public.pem
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-grant.review.json
+      - tools/development-engine-v2/trusted-runtime/overnight-status-postgres.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-status-postgres.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status-runtime.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-owner-status-runtime.test.mjs
+      - tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-private-status-bridge.mjs
+      - tools/development-engine-v2/trusted-runtime/trusted-runner-overnight.test.mjs
+      - tools/development-engine-v2/sql/overnight-status-readonly.sql
+      - tools/development-engine-v2/sql/overnight-owner-status-rpc.review.sql
+      - tools/development-engine-v2/command-center/overnight-owner-client.mjs
+      - tools/development-engine-v2/command-center/overnight-owner-client.test.mjs
+      - tools/development-engine-v2/command-center/overnight-ui-patch.mjs
+      - tools/development-engine-v2/command-center/overnight-ui-patch.test.mjs
+      - tools/development-engine-v2/overnight-ai-candidate.mjs
+      - tools/development-engine-v2/overnight-ai-candidate.test.mjs
+      - tools/development-engine-v2/sql/overnight-checkpoint-dormant.sql
+      - tools/development-engine-v2/sql/overnight-claims-dormant.sql
+      - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-checkpoint-guard.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-checkpoint-guard.test.mjs
+      - tools/development-engine-v2/batch-identity.mjs
+      - tools/development-engine-v2/batch-identity.test.mjs
+      - tools/development-engine-v2/overnight-pilot-readiness.mjs
+      - tools/development-engine-v2/overnight-pilot-readiness.test.mjs
+      - tools/development-engine-v2/overnight-command-center-view.mjs
+      - tools/development-engine-v2/overnight-command-center-view.test.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.test.mjs
+      - tools/development-engine-v2/trusted-runtime/objective-activation.mjs
+      - tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+      - .github/workflows/alpha-v2-overnight-engine-review.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  overnight-policy:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test isolated night execution policy
+        run: |
+          node --check tools/development-engine-v2/overnight-execution-window.mjs
+          node --check tools/development-engine-v2/overnight-tick-controller.mjs
+          node --check tools/development-engine-v2/trusted-runtime/dynamic-activation-workflow.mjs
+          node --test tools/development-engine-v2/overnight-pilot-readiness.test.mjs tools/development-engine-v2/overnight-batch-policy.test.mjs tools/development-engine-v2/overnight-execution-window.test.mjs tools/development-engine-v2/overnight-tick-controller.test.mjs tools/development-engine-v2/overnight-verified-integration.test.mjs tools/development-engine-v2/overnight-retry-decision.test.mjs tools/development-engine-v2/batch-identity.test.mjs tools/development-engine-v2/trusted-runtime/objective-activation.test.mjs tools/development-engine-v2/overnight-command-center-view.test.mjs tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.test.mjs tools/development-engine-v2/overnight-signed-intake.test.mjs tools/development-engine-v2/overnight-authorized-dispatch.test.mjs tools/development-engine-v2/overnight-workflow-port.test.mjs tools/development-engine-v2/trusted-runtime/overnight-checkpoint-guard.test.mjs tools/development-engine-v2/overnight-sql-contract.test.mjs tools/development-engine-v2/overnight-ai-candidate.test.mjs tools/development-engine-v2/trusted-runtime/overnight-owner-status.test.mjs tools/development-engine-v2/trusted-runtime/overnight-v3-verifier.test.mjs tools/development-engine-v2/trusted-runtime/overnight-0800-signer-readback.test.mjs tools/development-engine-v2/trusted-runtime/overnight-0800-registration-postgres.test.mjs tools/development-engine-v2/trusted-runtime/overnight-0800-pilot-preflight.test.mjs tools/development-engine-v2/trusted-runtime/overnight-status-postgres.test.mjs tools/development-engine-v2/trusted-runtime/overnight-owner-status-runtime.test.mjs tools/development-engine-v2/trusted-runtime/trusted-runner-overnight.test.mjs tools/development-engine-v2/command-center/overnight-owner-client.test.mjs tools/development-engine-v2/command-center/overnight-ui-patch.test.mjs
+      - name: Record nondeployment checkpoint
+        run: |
+          echo "Execution policy only, no production, no database writes, no Cloudflare Worker activation and no overnight schedule." >> "$GITHUB_STEP_SUMMARY"
+          echo "Reviewed source $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

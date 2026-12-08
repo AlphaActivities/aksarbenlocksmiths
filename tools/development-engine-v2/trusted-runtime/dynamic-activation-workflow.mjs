@@ -1,5 +1,6 @@
 import {validateMultiPlan} from '../approved-ai-multi.mjs';
 import {candidatePathsForTask} from '../batch002-path-policy.mjs';
+import {activationInstanceId} from '../batch-identity.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
 import {approvedStandingManifest} from './standing-preview-live.mjs';
 import {requireSignedDevelopmentManifest} from './standing-development-live.mjs';
@@ -200,7 +201,7 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     if (this.env.WORKERS_FREE_CONFIRMED !== '1') throw Error('Activation invocation rejected');
     const manifest = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
     const approved = await step.do('resolve trusted batch approval', once, () => approvalFor(this.env,manifest.batchId,manifest));
-    const requiredInstanceId = manifest.batchId === '906' ? 'alpha-v2-activation-906-v2' : 'alpha-v2-activation-' + manifest.batchId + '-v1';
+    const requiredInstanceId = activationInstanceId(manifest.batchId);
     if (event.instanceId !== requiredInstanceId) throw Error('Instance mismatch');
     validateIntake(manifest, approved);
     if (!approvedBatches.has(manifest.batchId)) assertExactApproval(manifest, approved);
