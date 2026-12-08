@@ -1,0 +1,27 @@
+# Alpha V2 Overnight Engine, Recovery Checkpoint, 2026 12 07
+
+Status: SAFETY HOLD. No production modification, Cloudflare deployment, schedules, signed grants, DB registration, or spending authorized by this checkpoint.
+
+## Verified live sources
+* Engine draft PR #16 in AlphaActivities/aksarbenlocksmiths: head review/alpha-v2-overnight-engine, commit f669445e94424d112566f74d169999bfd2da4ee2, target review/batch002-luxury-navigation, still draft.
+* GitHub Actions run 47986182129: completed success, overnight-policy job completed success. Earlier PR description states 86/86 tests; this checkpoint independently confirms job success, not the exact count from logs.
+* Signer draft PR #14 in AlphaActivities/alpha-v2-independent-signer, head 4bf3350aca213df21cf4656969b387c5069cc162, still draft and unmerged.
+* Supabase Alpha Dev project zkmpjxqalntloinlaxmh ACTIVE_HEALTHY. Migrations include dormant checkpoint, dormant claims, null guards v2 and read-only status summary.
+* engine_v2.overnight_checkpoints row count 0, engine_v2.overnight_tasks row count 0.
+* engine_v2.overnight_checkpoints has a database CHECK constraint requiring enabled = false, zero-spend and no-production checks. No live overnight batch registered.
+* Four restricted overnight routines exist: overnight_claim_expected, overnight_read_checkpoint, overnight_reconcile_lease, overnight_status_summary. Each reports execution privilege only for postgres and alpha_v2_runner, not anon/authenticated.
+* Cloudflare Worker alpha-v2-trusted-runner latest observed deploy cb101cae-a2a3-41cd-832e-37fc27cc6844 (100%), with no Cron schedule. alpha-v2-command-center latest observed version 307635f6-949d-4a87-a4d2-2300914af316 (100%), with no Cron schedule.
+* Netlify aksarbenlocksmiths still has published deploy ready; older preview deployments are ready. No Netlify modification made.
+
+## Strict remaining gates
+1. Review and approve actual v3 grant through existing protected environment, preserving signer key, expiry, revocation and branch/source allowlists.
+2. Provision trusted, restricted DB and Workflow adapters with exact signed grant, signer receipt, and independent execution receipt. Do not bypass database hard disabled check.
+3. Verify owner authentication for mobile Command Center status and actions separately.
+4. Prove tiny live staging only pilot under authorized scope and independent browser evidence.
+5. Only then validate progressively larger sequential batches; synthetic 300 task checks do not demonstrate unattended capacity.
+
+## Recovery discipline
+Do not merge PR #16 into client production or PR #14 into signer main without protected review. Preserve Batch 002 and verified receipts. Do not turn on schedule, issue grant, or loosen SQL enabled=false based on this report. Additional spend $0. The next run must re-read GitHub HEADs and database functions first.
+
+## Provenance and scope
+Checkpoint assembled from connector read-only inspection on December 7, 2026 America/Los_Angeles. No user or customer secrets included.
