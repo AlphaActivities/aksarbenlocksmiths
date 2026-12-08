@@ -27,7 +27,10 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
   registration.registrationVerified!==true||
   !Number.isInteger(registration.taskCount)||registration.taskCount<1||
   registration.taskCount>300||
-  registration.productionAllowed!==false||registration.additionalSpend!==0)
+  registration.productionAllowed!==false||registration.additionalSpend!==0||
+  !Number.isSafeInteger(registration.firstAssignmentId)||
+  registration.firstAssignmentId<8000||
+  registration.firstAssignmentId+registration.taskCount-1>Number.MAX_SAFE_INTEGER)
   return blocked(batchId,'registration-invalid');
  const grant=await ports.verifyGrant({
   batchId,manifestDigest:registration.manifestDigest,
@@ -42,7 +45,11 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
   now<grant.windowStart||now>=grant.windowEnd||
   grant.windowEnd<=grant.windowStart||grant.windowEnd-grant.windowStart>16*3600000||
   grant.expiresAt<grant.windowEnd||
-  !Number.isInteger(grant.taskCount)||grant.taskCount<registration.taskCount)
+  !Number.isInteger(grant.taskCount)||grant.taskCount<registration.taskCount||
+  !Number.isSafeInteger(grant.firstAssignmentId)||grant.firstAssignmentId<8000||
+  registration.firstAssignmentId<grant.firstAssignmentId||
+  registration.firstAssignmentId+registration.taskCount-1>
+   grant.firstAssignmentId+grant.taskCount-1)
   return blocked(batchId,'independent-grant-unavailable');
  const checkpoint=await ports.readCheckpoint({batchId});
  if(checkpoint===null)return blocked(batchId,'checkpoint-unavailable');
