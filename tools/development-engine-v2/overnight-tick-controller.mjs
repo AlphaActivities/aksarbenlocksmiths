@@ -25,10 +25,20 @@ export async function runOvernightTick({ports}){
    position:decision.position,assignmentId:decision.assignmentId,
    mode:decision.action,maxSpendCents:0,productionAllowed:false
   });
-  if(receipt?.state==='already-claimed')return {
-   state:'reconcile',batchId:checkpoint.batchId,position:decision.position,
-   reason:'atomic-claim-collision'
-  };
+  if(receipt?.state==='already-claimed'){
+   // Never trust the collision response alone. A real durable lease must be
+   // checked before another tick or any retry can be considered.
+   const current=await ports.reconcileLease({
+    batchId:checkpoint.batchId,position:decision.position
+   });
+   if(current?.batchId!==checkpoint.batchId||
+    current?.position!==decision.position||
+    !['running','verified','blocked','lost'].includes(current?.status))
+    throw Error('Conflicting durable assignment state unavailable');
+   return {state:'reconciled',batchId:checkpoint.batchId,
+    position:decision.position,status:current.status,
+    reason:'atomic-claim-collision'};
+  }
   if(receipt?.state!=='claimed'||receipt?.batchId!==checkpoint.batchId||
    receipt?.position!==decision.position||
    receipt?.manifestDigest!==checkpoint.manifestDigest||
