@@ -36,8 +36,10 @@ on:
       - tools/development-engine-v2/trusted-runtime/overnight-checkpoint-guard.test.mjs
       - tools/development-engine-v2/batch-identity.mjs
       - tools/development-engine-v2/batch-identity.test.mjs
+      - tools/development-engine-v2/overnight-pilot-readiness.mjs
+      - tools/development-engine-v2/overnight-pilot-readiness.test.mjs
       - tools/development-engine-v2/overnight-command-center-view.mjs
-      - tools/development-engine-v2/overnight-command-center-view.test.mjs
+      - tools/development-engine-v2/overnight-pilot-readiness.test.mjs tools/development-engine-v2/overnight-command-center-view.test.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-claim-postgres.test.mjs
       - tools/development-engine-v2/trusted-runtime/objective-activation.mjs
