@@ -75,7 +75,8 @@ export function verifyOvernightV3Grant({
  return Object.freeze({verified:true,batchId:g.batchId,
   manifestDigest:registered.manifestDigest,revoked:false,
   productionAllowed:false,additionalSpend:0,
-  taskCount:registered.taskCount,expiresAt:expires,
+  taskCount:registered.taskCount,firstAssignmentId:g.firstAssignmentId,
+  expiresAt:expires,
   windowStart:start,windowEnd:end,
   approvedPaths:[...g.allowedPaths]});
 }
