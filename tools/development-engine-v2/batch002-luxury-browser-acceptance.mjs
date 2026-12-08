@@ -52,7 +52,8 @@ const acceptance=`
         console.log('Batch 002 premium menu passed at '+width+'px');
       } else {
         assert.equal(await trigger.isVisible(),false,'Mobile button incorrectly shown on desktop');
-        assert(await page.getByRole('link',{name:'History'}).filter({visible:true}).first().isVisible());
+        await wait(page.locator('.c1-desktop-rail'));
+        assert(await page.locator('.c1-desktop-rail nav').isVisible(),'Desktop sidebar not available');
         console.log('Batch 002 desktop navigation preserved at '+width+'px');
       }
 `;
