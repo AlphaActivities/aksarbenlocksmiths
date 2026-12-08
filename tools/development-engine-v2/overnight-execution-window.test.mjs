@@ -83,6 +83,7 @@ test('invalid unverified completion and broken numbering are never accepted',()=
   x=>x.checkpoint.tasks[0].status='verified',
   x=>{x.checkpoint.tasks[0].status='verified';x.checkpoint.tasks[0].receipt={verified:true,digest:'fake'}},
   x=>x.checkpoint.tasks[1].assignmentId='8003',
+  x=>x.checkpoint.tasks[0].assignmentId='011',
   x=>x.checkpoint.tasks[1].dependencies=[2],
   x=>x.checkpoint.tasks[1].dependencies=[1,1],
   x=>x.checkpoint.tasks[0].attempts=5
