@@ -7,7 +7,9 @@ on:
       - tools/development-engine-v2/overnight-batch-policy.mjs
       - tools/development-engine-v2/overnight-batch-policy.test.mjs
       - tools/development-engine-v2/overnight-execution-window.mjs
-      - tools/development-engine-v2/overnight-execution-window.test.mjs
+      - tools/development-engine-v2/overnight-execution-window.test.mjs tools/development-engine-v2/overnight-tick-controller.test.mjs
+      - tools/development-engine-v2/overnight-tick-controller.mjs
+      - tools/development-engine-v2/overnight-tick-controller.test.mjs
       - .github/workflows/alpha-v2-overnight-engine-review.yml
   workflow_dispatch:
 permissions:
@@ -27,6 +29,7 @@ jobs:
       - name: Test isolated night execution policy
         run: |
           node --check tools/development-engine-v2/overnight-execution-window.mjs
+          node --check tools/development-engine-v2/overnight-tick-controller.mjs
           node --test tools/development-engine-v2/overnight-batch-policy.test.mjs tools/development-engine-v2/overnight-execution-window.test.mjs
       - name: Record nondeployment checkpoint
         run: |
