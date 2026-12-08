@@ -12,7 +12,7 @@ function fixture({authorized=true,rows=[row]}={}){
   events.push('connect');assert.equal(connection,env.ALPHA_V2_QUEUE.connectionString);
   assert.equal(opts.prepare,false);
   const sql=async(strings,...args)=>{
-   events.push('query');assert.match(strings.join('?'),/engine_v2\\.overnight_status_summary/);
+   events.push('query');assert(strings.join('?').includes('engine_v2.overnight_status_summary'));
    assert.deepEqual(args,['0800']);return rows;
   };
   sql.end=async()=>events.push('close');
