@@ -72,7 +72,8 @@ if(mode==='prepare'){
   browser=await chromium.launch({args:['--proxy-server=http://127.0.0.1:1','--disable-quic']});
   const origin='http://127.0.0.1:'+server.address().port;
   for(const width of [390,820,1440]){
-   const injected=`      const cssRows=page.locator('.c1-queue-group');
+   const injected=`      await page.goto(origin+'/admin/queue');
+      const cssRows=page.locator('.c1-queue-group');
       await cssRows.first().waitFor({state:'visible'});
       const proof=await cssRows.evaluateAll(groups=>groups.map(el=>{
        const style=getComputedStyle(el),accent=style.getPropertyValue('--queue-accent').trim();
