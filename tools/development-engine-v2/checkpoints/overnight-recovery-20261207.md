@@ -61,3 +61,15 @@ GitHub workflow run 47988240898 passed 98 of 98 tests for string batch identity 
 Live Supabase Alpha Dev remains with 0 overnight checkpoints, 0 overnight tasks and 0 enabled rows. Cloudflare trusted runner and Command Center both retain 0 cron triggers; deployment versions unchanged. Netlify production deployment ready and unchanged. Signer draft PR14 remains unmerged, so no protected grant or actual pilot launch occurred.
 
 Still required: independently authorized v3 signing and protected approval; source and timestamp bounded registration; private runner contract wiring in a nonproduction environment; owner authentication and iPhone readiness view; a one-assignment staging pilot with durable independently verified receipts; then staged scaling. Preserve signer key and environment, original Batch 002, zero spending, and no production modifications. Do not elevate synthetic 300 assignment simulations to live execution claims.
+
+## December 7, 2026 additional signed window output verification
+
+Owner requested recap of all 22 historical progress bars and further continuation. Historical engineering estimates remain as recorded, rather than inventing percentages. Overnight objective milestone 76 percent retained. Do not conflate 99 passing unit tests with live 99 percent completion.
+
+Live inspections in this session: engineering PR16 draft and unmerged at 54d254bd20afe3531f95fc55a7cbdaa35e32124c, independent signer PR14 draft and unmerged at 4bf3350aca213df21cf4656969b387c5069cc162. Supabase Alpha Dev engine_v2.overnight_checkpoints=0, overnight_tasks=0, enabled=0. Cloudflare private runner at cb101cae-a2a3-41cd-832e-37fc27cc6844, Command Center at 307635f6-949d-4a87-a4d2-2300914af316, both have no cron schedules. Netlify aksarbenlocksmiths current production deploy 6b00e538bb927938de80a8ce is ready and unchanged.
+
+A real intermodule contract mismatch was identified: the read only overnight-pilot-readiness code requires grant.windowStart and grant.windowEnd; the independent overnight-v3-verifier originally omitted those independently validated signed window fields from the authorized return object. Updated verifier return to expose exact validated numeric start and end, and asserted both in the existing ephemeral signing tests. No signature key, grant, live runtime, DB authorization, Cloudflare schedules, production or Netlify settings changed.
+
+GitHub Actions policy review run 47988705621 passed 99 of 99 isolated tests, zero failures, after review branch code updates through commit dab854ca99319188f5c1090740d7718f1e624a0b.
+
+Still blocked: protected v3 signer approval and actual signed publication, registered batch and enabled durable checkpoint under independent approval, secure runtime wiring, owner auth mobile acceptance, one assignment live staging pilot with durable independent receipts, then evidence based scaling to 300. No new spend authorized. Existing keys, signing environment, historical Batch 002, and production must remain intact.
