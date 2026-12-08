@@ -28,8 +28,22 @@ test('read only checkpoint port returns separately registered receipt',async()=>
   readCheckpoint:async id=>{calls.push('checkpoint:'+id);return x.checkpoint},
   readRegistered:async({batchId})=>{calls.push('registered:'+batchId);return x.registration}
  });
- const v=await p.loadCheckpoint({batchId:'0800'});
+ const v=await p.loadCheckpoint('0800');
  assert.equal(v.checkpoint.batchId,'0800');
  assert.deepEqual(calls,['checkpoint:0800','registered:0800']);
- await assert.rejects(p.loadCheckpoint({batchId:'002'}),/invalid/);
+ await assert.rejects(p.loadCheckpoint('002'),/invalid/);
+});
+
+test('registered checkpoint reader accepts exactly a string batch id and does not leak into cross batch reads',async()=>{
+ const x=fixture(),calls=[];
+ const p=makeRegisteredCheckpointPorts({
+  readCheckpoint:async batchId=>{calls.push('checkpoint:'+batchId);return x.checkpoint},
+  readRegistered:async({batchId})=>{calls.push('registered:'+batchId);return x.registration}
+ });
+ for(const invalid of [undefined,null,800,'0800/other','002',{'batchId':'0800'}])
+  await assert.rejects(p.loadCheckpoint(invalid),/identity invalid/);
+ assert.deepEqual(calls,[]);
+ const result=await p.loadCheckpoint('0800');
+ assert.equal(result.checkpoint.batchId,'0800');
+ assert.deepEqual(calls,['checkpoint:0800','registered:0800']);
 });
