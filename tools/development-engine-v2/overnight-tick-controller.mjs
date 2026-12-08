@@ -9,7 +9,8 @@ export async function runOvernightTick({ports}){
  if(!ports||required.some(k=>typeof ports[k]!=='function'))
   throw Error('Trusted durable overnight ports are missing');
  const checkpoint=await ports.loadCheckpoint();
- if(!checkpoint||typeof checkpoint!=='object')throw Error('Durable checkpoint unavailable');
+ if(!checkpoint||typeof checkpoint!=='object'||!Number.isSafeInteger(checkpoint.revision)||checkpoint.revision<0)
+  throw Error('Versioned durable checkpoint unavailable');
  const authorization=await ports.verifyIndependentGrant({
   batchId:checkpoint.batchId,manifestDigest:checkpoint.manifestDigest
  });
@@ -30,6 +31,7 @@ export async function runOvernightTick({ports}){
   };
   if(receipt?.state!=='claimed'||receipt?.batchId!==checkpoint.batchId||
    receipt?.position!==decision.position||
+   receipt?.manifestDigest!==checkpoint.manifestDigest||
    typeof receipt.lease!=='string'||!receipt.lease.trim()||
    receipt.lease.length>128)
    throw Error('Atomic overnight claim receipt does not match');
