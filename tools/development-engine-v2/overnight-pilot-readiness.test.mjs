@@ -45,7 +45,7 @@ test('no signed registration fails before signer, database or worker access',asy
 test('registration identity, spending and scope never pass pilot readiness',async()=>{
  for(const mutate of [
   r=>r.manifestDigest='fake',r=>r.registrationVerified=false,
-  r=>r.taskCount=301,r=>r.productionAllowed=true,r=>r.additionalSpend=1,
+  r=>r.taskCount=1001,r=>r.productionAllowed=true,r=>r.additionalSpend=1,
   r=>r.approvalCommit='wrong'
  ]){
   const f=fixture();mutate(f.registration);

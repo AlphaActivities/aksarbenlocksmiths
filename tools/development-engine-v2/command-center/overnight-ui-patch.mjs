@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from '../batch-identity.mjs';
 // Pure offline patch. Does not upload, deploy or expose a Cloudflare Worker.
 // Refuses to patch changed asset source without exact single-anchor matches.
 const once=(source,before,after,description)=>{
@@ -22,7 +23,7 @@ async function loadOvernightOwnerStatus(){
   const empty=value.state==='not-registered';
   const counts=empty?[0,0,0,0,0,0]:
    [value.total,value.queued,value.running,value.verified,value.retryable,value.blocked];
-  if(counts.some(n=>!Number.isSafeInteger(n)||n<0||n>300)||
+  if(counts.some(n=>!Number.isSafeInteger(n)||n<0||n>${MAX_OVERNIGHT_ASSIGNMENTS})||
    (!empty&&(counts[0]<1||counts.slice(1).reduce((a,b)=>a+b,0)!==counts[0]||
     counts[2]>1||(value.state==='disabled'&&counts[2]!==0))))
    throw Error('Untrusted overnight status');

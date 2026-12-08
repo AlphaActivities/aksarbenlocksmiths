@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from './batch-identity.mjs';
 // Injectable Cloudflare Workflows transport. Disabled by default.
 // Cloudflare WorkflowInstance exposes id and status(), not a signed
 // manifestDigest. Existing instances require independent durable receipt.
@@ -36,7 +37,7 @@ export function makeOvernightWorkflowPorts({workflow,readInstanceReceipt,enabled
    if(!SAFE.test(input?.batchId??'')||input.batchId==='002'||
     input.instanceId!==activationInstanceId(input.batchId)||
     !SHA.test(input.manifestDigest??'')||
-    !Number.isInteger(input.taskCount)||input.taskCount<1||input.taskCount>300||
+    !Number.isInteger(input.taskCount)||input.taskCount<1||input.taskCount>MAX_OVERNIGHT_ASSIGNMENTS||
     input.productionAllowed!==false||input.additionalSpend!==0||
     !/^[a-f0-9]{40}$/.test(input.approvalCommit??''))
     throw Error('Unauthorized overnight Cloudflare dispatch request');

@@ -48,13 +48,13 @@ test('expired, revoked, unauthorized and mismatched registration requests fail c
   x=>x.registered.manifestDigest='bad',
   x=>x.registered.sourceCommit='e'.repeat(40),
   x=>x.registered.allowedPaths=['src/internal/secrets.ts'],
-  x=>x.registered.taskCount=301,
+  x=>x.registered.taskCount=1001,
   x=>x.registered.firstAssignmentId=9000,
   x=>x.now=new Date('2026-12-08T14:00:00Z'),
   x=>x.ledger.revokedIds=[42],
   x=>x.entry.grant.rules.productionAllowed=true,
   x=>x.entry.grant.allowedPaths.push('.env'),
-  x=>x.entry.grant.maxTasks=301,
+  x=>x.entry.grant.maxTasks=1001,
   x=>x.entry.grant.batchId='002',
   x=>x.entry.grant.allowUnknownPermission=true
  ];

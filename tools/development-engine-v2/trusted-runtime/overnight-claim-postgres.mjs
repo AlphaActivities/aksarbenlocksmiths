@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from '../batch-identity.mjs';
 // Protected PostgreSQL adapter contract for the future overnight runner.
 // This adapter calls ONLY the narrowly delegated SECURITY DEFINER functions.
 // It does not install any functions, grant database permissions, or expose
@@ -38,7 +39,7 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
    if(typeof input?.batchId!=='string'||!BATCH.test(input.batchId)||
     !DIGEST.test(input.manifestDigest??'')||
     !Number.isSafeInteger(input.expectedRevision)||input.expectedRevision<0||
-    !Number.isInteger(input.position)||input.position<1||input.position>300||
+    !Number.isInteger(input.position)||input.position<1||input.position>MAX_OVERNIGHT_ASSIGNMENTS||
     typeof input.assignmentId!=='string'||!TASK.test(input.assignmentId)||
     BigInt(input.assignmentId)<8000n||
     !['claim','retry'].includes(input.mode)||
@@ -64,7 +65,7 @@ export function makeOvernightClaimPorts({env,postgresFactory,enabled=false}){
   },
   reconcileLease:async input=>{
    if(typeof input?.batchId!=='string'||!BATCH.test(input.batchId)||
-    !Number.isInteger(input.position)||input.position<1||input.position>300)
+    !Number.isInteger(input.position)||input.position<1||input.position>MAX_OVERNIGHT_ASSIGNMENTS)
     throw Error('Overnight lease read scope rejected');
    return withSql(async sql=>{
     const rows=await sql`select * from engine_v2.overnight_reconcile_lease(

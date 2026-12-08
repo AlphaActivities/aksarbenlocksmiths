@@ -48,7 +48,7 @@ test('malformed or out of authorization scope submissions never reach SQL',async
  const mutate=[
   x=>x.batchId='002',x=>x.manifestDigest='unknown',x=>x.assignmentId='011',
   x=>x.mode='production',x=>x.maxSpendCents=1,x=>x.productionAllowed=true,
-  x=>x.expectedRevision=-1,x=>x.position=301
+  x=>x.expectedRevision=-1,x=>x.position=1001
  ];
  const x=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:x.factory,enabled:true});
  for(const fn of mutate){
