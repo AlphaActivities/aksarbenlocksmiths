@@ -85,3 +85,13 @@ The owner status boundary previously accepted numeric IDs via regex coercion. It
 Isolated GitHub Actions run 47988891588 on 98192b66836b8c5c8c0a36c101afb633ffcfff25 passed 100/100 tests, zero failures. No live runtime, production, signing environment or database DDL changes.
 
 Still blocked on protected signing review, genuine runtime wiring, authenticated iPhone Command Center integration, authorized single assignment staged execution and independent durable receipts. Overnight completion estimate remains inherited 76 percent, not verified unattended operation. Additional spending limit $0. Preserve Batch 002, signer key and protected environment.
+
+## December 7 private dispatch signed window gate
+
+At start, engineering PR16 draft head 4a878ea5dc73c77defed920f5d3397d29ac9f8b6, independent signer PR14 draft head 4bf3350aca213df21cf4656969b387c5069cc162. Live Supabase Alpha Dev overnight checkpoints 0, tasks 0, enabled 0. Cloudflare alpha-v2-trusted-runner version cb101cae-a2a3-41cd-832e-37fc27cc6844 and alpha-v2-command-center version 307635f6-949d-4a87-a4d2-2300914af316 both have 0 cron schedules. Netlify site published deploy 6b00e538bb927938de80a8ce ready and unchanged.
+
+The protected dispatch coordinator previously only checked the grant expiresAt. The separately verified signer v3 readback already has explicit windowStart and windowEnd. The dispatch coordinator now requires numeric bounded grant window, active at dispatch instant, under sixteen hours, and not extending past grant expiration. The signed grant must be present and valid before Cloudflare find/create operations. Added tests for future, past, oversized, absent, and expiration-exceeding windows. The implementation is isolated to GitHub review, not deployed.
+
+GitHub run 47989377598 on commit c7be259b7bdcbf2d32dffd9badfe814f909c07db completed successfully with 101/101 tests passed, zero failures. No protected signing key or environment changes, no independent grant, no approved batch registration, no live client release, no production modification, no additional spend.
+
+Next approved development work: verify isolated signer v3 policy and workflow, implement complete private Cloudflare/Supabase port integration without bypassing the disabled checkpoint, add owner authenticated read-only mobile status, and obtain independently approved one assignment staging acceptance before attempting 300 sequential tasks. Carry forward historical overnight milestone estimate 76 percent until live evidence warrants revision.
