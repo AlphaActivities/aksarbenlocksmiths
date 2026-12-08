@@ -66,6 +66,16 @@ test('signed staging moves only existing private preview branch after independen
  assert(h.paths.some(x=>x.method==='PATCH'&&x.path.endsWith('git/refs/heads/preview/cloudflare')));
  assert(!h.paths.some(x=>/heads\/(main|master|production)/.test(x.path)));
 });
+test('exact owner signed deterministic edit plan may stage, but never touch production',async()=>{
+ const {h,args,digest}=await call();
+ const deterministic={...approved,tasks:[{...approved.tasks[0],
+   execution:{mode:'approved-edits',base,edits:[{path:main,
+     before:source[main],after:candidate[main]}]}}]};
+ const result=await publishLuxuryStaging({...args,approved:deterministic});
+ assert.deepEqual(result,{sha:newCommit,digest});
+ assert.deepEqual(h.events,['standing','guard','acceptance','standing','guard','acceptance']);
+ assert(!h.paths.some(x=>/heads\/(main|master|production)/.test(x.path)));
+});
 test('no signature means zero writable GitHub operations',async()=>{
  const {h,args}=await call({signatureFailure:true});
  await assert.rejects(publishLuxuryStaging(args),/Protected signer/);
