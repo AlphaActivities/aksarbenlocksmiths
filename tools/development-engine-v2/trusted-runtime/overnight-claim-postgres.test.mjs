@@ -72,3 +72,15 @@ test('checkpoint readback refuses completed Batch 002',async()=>{
  await assert.rejects(p.loadCheckpoint('002'),/scope rejected/);
  assert.equal(f.calls.length,0);
 });
+
+test('numeric and object batch identities fail before any SQL connection',async()=>{
+ const f=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:f.factory,enabled:true});
+ for(const batchId of [800,null,undefined,{batchId:'0800'}]){
+  await assert.rejects(p.loadCheckpoint(batchId),/scope rejected/);
+  await assert.rejects(p.claimExpected({...f.input,batchId}),/scope rejected/);
+  await assert.rejects(p.reconcileLease({batchId,position:1}),/scope rejected/);
+ }
+ for(const assignmentId of [8000,null,{id:'8000'}])
+  await assert.rejects(p.claimExpected({...f.input,assignmentId}),/scope rejected/);
+ assert.deepEqual(f.calls,[]);
+});
