@@ -25,6 +25,7 @@ export function evaluateOvernightTick({checkpoint,authorization,now}){
  for(let i=0;i<c.tasks.length;i++){
   const t=c.tasks[i];
   if(!t||t.position!==i+1||!/^\d{3,12}$/.test(t.assignmentId??'')||
+   (i===0&&BigInt(t.assignmentId)<8000n)||
    (previousId!==null&&BigInt(t.assignmentId)!==previousId+1n)||
    !allowed.has(t.status)||!Number.isInteger(t.attempts)||t.attempts<0||
    t.attempts>c.maxAttemptsPerTask||
