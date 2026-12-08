@@ -32,3 +32,18 @@ test('public clients receive no overnight execution or read permissions',()=>{
  assert.match(claims,/grant execute on function engine_v2\.overnight_claim_expected/);
  assert.match(claims,/to alpha_v2_runner/);
 });
+
+test('exact 0800 SQL audit is read only and preserves the signed provisioning gate',()=>{
+ const audit=readFileSync(new URL('./sql/overnight-0800-activation-audit.sql',import.meta.url),'utf8');
+ const code=audit.replace(/^--[^\n]*$/gm,'');
+ assert.match(code,/WITH evidence AS/);
+ assert.match(code,/batch_id='0800'/);
+ assert.match(code,/assignment_id='8018'/);
+ assert.match(code,/manifest->>'client'='mike'/);
+ assert.match(code,/has_table_privilege\('alpha_v2_runner'/);
+ assert.match(code,/has_function_privilege\('alpha_v2_runner'/);
+ assert.match(code,/BLOCKED_UNSIGNED_OR_UNREGISTERED/);
+ assert.match(code,/BLOCKED_PROTECTED_ACTIVATION/);
+ assert.match(code,/DB_ONLY_READY_INDEPENDENT_SIGNER_AND_CLOUDFLARE_REQUIRED/);
+ assert(!/^\s*(?:INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE|CREATE|REVOKE|GRANT|CALL|DO)\b/im.test(code));
+});
