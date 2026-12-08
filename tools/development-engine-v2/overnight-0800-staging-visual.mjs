@@ -1,13 +1,9 @@
 import {createHash} from 'node:crypto';
+import {overnight0800Widths as widths,overnight0800Colors as colors,overnightVisualEvidenceDigest}
+ from './trusted-runtime/overnight-0800-visual-evidence.mjs';
 
 const origin='https://aksarben-admin-review.gta-alpha-activities.workers.dev';
 const queue=origin+'/admin/queue';
-const widths=[390,820,1440];
-const colors={
- urgent:{accent:'#ffb4b4',color:'rgb(255, 180, 180)'},
- due:{accent:'#ffda94',color:'rgb(255, 218, 148)'},
- scheduled:{accent:'#b1d9ff',color:'rgb(177, 217, 255)'}
-};
 const sha=/^[a-f0-9]{40}$/;
 const digest=/^[a-f0-9]{64}$/;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -24,10 +20,12 @@ export function allowOvernight0800VisualRequest(method,value) {
  }catch{return false}
 }
 
-export async function collectOvernight0800StagingVisual({browser,sessionState,readDeployment,receipt,candidateDigest}) {
+export async function collectOvernight0800StagingVisual({browser,sessionState,readDeployment,receipt,candidate}) {
  if(typeof browser?.newContext!=='function'||!sessionState||typeof sessionState!=='object'||
     typeof readDeployment!=='function'||receipt?.state!=='verified'||!sha.test(receipt.sha??'')||
-    !uuid.test(receipt.version??'')||!digest.test(candidateDigest??''))
+    !uuid.test(receipt.version??'')||!Number.isSafeInteger(receipt.runId)||receipt.runId<1||
+    candidate?.passed!==true||candidate.position!==1||!sha.test(candidate.sha??'')||
+    !Number.isSafeInteger(candidate.runId)||candidate.runId<1||!digest.test(candidate.digest??''))
   throw Error('Trusted staging deployment and existing owner session required');
  const cookies=sessionState.cookies?.filter(cookie=>
   ['CF_Authorization','c1_access'].includes(cookie.name)&&
@@ -69,12 +67,14 @@ export async function collectOvernight0800StagingVisual({browser,sessionState,re
     await group.scrollIntoViewIfNeeded();
     const style=await group.evaluate(element=>{
      const s=getComputedStyle(element),r=element.getBoundingClientRect();
+     const x=Math.ceil(r.left)+1,y=Math.max(80,Math.ceil(r.top)+12);
+     const sampleVisible=y+6<r.bottom-12&&document.elementFromPoint(x,y+3)===element;
      return {width:s.borderInlineStartWidth,color:s.borderInlineStartColor,
       accent:s.getPropertyValue('--queue-accent').trim(),direction:s.direction,
-      x:Math.ceil(r.left)+1,y:Math.ceil(r.top)+12};
+      x,y,sampleVisible};
     });
     if(style.width!=='5px'||style.color!==expected.color||style.accent!==expected.accent||
-       style.direction!=='ltr'||style.x<0||style.x+2>width||style.y<0||style.y+6>1000)
+       style.direction!=='ltr'||style.sampleVisible!==true||style.x<0||style.x+2>width||style.y<0||style.y+6>1000)
      throw Error('Staged callback accent differs from the accepted candidate');
     // Record a tiny border-only sample. Customer fields never enter the evidence.
     const pixels=await page.screenshot({animations:'disabled',
@@ -88,6 +88,7 @@ export async function collectOvernight0800StagingVisual({browser,sessionState,re
  }
  await checkDeployment();
  const proof={kind:'alpha-v2-authenticated-staging-visual',passed:true,ownerAuthenticated:true,
-  assignmentId:'8018',commit:receipt.sha,version:receipt.version,candidateDigest,widths:[...widths],samples};
- return {...proof,evidenceDigest:hash(JSON.stringify(proof))};
+  assignmentId:'8018',commit:receipt.sha,version:receipt.version,candidateDigest:candidate.digest,
+  candidateSha:candidate.sha,browserRunId:candidate.runId,stagingRunId:receipt.runId,widths:[...widths],samples};
+ return {...proof,evidenceDigest:await overnightVisualEvidenceDigest(proof)};
 }

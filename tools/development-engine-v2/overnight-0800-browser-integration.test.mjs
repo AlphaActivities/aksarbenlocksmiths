@@ -59,7 +59,7 @@ test('live browser denies CRM writes, external requests and customer detail rout
 });
 test('live collector samples only the border, validates both staging reads and requires owner auth',async()=>{
  const version='a'.repeat(8)+'-bbbb-cccc-dddd-'+'e'.repeat(12);
- const receipt={state:'verified',sha:commit,version};
+ const receipt={state:'verified',sha:commit,version,runId:176};
  const sessionState={cookies:['CF_Authorization','c1_access','c1_refresh'].map(name=>
   ({name,value:'synthetic',domain:new URL(origin).hostname,secure:true}))};
  const colors={urgent:['#ffb4b4','rgb(255, 180, 180)'],due:['#ffda94','rgb(255, 218, 148)'],
@@ -76,16 +76,19 @@ test('live collector samples only the border, validates both staging reads and r
    newPage:async()=>({goto:async()=>({status:()=>200}),url:()=>origin+'/admin/queue',
     locator:selector=>{const [accent,color]=colors[selector.split('-').at(-1)];
      return {waitFor:async()=>{},scrollIntoViewIfNeeded:async()=>{},
-      evaluate:async()=>({width:'5px',direction:'ltr',accent,color,x:20,y:30})};},
+      evaluate:async()=>({width:'5px',direction:'ltr',accent,color,x:20,y:30,sampleVisible:true})};},
     screenshot:async options=>{assert.deepEqual(options.clip,{x:20,y:30,width:2,height:6});
      return Buffer.from('synthetic cropped pixels');}
    })};
  }};
- const input={browser,receipt,sessionState,candidateDigest:'b'.repeat(64),readDeployment:async()=>{
+ const candidate={passed:true,position:1,sha:'c'.repeat(40),digest:'b'.repeat(64),runId:175};
+ const input={browser,receipt,sessionState,candidate,readDeployment:async()=>{
   reads++;return {...receipt,accessRequired:true,trafficPercent:100};
  }};
  const proof=await collectOvernight0800StagingVisual(input);
  assert.equal(reads,2);
+ assert.equal(proof.browserRunId,175);
+ assert.equal(proof.stagingRunId,176);
  assert.equal(closed,3);
  assert.deepEqual(proof.widths,[390,820,1440]);
  assert(proof.samples.every(sample=>sample.rows.length===3));
