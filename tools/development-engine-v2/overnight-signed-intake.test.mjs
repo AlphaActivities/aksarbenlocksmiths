@@ -58,3 +58,34 @@ test('Mike staging proposal follows historical lab 8000 to 8017 without publishi
  assert.equal(prepared.manifest.policy.productionAllowed,false);
  assert.equal(prepared.manifest.policy.additionalSpend,0);
 });
+
+test('protected 8018 signing receipt remains a disabled registration review only',()=>{
+ const pkg=JSON.parse(readFileSync(new URL('./requests/overnight-0800-disabled-registration.review.json',import.meta.url),'utf8'));
+ const plan=JSON.parse(readFileSync(new URL('./requests/overnight-0800-assignment-8018.proposed.json',import.meta.url),'utf8'));
+ assert.equal(pkg.status,'signed-grant-published-registration-disabled-only');
+ assert.equal(pkg.signerPublicationCommit,'bd0a41001e20133e9f1274b17ccbc6848ab29873');
+ assert.equal(pkg.signingRunId,47997107764);
+ assert.equal(pkg.batchId,plan.technicalBatchId);
+ assert.equal(pkg.assignmentId,plan.plannedAssignmentId);
+ assert.equal(pkg.enabled,false);
+ assert.equal(pkg.productionAllowed,false);
+ assert.equal(pkg.maxSpendCents,0);
+ assert.deepEqual(pkg.allowedFiles,['src/admin/admin.css']);
+ assert.equal(pkg.sourceCommit,plan.sourceCommit);
+ assert.equal(pkg.manifest.batchId,'0800');
+ assert.equal(pkg.manifest.client,'mike');
+ assert.equal(pkg.manifest.tasks.length,1);
+ assert.equal(pkg.manifest.tasks[0].position,1);
+ assert.equal(pkg.manifest.tasks[0].assignmentId,'8018');
+ assert.deepEqual(pkg.manifest.tasks[0].execution,plan.request.tasks[0].execution);
+ assert.equal(pkg.manifest.tasks[0].acceptance,plan.request.tasks[0].acceptance);
+ assert.equal(pkg.manifest.tasks[0].objective,plan.request.tasks[0].objective);
+ assert.deepEqual(pkg.manifest.tasks[0].dependsOn,[]);
+ assert.deepEqual(pkg.manifest.policy,{additionalSpend:0,productionAllowed:false,
+  stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,
+  noLiveCustomerDataWrites:true,autonomousExecutionRequired:true});
+ assert.equal(pkg.window.startsAt,'2026-12-08T06:00:00.000Z');
+ assert.equal(pkg.window.endsAt,'2026-12-08T20:00:00.000Z');
+ assert(!Object.hasOwn(pkg,'authorizationGranted'));
+ assert(!Object.hasOwn(pkg,'runNow'));
+});
