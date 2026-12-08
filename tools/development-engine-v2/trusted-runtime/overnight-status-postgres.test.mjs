@@ -44,3 +44,14 @@ test('ambiguous status query cannot be returned to owner',async()=>{
  await assert.rejects(p.readStatusSummary('0800'),/query ambiguous/);
  assert.equal(f.calls[0].closed,true);
 });
+
+test('PostgreSQL bigint revision is normalized only when safely representable',async()=>{
+ for(const [raw,expected] of [['42',42],['0',0],['9007199254740992','9007199254740992'],['1.5','1.5'],['-1','-1']]){
+  const f=fixture();const sql=async()=>[{...f.row,revision:raw}];
+  sql.end=async()=>f.calls.push({closed:true});
+  const p=makeOvernightStatusPostgres({env,postgresFactory:()=>sql});
+  const rows=await p.readStatusSummary('0800');
+  assert.equal(rows[0].revision,expected);
+  assert.equal(f.calls.at(-1).closed,true);
+ }
+});
