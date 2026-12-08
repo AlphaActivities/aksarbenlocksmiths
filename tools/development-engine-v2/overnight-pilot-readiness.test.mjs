@@ -7,7 +7,8 @@ function fixture(){
  const registration={batchId:'0800',manifestDigest:digest,approvalCommit:commit,
   registrationVerified:true,taskCount:1,productionAllowed:false,additionalSpend:0};
  const grant={verified:true,batchId:'0800',manifestDigest:digest,revoked:false,
-  productionAllowed:false,additionalSpend:0,expiresAt:now+3600000,taskCount:1};
+  productionAllowed:false,additionalSpend:0,expiresAt:now+3600000,taskCount:1,
+  windowStart:now-1000,windowEnd:now+1000000};
  const checkpoint={batchId:'0800',manifestDigest:digest,approvalCommit:commit,
   enabled:true,revision:0,taskCount:1,productionAllowed:false,additionalSpend:0};
  const runner={privateDeploymentVerified:true,protectedRoleVerified:true,
@@ -54,7 +55,9 @@ test('revoked, expired or altered independent grants fail closed',async()=>{
  for(const mutate of [
   g=>g.revoked=true,g=>g.verified=false,g=>g.expiresAt=now,
   g=>g.batchId='0801',g=>g.additionalSpend=1,g=>g.productionAllowed=true,
-  g=>g.manifestDigest='f'.repeat(64),g=>g.taskCount=0
+  g=>g.manifestDigest='f'.repeat(64),g=>g.taskCount=0,
+  g=>g.windowStart=now+1000,g=>g.windowEnd=now,
+  g=>g.windowEnd=now+17*3600000
  ]){
   const f=fixture();mutate(f.grant);
   assert.equal((await read(f.ports)).reason,'independent-grant-unavailable');
@@ -78,4 +81,12 @@ test('all independently checked gates only allow protected review, never launch'
   totalTasks:1,productionAllowed:false,additionalSpendCents:0});
  assert.deepEqual(f.calls,['owner','clock','registration','grant','checkpoint','runner']);
  assert(!('signature' in r)&&!('lease' in r));
+});
+
+test('time bounded signer grant must cover the pilot instant',async()=>{
+ const f=fixture();f.grant.windowStart=now+10000;
+ const r=await read(f.ports);
+ assert.equal(r.reason,'independent-grant-unavailable');
+ assert.equal(r.canLaunch,false);
+ assert(!f.calls.includes('checkpoint'));
 });
