@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {assertRegisteredOvernightCheckpoint,makeRegisteredCheckpointPorts} from './overnight-checkpoint-guard.mjs';
 const digest='a'.repeat(64),commit='b'.repeat(40);
 const fixture=()=>({
- checkpoint:{version:1,batchId:'0800',manifestDigest:digest,tasks:[{position:1}],productionAllowed:false,liveCustomerWritesAllowed:false,maxSpendCents:0},
+ checkpoint:{version:1,revision:0,batchId:'0800',manifestDigest:digest,approvalCommit:commit,tasks:[{position:1}],productionAllowed:false,liveCustomerWritesAllowed:false,maxSpendCents:0},
  registration:{batchId:'0800',manifestDigest:digest,taskCount:1,registrationVerified:true,approvalCommit:commit}
 });
 test('bound checkpoint requires exact independent durable registration',()=>{const x=fixture();assert.equal(assertRegisteredOvernightCheckpoint(x.checkpoint,x.registration),true)});
@@ -18,7 +18,11 @@ test('never accepts stale unregistered or unsafe checkpoint',()=>{
  x=>x.checkpoint.liveCustomerWritesAllowed=true,
  x=>x.checkpoint.maxSpendCents=1,
  x=>x.checkpoint.tasks=[],
- x=>x.checkpoint.batchId='002'
+ x=>x.checkpoint.batchId='002',
+ x=>x.checkpoint.approvalCommit='e'.repeat(40),
+ x=>x.checkpoint.revision=-1,
+ x=>x.checkpoint.revision=1.5,
+ x=>delete x.checkpoint.revision
  ];
  for(const change of changes){const x=fixture();change(x);assert.throws(()=>assertRegisteredOvernightCheckpoint(x.checkpoint,x.registration),/not bound/)}
 });
