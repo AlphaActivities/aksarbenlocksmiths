@@ -43,7 +43,12 @@ export function evaluateOvernightTick({checkpoint,authorization,now}){
   authorization.manifestDigest!==c.manifestDigest||
   authorization.revoked!==false||authorization.productionAllowed!==false||
   authorization.additionalSpend!==0||
-  !Number.isFinite(authorization.expiresAt)||authorization.expiresAt<=now)
+  !Number.isFinite(authorization.expiresAt)||authorization.expiresAt<=now||
+  !Number.isFinite(authorization.windowStart)||!Number.isFinite(authorization.windowEnd)||
+  authorization.windowEnd<=authorization.windowStart||
+  authorization.windowEnd-authorization.windowStart>16*3600000||
+  authorization.windowEnd>authorization.expiresAt||
+  authorization.windowStart!==window.start||authorization.windowEnd!==window.end)
   return {action:'pause',reason:'independent-authorization'};
  if(now<window.start)return {action:'pause',reason:'window-not-started'};
  if(now>=window.end)return {action:'pause',reason:'window-ended'};
