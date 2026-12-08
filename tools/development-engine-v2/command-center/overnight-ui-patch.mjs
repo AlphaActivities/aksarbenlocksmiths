@@ -5,7 +5,7 @@ const once=(source,before,after,description)=>{
   throw Error('Command Center source changed: '+description);
  return source.replace(before,after);
 };
-const statusCode=String.raw\`
+const statusCode=String.raw`
 async function loadOvernightOwnerStatus(){
  const box=$('overnight-owner-status');
  if(!box)return;
@@ -43,7 +43,7 @@ async function loadOvernightOwnerStatus(){
   }
  }
 }
-\`;
+`;
 export function patchOvernightUiAssets(assets){
  if(!assets||typeof assets!=='object'||Array.isArray(assets))
   throw Error('Original private Command Center assets are required');
