@@ -4,12 +4,16 @@ import {evaluateOvernightTick} from './overnight-execution-window.mjs';
 // Each port must be injected by a trusted, separately deployed runtime.
 // This code never signs approvals, inserts database rows, sends AI prompts,
 // invokes Cloudflare schedules or writes a GitHub branch on its own.
+const BATCH=/^\d{3,6}$/;
 const required=['loadCheckpoint','verifyIndependentGrant','claimExpected','reconcileLease','readClock'];
-export async function runOvernightTick({ports}){
+export async function runOvernightTick({batchId,ports}={}){
+ if(!BATCH.test(batchId??'')||batchId==='002')
+  throw Error('Trusted overnight batch identity required');
  if(!ports||required.some(k=>typeof ports[k]!=='function'))
   throw Error('Trusted durable overnight ports are missing');
- const checkpoint=await ports.loadCheckpoint();
- if(!checkpoint||typeof checkpoint!=='object'||!Number.isSafeInteger(checkpoint.revision)||checkpoint.revision<0)
+ const checkpoint=await ports.loadCheckpoint(batchId);
+ if(!checkpoint||typeof checkpoint!=='object'||checkpoint.batchId!==batchId||
+  !Number.isSafeInteger(checkpoint.revision)||checkpoint.revision<0)
   throw Error('Versioned durable checkpoint unavailable');
  const authorization=await ports.verifyIndependentGrant({
   batchId:checkpoint.batchId,manifestDigest:checkpoint.manifestDigest
