@@ -35,16 +35,16 @@ async function approvalFor(env,id,standingSubmitted=null) {
       max:1,prepare:false,fetch_types:false,connect_timeout:10
     });
     try{
+      // Read via a bounded, read only SECURITY DEFINER routine.
+      // No broad direct SELECT rights on the protected RLS tables.
       const rows=await sql`
-        select b.manifest, a.approval_commit
-        from engine_v2.dynamic_batches b
-        join engine_v2.approval_registry a on a.batch_id=b.batch_id
-        where b.batch_id=${id}`;
+        select manifest,approval_commit
+        from engine_v2.standing_visual_approval(${id})`;
       const canonical=x=>Array.isArray(x)?x.map(canonical):
         x&&typeof x==='object'?Object.fromEntries(
           Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
       if(rows.length!==1||
-         !/^[a-f0-9]{40}$/.test(rows[0].approval_commit??'')||
+         rows[0].approval_commit!=='7bbd819bec4971a6b465006bfae877f8ab2abbd9'||
          JSON.stringify(canonical(rows[0].manifest))!==
          JSON.stringify(canonical(standingSubmitted)))
         throw Error('Batch 002 matching protected Supabase registration unavailable');
