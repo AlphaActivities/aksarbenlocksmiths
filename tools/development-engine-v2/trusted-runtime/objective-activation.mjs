@@ -25,6 +25,8 @@ export async function activateAutonomousObjective({objective,ai,freePlanConfirme
  const [signedGrant,ledger,signerCommit]=await Promise.all([
   ports.readSignedGrant(),ports.readRevocations(),ports.readSignerCommit()
  ]);
+ // A previously prepared review candidate does not count as an autonomous
+ // completion. Only a new signed manifest and durable registration may launch.
  const registered=await registerSignedObjective({manifest:plan.manifest,
   signedGrant,publicKey,ledger,signerCommit,now,
   register:ports.registerManifest,readBack:ports.readRegistered});
