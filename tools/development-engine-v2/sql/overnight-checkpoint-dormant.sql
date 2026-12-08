@@ -8,10 +8,11 @@ create table if not exists engine_v2.overnight_checkpoints (
  enabled boolean not null default false check(enabled=false),
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
- constraint overnight_checkpoint_batch_match check(checkpoint->>'batchId'=batch_id),
- constraint overnight_checkpoint_digest_match check(checkpoint->>'manifestDigest'=manifest_digest),
- constraint overnight_checkpoint_noprod check(checkpoint->>'productionAllowed'='false'),
- constraint overnight_checkpoint_zero_spend check(checkpoint->>'maxSpendCents'='0')
+ constraint overnight_checkpoint_tasks check(coalesce(jsonb_typeof(checkpoint->'tasks')='array' and jsonb_array_length(checkpoint->'tasks') between 1 and 300,false)),
+ constraint overnight_checkpoint_batch_match check(coalesce(checkpoint->>'batchId'=batch_id,false)),
+ constraint overnight_checkpoint_digest_match check(coalesce(checkpoint->>'manifestDigest'=manifest_digest,false)),
+ constraint overnight_checkpoint_noprod check(coalesce(checkpoint->>'productionAllowed'='false',false)),
+ constraint overnight_checkpoint_zero_spend check(coalesce(checkpoint->>'maxSpendCents'='0',false))
 );
 alter table engine_v2.overnight_checkpoints enable row level security;
 revoke all on engine_v2.overnight_checkpoints from public,anon,authenticated,service_role,alpha_v2_runner,alpha_v2_standing_provisioner;
