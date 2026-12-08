@@ -11,8 +11,8 @@ export function validateMultiPlan(plan,approved=null,position=null){
  else if(plan.targets.some(t=>!['src/admin/Settings.tsx','src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)))throw Error('Legacy multi-file target unavailable');
  return plan;
 }
-export function multiCandidate({plan,base,files,replacements}){
- validateMultiPlan(plan);
+export function multiCandidate({plan,base,files,replacements,approved=null,position=null}){
+ validateMultiPlan(plan,approved,position);
  if(base!==plan.base||!replacements||Object.keys(replacements).length!==plan.targets.length)throw Error('Multi-file scope mismatch');
  const candidate={};
  for(const t of plan.targets){
@@ -22,8 +22,8 @@ export function multiCandidate({plan,base,files,replacements}){
  }
  return candidate;
 }
-export function assertMultiCandidate({plan,base,files,candidate}){
- validateMultiPlan(plan);
+export function assertMultiCandidate({plan,base,files,candidate,approved=null,position=null}){
+ validateMultiPlan(plan,approved,position);
  if(!candidate||Object.keys(candidate).length!==plan.targets.length)throw Error('Multi-file candidate scope mismatch');
  const replacements={};
  for(const t of plan.targets){
@@ -35,7 +35,7 @@ export function assertMultiCandidate({plan,base,files,candidate}){
  if(!c.startsWith(prefix)||!c.endsWith(suffix)||c.length<=prefix.length+suffix.length)throw Error('Outside authorized anchor');
  replacements[t.path]=c.slice(prefix.length,c.length-suffix.length);
  }
- const expected=multiCandidate({plan,base,files,replacements});
+ const expected=multiCandidate({plan,base,files,replacements,approved,position});
  for(const t of plan.targets)if(expected[t.path]!==candidate[t.path])throw Error('Candidate mismatch');
  return true;
 }
