@@ -21,7 +21,7 @@ export async function publishPilotCandidate(request, { mode, base, candidate, ac
   const entries = Object.entries(candidate ?? {}).sort(([a], [b]) => a.localeCompare(b));
   if (!branch || !gitSha.test(base ?? '') || !entries.length ||
       entries.some(([path, content]) => !permitted.includes(path) || typeof content !== 'string' ||
-        !content.trim() || content.length > 70000)) throw Error('Pilot publication is outside scope');
+        !content.trim() || content.length > (mode==='luxuryQuarantine'?160000:70000))) throw Error('Pilot publication is outside scope');
   const encoded = new TextEncoder().encode(JSON.stringify(entries));
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)),
     x => x.toString(16).padStart(2, '0')).join('');
