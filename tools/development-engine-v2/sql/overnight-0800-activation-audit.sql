@@ -4,7 +4,7 @@
 WITH evidence AS (
  SELECT
   EXISTS(SELECT 1 FROM engine_v2.dynamic_batches b
-         WHERE b.batch_id='0800' AND b.client='mike') AS batch_registered,
+         WHERE b.batch_id='0800' AND b.manifest->>'client'='mike') AS batch_registered,
   EXISTS(SELECT 1 FROM engine_v2.approval_registry a
          WHERE a.batch_id='0800'
            AND a.approval_commit ~ '^[a-f0-9]{40}$') AS registry_signed_commit,
