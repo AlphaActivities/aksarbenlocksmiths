@@ -37,6 +37,7 @@ on:
       - tools/development-engine-v2/trusted-runtime/overnight-private-status-bridge.mjs
       - tools/development-engine-v2/trusted-runtime/trusted-runner-overnight.test.mjs
       - tools/development-engine-v2/sql/overnight-status-readonly.sql
+      - tools/development-engine-v2/sql/overnight-owner-status-rpc.review.sql
       - tools/development-engine-v2/overnight-ai-candidate.mjs
       - tools/development-engine-v2/overnight-ai-candidate.test.mjs
       - tools/development-engine-v2/sql/overnight-checkpoint-dormant.sql
