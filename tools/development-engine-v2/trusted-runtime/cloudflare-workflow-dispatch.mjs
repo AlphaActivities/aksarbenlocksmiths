@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 const ACCOUNT=/^[a-f0-9]{32}$/;
 const DIGEST=/^[a-f0-9]{64}$/;
 const SHA=/^[a-f0-9]{40}$/;
-const ID='alpha-v2-standing-development-002-v2';
+const ID='alpha-v2-activation-002-v1';
 const WORKFLOW='alpha-v2-dynamic-activation';
 const canon=x=>Array.isArray(x)?x.map(canon):
  x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canon(x[k])])):x;
@@ -35,7 +35,7 @@ export function makeCloudflareWorkflowDispatcher({
    throw Error('Cloudflare dispatch missing matching signed Supabase receipt');
   const url='https://api.cloudflare.com/client/v4/accounts/'+accountId+
    '/workflows/'+WORKFLOW+'/instances';
-  const payload={batchId:'002',client:'mike',manifest,manifestDigest};
+  // The existing Workflow expects the approved manifest itself as event.payload.\n  const payload=manifest;
   const init={method:'POST',redirect:'manual',headers:{
     'Authorization':'Bearer '+apiToken,'Content-Type':'application/json'
   },body:JSON.stringify({instance_id:ID,params:JSON.stringify(payload)})};
@@ -52,8 +52,8 @@ export function makeCloudflareWorkflowDispatcher({
    let params;
    try{params=typeof event==='string'?JSON.parse(event):event}catch{params=null}
    if(result?.success!==true||params?.batchId!=='002'||
-     params.manifestDigest!==manifestDigest||
-     encode(params.manifest)!==encode(manifest)||
+     hash(params)!==manifestDigest||
+     encode(params)!==encode(manifest)||
      ['errored','terminated'].includes(result.result?.status))
     throw Error('Cloudflare duplicate execution differs from approved batch');
    return {instanceId:ID,manifestDigest,status:'already-exists'};
