@@ -59,3 +59,14 @@ export async function fetchOwnerOvernightStatus({
  if(data===null)throw Error('Signed in owner session required');
  return validateOwnerOvernightSnapshot(data);
 }
+
+// Preferred integration with the existing Command Center ownerAuthorizedRpc helper.
+// That helper performs session refresh and owner authorization before this call.
+// The existing helper must first explicitly allowlist the new read-only RPC name.
+export async function fetchOvernightThroughExistingOwnerAuth({authorizedRpc}={}){
+ if(typeof authorizedRpc!=='function')
+  throw Error('Signed in owner session required');
+ const data=await authorizedRpc('alpha_v2_overnight_owner_status',{});
+ if(data===null)throw Error('Signed in owner session required');
+ return validateOwnerOvernightSnapshot(data);
+}
