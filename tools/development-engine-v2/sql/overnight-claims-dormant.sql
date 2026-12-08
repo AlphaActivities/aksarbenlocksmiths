@@ -37,12 +37,527 @@ declare c engine_v2.overnight_checkpoints%rowtype;
 declare t engine_v2.overnight_tasks%rowtype;
 declare new_lease uuid;
 begin
+ if p_batch is null or p_batch !~ '^[0-9]{3,6}
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
+ if p_batch is null or p_batch !~ '^[0-9]{3,6}
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+ or p_batch='002'
+   or p_digest is null or p_digest !~ '^[a-f0-9]{64}
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
  if p_batch !~ '^[0-9]{3,6}$' or p_batch='002'
-   or p_digest !~ '^[a-f0-9]{64}$'
-   or p_assignment_id !~ '^[0-9]{4,12}$'
+  or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+
+   or p_assignment_id is null or p_assignment_id !~ '^[0-9]{4,12}
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
+ if p_batch !~ '^[0-9]{3,6}$' or p_batch='002'
+  or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+
    or p_assignment_id::bigint < 8000
-   or p_position not between 1 and 300 or p_revision < 0
-   or p_mode not in ('claim','retry') then
+   or p_position is null or p_position not between 1 and 300
+   or p_revision is null or p_revision < 0
+   or p_mode is null or p_mode not in ('claim','retry') then
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
+ if p_batch !~ '^[0-9]{3,6}$' or p_batch='002'
+  or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+ or p_batch='002'
+  or p_position is null or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+ or p_batch='002'
+   or p_digest is null or p_digest !~ '^[a-f0-9]{64}
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
+ if p_batch !~ '^[0-9]{3,6}$' or p_batch='002'
+  or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+
+   or p_assignment_id is null or p_assignment_id !~ '^[0-9]{4,12}
+  raise exception 'Overnight claim outside fixed scope';
+ end if;
+ select * into c from engine_v2.overnight_checkpoints cp
+  where cp.batch_id=p_batch for update;
+ if not found or c.enabled is distinct from true or
+   c.manifest_digest<>p_digest or
+   c.checkpoint->>'productionAllowed'<>'false' or
+   c.checkpoint->>'maxSpendCents'<>'0' or
+   not exists (
+    select 1 from engine_v2.dynamic_batches b
+    join engine_v2.approval_registry a on a.batch_id=b.batch_id
+    where b.batch_id=p_batch and a.approval_commit=c.approval_commit
+   ) then
+  raise exception 'Overnight grant or durable checkpoint is not enabled';
+ end if;
+ if c.revision<>p_revision then
+  return query select 'already-claimed'::text,p_batch,p_digest,p_position,null::text;
+  return;
+ end if;
+ select * into t from engine_v2.overnight_tasks q
+  where q.batch_id=p_batch and q.task_position=p_position for update;
+ if not found or t.assignment_id<>p_assignment_id or
+   t.attempts>=3 or
+   (p_mode='claim' and t.status<>'queued') or
+   (p_mode='retry' and (t.status<>'retryable' or
+      t.retry_after is null or t.retry_after>now())) or
+   exists (select 1 from engine_v2.overnight_tasks prev
+       where prev.batch_id=p_batch and prev.task_position<p_position
+       and prev.status<>'verified') or
+   exists (select 1 from engine_v2.overnight_tasks active
+       where active.batch_id=p_batch and active.status='running') then
+  raise exception 'Overnight position, dependency or attempt gate denied';
+ end if;
+ new_lease=gen_random_uuid();
+ update engine_v2.overnight_tasks q
+  set status='running',attempts=q.attempts+1,lease=new_lease,retry_after=null
+  where q.batch_id=p_batch and q.task_position=p_position;
+ update engine_v2.overnight_checkpoints cp
+  set revision=cp.revision+1,updated_at=now(),
+   checkpoint=jsonb_set(jsonb_set(
+    cp.checkpoint,'{revision}',to_jsonb(cp.revision+1),true),
+    array['tasks',(p_position-1)::text],
+    jsonb_set(jsonb_set(jsonb_set(cp.checkpoint->'tasks'->(p_position-1),
+      '{status}','"running"'::jsonb,true),
+      '{attempts}',to_jsonb(t.attempts+1),true),
+      '{lease}',to_jsonb(new_lease::text),true),
+    false)
+  where cp.batch_id=p_batch;
+ return query select 'claimed'::text,p_batch,p_digest,p_position,new_lease::text;
+end;
+$fn$;
+
+create or replace function engine_v2.overnight_reconcile_lease(
+ p_batch text,p_position integer
+) returns table(batch_id text,task_position integer,status text)
+language plpgsql stable security definer set search_path=pg_catalog as $fn$
+begin
+ if p_batch !~ '^[0-9]{3,6}$' or p_batch='002'
+  or p_position not between 1 and 300 then
+  raise exception 'Overnight reconciliation outside fixed scope';
+ end if;
+ return query select q.batch_id,q.task_position,
+    case when q.status in ('running','verified','blocked') then q.status
+         else 'lost'::text end
+  from engine_v2.overnight_tasks q
+  join engine_v2.overnight_checkpoints c on c.batch_id=q.batch_id
+  join engine_v2.approval_registry a on a.batch_id=c.batch_id
+  where q.batch_id=p_batch and q.task_position=p_position
+    and c.enabled=true and a.approval_commit=c.approval_commit;
+end;
+$fn$;
+
+revoke all on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+revoke all on function engine_v2.overnight_reconcile_lease(text,integer)
+ from public,anon,authenticated,service_role,alpha_v2_standing_provisioner;
+grant execute on function engine_v2.overnight_claim_expected(text,text,bigint,integer,text,text)
+ to alpha_v2_runner;
+grant execute on function engine_v2.overnight_reconcile_lease(text,integer)
+ to alpha_v2_runner;
+
+   or p_assignment_id::bigint < 8000
+   or p_position is null or p_position not between 1 and 300
+   or p_revision is null or p_revision < 0
+   or p_mode is null or p_mode not in ('claim','retry') then
   raise exception 'Overnight claim outside fixed scope';
  end if;
  select * into c from engine_v2.overnight_checkpoints cp
