@@ -64,10 +64,7 @@ export async function publishLuxuryStaging({
  if(!SHA.test(commit?.sha??'')||commit.tree?.sha!==tree.sha||
   commit.parents?.length!==1||commit.parents[0].sha!==base)
   throw Error('Luxury staging commit invalid');
- // Revalidate independent signature and current revocations immediately
- // before the private staging branch is irreversibly advanced.
- await verifyStanding(approved);
- if(await head()!==base)throw Error('Private staging moved during verification');
+ // Revalidate independent signature, production branch guards and fresh\n // acceptance immediately before moving the private staging branch.\n await verifyStanding(approved);\n await verifyGuards();\n const finalAcceptance=await verifyAcceptance({position:1,base,digest,sha:receipt.sha});\n if(finalAcceptance?.state!=='passed'||finalAcceptance.receipt?.runId!==receipt.runId||\n  finalAcceptance.receipt?.digest!==digest||finalAcceptance.receipt?.base!==base||\n  finalAcceptance.receipt?.position!==1)\n  throw Error('Luxury staging final independent acceptance changed');\n if(await head()!==base)throw Error('Private staging moved during verification');
  try{await request(REPO+'/git/refs/heads/'+BRANCH,'PATCH',{
   sha:commit.sha,force:false
  })}catch{
