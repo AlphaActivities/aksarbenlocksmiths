@@ -20,7 +20,17 @@ export function makeOvernightStatusPostgres({env,postgresFactory}={}){
      ${batchId})`;
     if(!Array.isArray(rows)||rows.length>1)
      throw Error('Protected overnight status query ambiguous');
-    return rows;
+    return rows.map(row=>{
+     if(!row||typeof row!=='object'||Array.isArray(row))return row;
+     const revision=row.revision;
+     // PostgreSQL bigint can arrive as a decimal string. Preserve malformed
+     // and unsafe values for the owner boundary to reject, never round them.
+     if(typeof revision==='string'&&/^(0|[1-9][0-9]*)$/.test(revision)){
+      const parsed=Number(revision);
+      if(Number.isSafeInteger(parsed))return {...row,revision:parsed};
+     }
+     return row;
+    });
    }finally{await sql.end({timeout:5})}
   }
  });
