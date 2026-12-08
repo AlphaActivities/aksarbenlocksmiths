@@ -92,3 +92,23 @@ test('future activation migration is a single signed batch gate and never enable
  assert(!/\bINSERT\s+INTO\s+engine_v2\b/i.test(sql));
  assert(!/\bGRANT\b/i.test(sql.replace(/^--[^\n]*$/gm,'')));
 });
+
+test('owner Command Center overnight status RPC is read only and owner gated',()=>{
+ const sql=readFileSync(new URL('./sql/overnight-owner-status-rpc.review.sql',import.meta.url),'utf8');
+ const body=sql.replace(/^--[^\n]*$/gm,'');
+ for(const value of [
+  'public.alpha_v2_overnight_owner_status()',
+  'SECURITY DEFINER',
+  "SET search_path TO ''",
+  "auth.uid()",
+  "engine_v2.command_center_owners",
+  "engine_v2.overnight_status_summary('0800')",
+  "'productionAllowed',false",
+  "'additionalSpendCents',0",
+  "REVOKE ALL ON FUNCTION public.alpha_v2_overnight_owner_status() FROM PUBLIC, anon",
+  "GRANT EXECUTE ON FUNCTION public.alpha_v2_overnight_owner_status() TO authenticated",
+ ])assert(body.includes(value),value);
+ assert(!/\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|ALTER\s+TABLE|DROP\s+TABLE|CREATE\s+TABLE)\b/i.test(body));
+ assert(!/\b(?:lease|receipt|access_token|secret|private_key)\b/i.test(body));
+ assert(!/\b(?:GRANT\s+ALL|TO\s+anon|TO\s+PUBLIC)\b/i.test(body));
+});
