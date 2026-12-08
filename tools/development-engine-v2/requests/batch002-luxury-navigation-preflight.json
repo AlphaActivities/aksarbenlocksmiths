@@ -1,0 +1,50 @@
+{
+  "schema": "alpha-v2-batch002-replacement-luxury-navigation-preflight",
+  "version": 2,
+  "batchId": "002",
+  "client": "mike",
+  "title": "Mike luxury mobile navigation",
+  "status": "owner-authorized-pending-protected-standing-signature",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "prototype": {
+    "branch": "review/batch002-luxury-navigation",
+    "originalCodeBase": "2c2ac3e793ebd55f3d2b08b63801b507a65df5d2",
+    "note": "Isolated reviewed code candidate, not a signed engine execution or staging release."
+  },
+  "planning": {
+    "strategy": "automatic",
+    "minTasks": 1,
+    "maxTasks": 300,
+    "recommendedInitialTasks": 1,
+    "firstAssignmentId": "011",
+    "description": "Alpha V2 chooses the smallest independently testable task count instead of forcing ten."
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "assignmentId": "011",
+      "objective": "Create a premium gold animated mobile navigation experience for Mike's private admin dashboard",
+      "acceptance": "Visibly improved gold hamburger and drawer, responsive 390 820 and 1440 widths, keyboard focus and Escape, reduced motion, no backend or production changes, independent GitHub evidence and protected Supabase receipt.",
+      "dependsOn": [],
+      "execution": null,
+      "independentApproval": "pending",
+      "sourceInspection": "review-prototype-tested"
+    }
+  ],
+  "releaseRequirements": [
+    "Generate final bounded execution plan from inspected immutable source and standing grant",
+    "Independently issue protected Ed25519 standing visual development grant version 2",
+    "Verify current independent revocation ledger and signer fingerprint",
+    "Register automatically through protected provisioner and verify durable Supabase readback",
+    "Run Alpha V2 client acceptance and verify matching signed GitHub receipt",
+    "Publish only to Mike private staging after trusted approval",
+    "Obtain physical owner visual confirmation before declaring completion"
+  ]
+}

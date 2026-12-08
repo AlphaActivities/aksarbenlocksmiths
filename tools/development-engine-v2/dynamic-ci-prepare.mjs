@@ -15,9 +15,9 @@ const git=(...args)=>execFileSync('git',args,{cwd:app,encoding:'utf8'}).trim();
 if(git('rev-parse','HEAD')!==envelope.base||git('status','--porcelain'))throw Error('Unclean or incorrect source');
 const plan=approved.tasks[envelope.position-1]?.execution;
 if(plan?.mode==='scoped-ai-multi'){
- validateMultiPlan(plan);
+ validateMultiPlan(plan,approved,envelope.position);
  const files=Object.fromEntries(await Promise.all(plan.targets.map(async ({path})=>[path,await readFile(join(app,path),'utf8')])));
- assertMultiCandidate({plan,base:envelope.base,files,candidate:envelope.files});
+ assertMultiCandidate({plan,base:envelope.base,files,candidate:envelope.files,approved,position:envelope.position});
 }else if(approvedPatchForTask(approved,envelope.position)){
  const files=Object.fromEntries(await Promise.all(Object.keys(envelope.files).map(async path=>[path,await readFile(join(app,path),'utf8')])));
  assertApprovedPatchCandidate({approved,position:envelope.position,base:envelope.base,files,candidate:envelope.files});

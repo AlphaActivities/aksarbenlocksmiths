@@ -2,6 +2,7 @@ import {validateMultiPlan} from '../approved-ai-multi.mjs';
 import {candidatePathsForTask} from '../batch002-path-policy.mjs';
 import {proposeScopedMulti} from './scoped-multi-proposal.mjs';
 import {approvedStandingManifest} from './standing-preview-live.mjs';
+import {requireSignedDevelopmentManifest} from './standing-development-live.mjs';
 import { Buffer } from 'node:buffer';
 import { WorkerEntrypoint, WorkflowEntrypoint } from 'cloudflare:workers';
 import postgres from 'postgres';
@@ -20,6 +21,36 @@ import { createPinnedApprovalReader } from './pinned-approval-reader.mjs';
 import { assertExactApproval } from './dynamic-approval-registry.mjs';
 import { pinnedApprovalCommits } from './pinned-approval-commits.mjs';
 async function approvalFor(env,id,standingSubmitted=null) {
+  // Batch 002 never falls back to the v1 entrance styling grant or caller
+  // supplied unsigned proof. The live Supabase record must match the
+  // independently signed and currently unrevoked private UI grant.
+  if(id==='002'){
+    if(env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1'||!standingSubmitted||
+       !env.ALPHA_V2_STANDING_PUBLIC_KEY)
+      throw Error('Batch 002 protected standing authorization unavailable');
+    await requireSignedDevelopmentManifest({
+      manifest:standingSubmitted,publicKey:env.ALPHA_V2_STANDING_PUBLIC_KEY
+    });
+    const sql=postgres(env.ALPHA_V2_QUEUE.connectionString,{
+      max:1,prepare:false,fetch_types:false,connect_timeout:10
+    });
+    try{
+      // Read via a bounded, read only SECURITY DEFINER routine.
+      // No broad direct SELECT rights on the protected RLS tables.
+      const rows=await sql`
+        select manifest,approval_commit
+        from engine_v2.standing_visual_approval(${id})`;
+      const canonical=x=>Array.isArray(x)?x.map(canonical):
+        x&&typeof x==='object'?Object.fromEntries(
+          Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+      if(rows.length!==1||
+         rows[0].approval_commit!=='7bbd819bec4971a6b465006bfae877f8ab2abbd9'||
+         JSON.stringify(canonical(rows[0].manifest))!==
+         JSON.stringify(canonical(standingSubmitted)))
+        throw Error('Batch 002 matching protected Supabase registration unavailable');
+      return standingSubmitted;
+    }finally{await sql.end({timeout:5})}
+  }
   const legacy = approvedBatches.get(id);
   if (legacy) return legacy;
   const read = createPinnedApprovalReader(pinnedApprovalCommits, ({commit,path}) =>
@@ -74,6 +105,7 @@ import {scopedFreshVerification} from './verification-fresh-live.mjs';
 import {awaitFreshVerification,recheckFreshVerification} from './verification-acceptance-loop.mjs';
 import { publishDynamicStaging, readStagingReceipt, awaitStagingReceipt } from './dynamic-staging.mjs';
 import {publishStandingStaging} from './standing-staging.mjs';
+import {publishLuxuryStaging} from './luxury-staging.mjs';
 import { withMikeGitHubInstallation, verifyMikeProductionGuards } from './mike-github-identity.mjs';
 import { pilotCandidateDigest } from './pilot-ci-adapter.mjs';
 
@@ -133,6 +165,12 @@ export class DynamicActivationOperations extends WorkerEntrypoint {
       };
       if(standingSubmitted){
         if(this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED!=='1')throw Error('Standing publisher disabled');
+        if(approved.batchId==='002')return publishLuxuryStaging({
+          ...options,
+          verifyStanding:manifest=>requireSignedDevelopmentManifest({
+            manifest,publicKey:this.env.ALPHA_V2_STANDING_PUBLIC_KEY
+          })
+        });
         return publishStandingStaging({
           ...options,
           verifyStanding:manifest=>approvedStandingManifest({
@@ -177,14 +215,29 @@ export class DynamicActivationWorkflow extends WorkflowEntrypoint {
     };
     await step.do('verify provisioned activation manifest', once,
       async () => { await useQueue(queue => queue.submit(manifest)); return true; });
-    const signedBrowserScope=manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
+    const legacyStandingScope=manifest.batchId!=='002'&&
+      manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
       approved.tasks.length<=2&&approved.tasks.every(task=>
         task.execution?.mode==='scoped-ai-multi' &&
         task.execution.targets.every(t=>['src/admin/Entrance.tsx','src/admin/admin.css'].includes(t.path)));
+    const luxuryStandingScope=manifest.batchId==='002'&&
+      manifest.client==='mike'&&this.env.ALPHA_V2_STANDING_PREVIEW_ENABLED==='1'&&
+      approved.tasks.length===1&&approved.tasks.every(task=>{
+        const execution=task.execution;
+        const items=execution?.mode==='scoped-ai-multi'?execution.targets:
+          execution?.mode==='approved-edits'?execution.edits:null;
+        return Array.isArray(items)&&items.length>=1&&items.length<=2&&
+          items.every(t=>['src/admin/main.tsx','src/admin/admin.css'].includes(t.path));
+      });
+    const signedBrowserScope=legacyStandingScope||luxuryStandingScope;
+    if(manifest.batchId==='002'&&!luxuryStandingScope)
+      throw Error('Batch 002 protected private luxury staging path unavailable');
     const git = this.ctx.exports.DynamicActivationOperations;
     const results = [];
     for (const task of manifest.tasks) {
       const position = task.position;
+      // Existing staging publisher accepts each verified candidate only when its
+      // plan is a one-task, independently signed, private preview operation.
       const result = await runDynamicAssignment({
       manifest, approved, position, step,
       standingManifest:signedBrowserScope?manifest:null,

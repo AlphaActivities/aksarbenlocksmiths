@@ -1,0 +1,58 @@
+name: Alpha V2 Batch 002 private runtime bundle
+on:
+  push:
+    branches:
+      - review/batch002-luxury-navigation
+    paths:
+      - .github/workflows/alpha-v2-batch002-runtime-bundle.yml
+      - tools/development-engine-v2/**
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  private-runtime:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Batch 002 independent signed development boundaries
+        run: |
+          node --test tools/development-engine-v2/standing-development-policy.test.mjs tools/development-engine-v2/trusted-runtime/standing-development-live.test.mjs tools/development-engine-v2/trusted-runtime/luxury-staging.test.mjs tools/development-engine-v2/trusted-runtime/cloudflare-workflow-dispatch.test.mjs tools/development-engine-v2/trusted-runtime/standing-registration-postgres.test.mjs
+      - name: Reproduce exact isolated private Worker module
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile=trusted-bundle.mjs
+          node --check trusted-bundle.mjs
+          sha256sum trusted-bundle.mjs > trusted-bundle.sha256
+          test "$(wc -c < trusted-bundle.mjs)" -lt 6000000
+          echo "Exact source commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          cat trusted-bundle.sha256 >> "$GITHUB_STEP_SUMMARY"
+          echo "Build only, no Worker upload, no deployment, no database changes." >> "$GITHUB_STEP_SUMMARY"
+      - name: Store exact private bundle as unreferenced Git object for secure connector transfer
+        working-directory: tools/development-engine-v2/trusted-runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          jq -Rs '{content: ., encoding: "utf-8"}' trusted-bundle.mjs > "$RUNNER_TEMP/alpha-bundle-blob.json"
+          blob=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/alpha-bundle-blob.json" --jq '.sha')
+          [[ "$blob" =~ ^[a-f0-9]{40}$ ]]
+          echo "Unreferenced private Git blob SHA: $blob" >> "$GITHUB_STEP_SUMMARY"
+          echo "Private bundle Git blob SHA: $blob"
+          rm "$RUNNER_TEMP/alpha-bundle-blob.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-batch002-private-runtime
+          path: |
+            tools/development-engine-v2/trusted-runtime/trusted-bundle.mjs
+            tools/development-engine-v2/trusted-runtime/trusted-bundle.sha256
+          retention-days: 7
+          if-no-files-found: error

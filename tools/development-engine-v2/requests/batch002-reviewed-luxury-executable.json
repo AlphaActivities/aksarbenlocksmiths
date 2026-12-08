@@ -1,0 +1,37 @@
+{
+  "batchId": "002",
+  "client": "mike",
+  "policy": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  },
+  "tasks": [
+    {
+      "position": 1,
+      "assignmentId": "011",
+      "objective": "Refine luxury mobile hamburger button and accessible dashboard drawer",
+      "acceptance": "Independently verify login and menu opening, closing, focus restoration, escape and desktop navigation at 390, 820 and 1440 pixels",
+      "dependsOn": [],
+      "execution": {
+        "mode": "approved-edits",
+        "base": "d2486b2cd3b26e17419c1e59a21d6b9cbe0398b4",
+        "edits": [
+          {
+            "path": "src/admin/main.tsx",
+            "before": "<dialog\n        ref={menu}\n        id=\"c1-mobile-menu\"\n        className=\"c1-mobile-menu\"\n        aria-label=\"Dashboard navigation\"\n        onClick={event => {\n          if (event.target === event.currentTarget) menu.current?.close();\n        }}\n        onClose={() => {\n          setMenuOpen(false);\n          opener.current?.focus();\n        }}\n      >\n        <div className=\"c1-mobile-panel\">\n          <button type=\"button\" onClick={() => menu.current?.close()} aria-label=\"Close navigation\"><X aria-hidden=\"true\" /></button>\n          {navigation}\n          {signOut}\n          {signOutError && <p role=\"alert\" className=\"c1-dashboard-error\">{signOutError}</p>}\n        </div>\n      </dialog>\n      <div className=\"c1-workspace\">\n        <header className=\"c1-top\">\n          <button ref={opener} type=\"button\" className=\"c1-menu-button\" aria-label=\"Open navigation\"\n            aria-controls=\"c1-mobile-menu\" aria-expanded={menuOpen}\n            onClick={() => { menu.current?.showModal(); setMenuOpen(true); }}>\n            <Menu aria-hidden=\"true\" />\n          </button>\n          ",
+            "after": "<dialog\n        ref={menu}\n        id=\"c1-mobile-menu\"\n        className=\"c1-mobile-menu\"\n        aria-label=\"Dashboard navigation\"\n        onClick={event => {\n          if (event.target === event.currentTarget) menu.current?.close();\n        }}\n        onClose={() => {\n          setMenuOpen(false);\n          opener.current?.focus();\n        }}\n      >\n        <div className=\"c1-mobile-panel\">\n          <button type=\"button\" className=\"c1-menu-button c1-menu-close-button\" onClick={() => menu.current?.close()} aria-label=\"Close navigation\" aria-controls=\"c1-mobile-menu\" aria-expanded={menuOpen}>\n            <X aria-hidden=\"true\" className=\"c1-menu-retained-icon\" /><span className=\"c1-menu-glyph\" aria-hidden=\"true\"><span /><span /><span /></span>\n          </button>\n          {navigation}\n          {signOut}\n          {signOutError && <p role=\"alert\" className=\"c1-dashboard-error\">{signOutError}</p>}\n        </div>\n      </dialog>\n      <div className=\"c1-workspace\">\n        <header className=\"c1-top\">\n          <button ref={opener} type=\"button\" className=\"c1-menu-button c1-menu-trigger\" aria-label=\"Open navigation\"\n            aria-controls=\"c1-mobile-menu\" aria-expanded={menuOpen} data-state={menuOpen ? \"open\" : \"closed\"}\n            onClick={() => { menu.current?.showModal(); setMenuOpen(true); }}>\n            <Menu aria-hidden=\"true\" className=\"c1-menu-retained-icon\" /><span className=\"c1-menu-glyph\" aria-hidden=\"true\"><span /><span /><span /></span>\n          </button>\n          "
+          },
+          {
+            "path": "src/admin/admin.css",
+            "before": ".c1-shell .c1-mobile-panel nav { flex: 0 0 auto; align-content: start; grid-auto-rows: minmax(44px, auto); }\n",
+            "after": ".c1-shell .c1-mobile-panel nav { flex: 0 0 auto; align-content: start; grid-auto-rows: minmax(44px, auto); }\n\n/* Batch 002 luxury mobile navigation, private review prototype only. */\n.c1-shell .c1-menu-retained-icon { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }\n.c1-shell .c1-menu-button {\n  position: relative;\n  isolation: isolate;\n  display: inline-grid;\n  place-items: center;\n  overflow: hidden;\n  flex-shrink: 0;\n  width: 44px;\n  height: 44px;\n  padding: 0;\n  border: 1px solid var(--c1-brass);\n  border-radius: 12px;\n  background: linear-gradient(140deg, #26364a, #101b33);\n  color: var(--c1-brass);\n  box-shadow: inset 0 1px 0 color-mix(in srgb, white 14%, transparent), 0 5px 18px #050a112b;\n  -webkit-tap-highlight-color: transparent;\n}\n.c1-shell .c1-mobile-panel > .c1-menu-close-button {\n  margin-left: auto;\n  width: 44px;\n  height: 44px;\n  border-color: var(--c1-brass);\n  border-radius: 12px;\n  background: linear-gradient(140deg, #26364a, #101b33);\n  color: var(--c1-brass);\n}\n.c1-shell .c1-menu-button::before {\n  content: \"\";\n  position: absolute;\n  inset: -65%;\n  z-index: 0;\n  background: linear-gradient(110deg, transparent 36%, color-mix(in srgb, var(--c1-brass) 52%, transparent) 50%, transparent 64%);\n  transform: translateX(-125%) rotate(15deg);\n  pointer-events: none;\n}\n.c1-shell .c1-menu-trigger:active::before,\n.c1-mobile-menu[open] .c1-menu-close-button::before {\n  animation: c1-luxury-menu-sweep 650ms cubic-bezier(.22,.7,.22,1) both;\n}\n@keyframes c1-luxury-menu-sweep {\n  from { transform: translateX(-125%) rotate(15deg); }\n  to { transform: translateX(125%) rotate(15deg); }\n}\n.c1-shell .c1-menu-glyph {\n  position: relative;\n  z-index: 1;\n  display: block;\n  width: 22px;\n  height: 22px;\n}\n.c1-shell .c1-menu-glyph > span {\n  position: absolute;\n  left: 1px;\n  top: 10px;\n  display: block;\n  width: 20px;\n  height: 2px;\n  border-radius: 99px;\n  background: currentColor;\n  transform-origin: center;\n  transition: transform 270ms ease, opacity 180ms ease;\n}\n.c1-shell .c1-menu-trigger .c1-menu-glyph > span:first-child { transform: translateY(-6px); }\n.c1-shell .c1-menu-trigger .c1-menu-glyph > span:last-child { transform: translateY(6px); }\n.c1-shell .c1-menu-close-button .c1-menu-glyph > span:first-child { transform: rotate(45deg); }\n.c1-shell .c1-menu-close-button .c1-menu-glyph > span:nth-child(2) { opacity: 0; }\n.c1-shell .c1-menu-close-button .c1-menu-glyph > span:last-child { transform: rotate(-45deg); }\n.c1-shell .c1-menu-button:hover,\n.c1-shell .c1-menu-button:focus-visible {\n  border-color: #fff4de;\n  box-shadow: 0 0 0 1px var(--c1-brass), 0 0 20px color-mix(in srgb, var(--c1-brass) 24%, transparent);\n}\n.c1-shell .c1-mobile-panel nav a {\n  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;\n}\n.c1-shell .c1-mobile-panel nav a:active { transform: translateX(3px); }\n.c1-shell .c1-mobile-panel nav a[aria-current=\"page\"] {\n  box-shadow: inset 3px 0 var(--c1-brass), 0 0 18px color-mix(in srgb, var(--c1-brass) 12%, transparent);\n}\n@media (max-width: 480px) {\n  .c1-shell .c1-menu-trigger { width: 42px; height: 42px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .c1-shell .c1-menu-button::before { animation: none !important; }\n  .c1-shell .c1-menu-glyph > span,\n  .c1-shell .c1-mobile-panel nav a { transition: none !important; }\n  .c1-shell .c1-mobile-panel nav a:active { transform: none; }\n}\n"
+          }
+        ]
+      }
+    }
+  ]
+}

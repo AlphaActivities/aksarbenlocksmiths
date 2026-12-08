@@ -6,7 +6,7 @@ import {executeDynamicCandidate} from './trusted-runtime/dynamic-candidate.mjs';
 
 const base='a'.repeat(40), path='src/admin/Settings.tsx', old='original unique anchor';
 function approval(){
- return {batchId:'002',client:'mike',policy:{
+ return {batchId:'998',client:'mike',policy:{
   additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,
   stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true
  },tasks:[{position:1,objective:'Correct authorized notification behavior',acceptance:'Typecheck, browser at three widths and exact approved edits',dependsOn:[],

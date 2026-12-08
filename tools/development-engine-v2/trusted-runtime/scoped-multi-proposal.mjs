@@ -2,7 +2,9 @@ import {validateMultiPlan,multiCandidate} from '../approved-ai-multi.mjs';
 import {checkMikeBellPreview,checkMikeBellWobble,checkMikeBellTextRefinement} from './mike-bell-visual-contract.mjs';
 export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position,base,files}){
  if(freePlanConfirmed!==true||typeof ai?.run!=='function')throw Error('Free AI binding required');
- const task=approved.tasks[position-1],plan=validateMultiPlan(task.execution);
+ const strictBatch002=approved?.batchId==='002';
+ const task=approved.tasks[position-1],plan=strictBatch002?
+   validateMultiPlan(task.execution,approved,position):validateMultiPlan(task.execution);
  if(base!==plan.base)throw Error('Source mismatch');
  const targets=plan.targets.map(t=>{
  const s=files[t.path],i=typeof s==='string'?s.indexOf(t.anchor):-1;
@@ -31,7 +33,8 @@ export async function proposeScopedMulti({ai,freePlanConfirmed,approved,position
    if(mikeEntrance)checkMikeBellPreview(replacements);
    if(mikeWobble)checkMikeBellWobble(replacements);
    if(mikeText)checkMikeBellTextRefinement(replacements);
-   multiCandidate({plan,base,files,replacements});
+   multiCandidate({plan,base,files,replacements,
+    ...(strictBatch002?{approved,position}:{})});
    return {base,edits:plan.targets.map(t=>({path:t.path,before:t.anchor,after:replacements[t.path]}))};
   }catch(error){
    lastError=String(error?.message||'Invalid candidate').slice(0,180);
