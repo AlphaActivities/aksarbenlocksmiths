@@ -4,6 +4,8 @@ import { standaloneInference } from '../standalone-inference.mjs';
 import { models } from '../workers-ai.mjs';
 export { readProtectedOvernightStatus } from './overnight-private-status-bridge.mjs';
 export { makePrivateOvernight0800Preflight } from './overnight-0800-pilot-preflight.mjs';
+// Export is inert until a separately reviewed private Workflow supplies a verified grant and browser.
+export { verifyOvernight0800ThroughPrivateBinding } from './overnight-0800-service-verifier.mjs';
 
 export default {
   fetch() {
