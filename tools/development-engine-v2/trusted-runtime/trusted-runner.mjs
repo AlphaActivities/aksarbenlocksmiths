@@ -8,6 +8,7 @@ export { makePrivateOvernight0800Preflight } from './overnight-0800-pilot-prefli
 export { verifyOvernight0800ThroughPrivateBinding } from './overnight-0800-service-verifier.mjs';
 // An inert, separate signature readback for the independently approved v4 grant.
 export { readPublishedOvernight0800V4, verifyOvernight0800V4 } from './overnight-0800-v4-verifier.mjs';
+export { makeOvernight0800V4Execution } from './overnight-0800-v4-execution.mjs';
 
 export default {
   fetch() {

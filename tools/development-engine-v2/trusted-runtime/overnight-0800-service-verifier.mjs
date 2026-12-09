@@ -1,3 +1,4 @@
+import {makeOvernight0800BrowserLauncher} from './overnight-0800-browser-launcher.mjs';
 import {collectOvernight0800ServiceVisual} from '../overnight-0800-service-visual.mjs';
 import {makeOvernight0800DeploymentReader} from './overnight-0800-deployment-reader.mjs';
 import {readOvernightV4BrowserReceipt} from './overnight-0800-browser-receipt.mjs';
@@ -11,7 +12,7 @@ const digest=/^[a-f0-9]{64}$/;
 
 // Connect only from a reviewed private workflow that verifies the active grant.
 // Its operating account must confirm free usage before enabling the launch gate.
-export async function verifyOvernight0800ThroughPrivateBinding({env,scope,registration,launchBrowser}) {
+export async function verifyOvernight0800ThroughPrivateBinding({env,scope,registration,launchBrowser=makeOvernight0800BrowserLauncher(env)}) {
  if(env?.WORKERS_FREE_CONFIRMED!=='1'||env.ALPHA_V2_OVERNIGHT_SERVICE_VISUAL_ENABLED!=='1')
   throw Error('Private overnight browser is disabled');
  if(scope?.batchId!=='0800'||scope.assignmentId!=='8018'||!sha.test(scope.stagingCommit??'')||

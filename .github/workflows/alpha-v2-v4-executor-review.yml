@@ -8,6 +8,11 @@ on:
       - tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-0800-service-evidence.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-0800-service-evidence.test.mjs
+      - tools/development-engine-v2/overnight-0800-v4-*.mjs
+      - tools/development-engine-v2/sql/overnight-0800-v4-*.sql
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-v4-*.mjs
+      - tools/development-engine-v2/trusted-runtime/overnight-0800-browser-launcher*.mjs
+      - tools/development-engine-v2/trusted-runtime/package*.json
       - .github/workflows/alpha-v2-v4-executor-review.yml
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
   verify:
     if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -23,11 +28,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify signature, scope, immutable registration and revocation
+      - name: Install locked test and private Worker dependencies
         run: |
-          node --test tools/development-engine-v2/trusted-runtime/overnight-0800-v4-verifier.test.mjs tools/development-engine-v2/overnight-0800-v4-scope.test.mjs tools/development-engine-v2/trusted-runtime/overnight-0800-service-evidence.test.mjs
-          node --check tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
-          node --check tools/development-engine-v2/trusted-runtime/overnight-0800-service-verifier.mjs
+          npm ci --no-audit --no-fund
+          npm --prefix tools/development-engine-v2/trusted-runtime ci --no-audit --no-fund
+      - name: Verify v4 acceptance, bounded browser and dormant database
+        run: |
+          cd tools/development-engine-v2
+          node --test batch-identity.test.mjs overnight*.test.mjs trusted-runtime/overnight*.test.mjs trusted-runtime/{dynamic-staging,objective-activation,trusted-runner-overnight}.test.mjs command-center/overnight*.test.mjs
+      - name: Compile private review artifact with existing handler entrypoints
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          ./node_modules/.bin/esbuild pilot-batch-workflow.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile="$RUNNER_TEMP/alpha-v2-v4-private.mjs"
+          node --check "$RUNNER_TEMP/alpha-v2-v4-private.mjs"
+          sha256sum "$RUNNER_TEMP/alpha-v2-v4-private.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-v4-private-review-only
+          path: ${{ runner.temp }}/alpha-v2-v4-private.mjs
+          retention-days: 7
       - name: Confirm no autonomous activation in this review
         run: |
           echo 'Review only. Does not execute assignment 8018, write SQL, access signing key or deploy Workers.' >> "$GITHUB_STEP_SUMMARY"

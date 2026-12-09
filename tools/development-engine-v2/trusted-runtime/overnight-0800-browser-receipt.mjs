@@ -105,5 +105,7 @@ async function readReceipt({request,candidate,commit},policy) {
     !keys(saved.files,'src/admin/admin.css')||typeof saved.files['src/admin/admin.css']!=='string'||
     await pilotCandidateDigest(saved.files)!==candidate.digest)
   throw Error('Accepted overnight request differs from the exact candidate');
- return {state:'passed',receipt};
+ return policy===v4Policy
+  ? {state:'passed',receipt,candidateFiles:saved.files}
+  : {state:'passed',receipt};
 }
