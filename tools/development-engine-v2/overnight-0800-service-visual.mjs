@@ -24,6 +24,11 @@ export async function collectOvernight0800ServiceVisual({browser,readDeployment,
   throw Error('Accepted candidate and private visual deployment required');
  const deployment=await readDeployment(stagingCommit);
  const {receipt}=deployment;
+ if(receipt?.state!=='verified'||receipt.sha!==stagingCommit||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(receipt.version??'')||
+    !Number.isSafeInteger(receipt.runId)||receipt.runId<1||
+    typeof deployment.readAsset!=='function'||typeof deployment.verifyVersion!=='function')
+   throw Error('Exact private staging deployment not verified');
  const samples=[];
  for(const width of overnight0800Widths){
   const context=await browser.newContext({viewport:{width,height:1000},deviceScaleFactor:1,
