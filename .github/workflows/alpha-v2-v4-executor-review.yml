@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
       - name: Verify signature, scope, immutable registration and revocation
         run: |
-          node --test tools/development-engine-v2/trusted-runtime/overnight-0800-v4-verifier.test.mjs
+          node --test tools/development-engine-v2/trusted-runtime/overnight-0800-v4-verifier.test.mjs tools/development-engine-v2/overnight-0800-v4-scope.test.mjs
           node --check tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
       - name: Confirm no autonomous activation in this review
         run: |
