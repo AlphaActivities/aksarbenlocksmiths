@@ -4,7 +4,7 @@ import {makeOvernight0800V4Execution} from './overnight-0800-v4-execution.mjs';
 import {awaitStagingReceipt,readStagingReceipt} from './dynamic-staging.mjs';
 import {withMikeGitHubInstallation} from './mike-github-identity.mjs';
 
-const instance='alpha-v2-overnight-0800-v4';
+import {requireOvernight0800V4Instance} from './overnight-0800-v4-instance-guard.mjs';
 const exact={
  candidateSha:'8767c5144fa8d6aaf78b822f614aa24784625455',
  candidateDigest:'748f990f93e94ba16e6226845e32b35e830d418d857beb65fe7f8cef92fad9fe'
@@ -13,8 +13,7 @@ const once={retries:{limit:0,delay:'1 second'},timeout:'120 seconds'};
 
 export class Overnight0800V4Workflow extends WorkflowEntrypoint{
  async run(event,step){
-  if(event.instanceId!==instance||event.payload?.assignmentId!=='8018')
-   throw Error('Unapproved overnight v4 workflow request');
+  requireOvernight0800V4Instance(event);
   const execution=makeOvernight0800V4Execution({env:this.env,postgresFactory:postgres});
   const claim=await step.do('Claim exact independently accepted v4 candidate',once,()=>
    execution.claimAccepted(exact));
