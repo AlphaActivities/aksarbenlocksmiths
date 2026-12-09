@@ -62,7 +62,7 @@ select jsonb_agg(z.batch order by z.sortkey) from (
  select d.batch_id,
  jsonb_build_object(
   'id',d.batch_id,
-  'title',case when d.batch_id='002' then 'Client delivery Batch 002' when d.batch_id='011' then 'Standalone support checkpoint 011' else 'Engineering verification '||(8000+(d.batch_id::integer-900))::text end,
+  'title',case when d.batch_id='011' then 'Standalone support checkpoint 011' when d.batch_id ~ '^9[0-9]{2}$' then 'Engineering verification '||(8000+(d.batch_id::integer-900))::text else 'Client delivery Batch '||d.batch_id end,
   'startedAt',null,
   'completedAt',(select to_char(max(a.recorded_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
     from engine_v2.command_center_task_audit a
@@ -92,7 +92,7 @@ select jsonb_agg(z.batch order by z.sortkey) from (
       'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
     ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
   ),'[]'::jsonb)
- ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$' or d.batch_id in ('002','011')
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^[0-9]{3}$' and d.batch_id <> '001'
 ) z
 ),'[]'::jsonb)) end
 $function$
