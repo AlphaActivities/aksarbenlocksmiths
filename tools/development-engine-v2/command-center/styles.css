@@ -176,3 +176,18 @@ body.auth-locked #protected-app{display:none!important}
 .batch-card>.batch-subtitle{margin-top:14px}.chip[data-status=verified]{color:#75e6b3;background:#204b3d}.chip[data-status=blocked]{color:#ff929b;background:#512b38}.chip[data-status=running]{color:var(--gold);background:#50432d}.chip[data-status=queued]{color:#a9c9f4;background:#263e5d}
 
 .metric-action[aria-pressed=true]{border-color:#9bb2d8;background:#22324c}
+
+/* Private, screenshot-friendly expandable engineering reports. */
+.notification-row,.notification-row details,.notification-row p,.batch-details{overflow-wrap:anywhere;min-width:0;max-width:100%}
+.notification-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.notification-heading h3{flex:1;min-width:0}
+.notice-category{display:inline-block;border:1px solid #405d77;border-radius:40px;padding:4px 9px;font-size:10px;text-transform:capitalize;color:#c8d8ef}
+.notice-category[data-category=verified],.notice-category[data-category=recovered]{color:#75e6b3;border-color:#357863}
+.notice-category[data-category=blocked]{color:#ff929b;border-color:#963f51}
+.notice-category[data-category=running]{color:#eed38e;border-color:#aa904c}
+.notice-category[data-category=approval]{color:#d3bcff;border-color:#755ca7}
+.notification-row details{border-top:1px solid #3b506b;margin-top:12px;padding-top:10px}
+.notification-row details summary{color:#eed38e;cursor:pointer;min-height:35px;touch-action:manipulation}
+.notification-row details p{white-space:pre-wrap;line-height:1.5;margin:9px 0!important;font-size:12px}
+[data-copy-report]{padding:10px 14px;margin:12px 0 4px;background:#283954;border:1px solid #7290b1;border-radius:10px;color:#f2dfaf;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+[data-copy-report]:focus-visible{outline:2px solid #e8ba67}
