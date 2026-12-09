@@ -63,7 +63,7 @@ test('existing instance requires the actual WorkflowInstance status method',asyn
 test('legacy Batch 002, spending and production escalation fail closed',async()=>{
  const bad=[
   {batchId:'002',instanceId:'alpha-v2-activation-002-v1'},
-  {additionalSpend:1},{productionAllowed:true},{taskCount:301},
+  {additionalSpend:1},{productionAllowed:true},{taskCount:1001},
   {approvalCommit:'not-a-commit'},{instanceId:'alpha-v2-activation-0801-v1'}
  ];
  const f=fixture(),p=makeOvernightWorkflowPorts({workflow:f.workflow,readInstanceReceipt:f.readInstanceReceipt,enabled:true});

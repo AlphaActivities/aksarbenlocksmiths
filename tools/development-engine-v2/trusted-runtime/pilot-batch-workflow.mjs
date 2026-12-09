@@ -168,3 +168,4 @@ export class PilotBatchWorkflow extends WorkflowEntrypoint {
 }
 
 export { DynamicActivationOperations, DynamicActivationWorkflow } from './dynamic-activation-workflow.mjs';
+export { Overnight0800V4Workflow } from './overnight-0800-v4-workflow.mjs';

@@ -10,14 +10,36 @@ export async function publishDynamicStaging({request,approved,base,candidate,rec
  await verifyGuards();
  const verified=await verifyAcceptance({position:1,base,digest,sha:receipt.sha});
  if(verified.state!=='passed'||verified.receipt.runId!==receipt.runId||verified.receipt.digest!==digest)throw Error('Acceptance mismatch');
+ return publishVerifiedStagingFile({request,base,file:path,content:candidate[path],digest,
+  message:'[skip netlify] Alpha V2 verified dynamic staging candidate'});
+}
+
+export async function publishVerifiedOvernightV4Staging({request,grant,candidate,accepted,verifyGuards}){
+ const path='src/admin/admin.css';
+ if(grant?.verified!==true||grant.assignmentId!=='8018'||grant.batchId!=='0800'||
+    grant.productionAllowed!==false||grant.additionalSpend!==0||
+    grant.sourceCommit!=='94ec26a7f0536afd42c9a94df73162225de783b5'||
+    grant.manifestDigest!=='78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9'||
+    accepted?.passed!==true||accepted.base!==grant.sourceCommit||accepted.position!==1||
+    !sha.test(accepted.sha??'')||Object.keys(candidate??{}).join(',')!==path||
+    typeof candidate[path]!=='string'||typeof verifyGuards!=='function')
+  throw Error('Overnight v4 staging scope rejected');
+ const digest=await pilotCandidateDigest(candidate);
+ if(digest!==accepted.digest)throw Error('Exact v4 staged candidate required');
+ await verifyGuards();
+ return publishVerifiedStagingFile({request,base:grant.sourceCommit,file:path,content:candidate[path],digest,
+  message:'[skip netlify] Alpha V2 exact overnight v4 8018 candidate'});
+}
+
+async function publishVerifiedStagingFile({request,base,file,content,digest,message}){
  const ref=repo+'/git/ref/heads/'+branch;
  const head=async()=>{const r=await request(ref);if(r.ref!=='refs/heads/'+branch||!sha.test(r.object?.sha??''))throw Error('Invalid staging ref');return r.object.sha;};
  if(await head()!==base)throw Error('Staging base moved');
  const parent=await request(repo+'/git/commits/'+base);
  if(parent.sha!==base||!sha.test(parent.tree?.sha??''))throw Error('Invalid parent');
- const tree=await request(repo+'/git/trees','POST',{base_tree:parent.tree.sha,tree:[{path,content:candidate[path],mode:'100644',type:'blob'}]});
+ const tree=await request(repo+'/git/trees','POST',{base_tree:parent.tree.sha,tree:[{path:file,content,mode:'100644',type:'blob'}]});
  if(!sha.test(tree.sha??'')||tree.sha===parent.tree.sha)throw Error('Invalid tree');
- const commit=await request(repo+'/git/commits','POST',{message:'[skip netlify] Alpha V2 verified dynamic staging candidate',tree:tree.sha,parents:[base]});
+ const commit=await request(repo+'/git/commits','POST',{message,tree:tree.sha,parents:[base]});
  if(!sha.test(commit.sha??'')||commit.tree?.sha!==tree.sha||commit.parents?.length!==1||commit.parents[0].sha!==base)throw Error('Invalid commit');
  if(await head()!==base)throw Error('Staging base moved');
  try{await request(repo+'/git/refs/heads/'+branch,'PATCH',{sha:commit.sha,force:false});}catch{if(await head()!==commit.sha)throw Error('Staging publication uncertain');}

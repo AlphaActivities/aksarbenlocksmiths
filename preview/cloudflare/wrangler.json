@@ -5,5 +5,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
-  "preview_urls": false
+  "preview_urls": false,
+  "version_metadata": {"binding": "ALPHA_VISUAL_VERSION"}
 }

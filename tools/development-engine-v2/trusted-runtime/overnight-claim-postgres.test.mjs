@@ -10,6 +10,8 @@ function fixture(){
   const sql=async(strings,...values)=>{
    const statement=strings.join('?');
    calls.push({statement,values});
+   if(statement.includes('overnight_finish_verified_0800'))
+    return [{completion:{assignmentId:'8018',status:'verified',digest:hash,revision:2,leased:false}}];
    if(statement.includes('overnight_read_checkpoint'))
     return [{batch_id:'0800',checkpoint:{batchId:'0800',revision:10}}];
    if(statement.includes('overnight_claim_expected'))
@@ -48,7 +50,7 @@ test('malformed or out of authorization scope submissions never reach SQL',async
  const mutate=[
   x=>x.batchId='002',x=>x.manifestDigest='unknown',x=>x.assignmentId='011',
   x=>x.mode='production',x=>x.maxSpendCents=1,x=>x.productionAllowed=true,
-  x=>x.expectedRevision=-1,x=>x.position=301
+  x=>x.expectedRevision=-1,x=>x.position=1001
  ];
  const x=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:x.factory,enabled:true});
  for(const fn of mutate){
@@ -83,4 +85,23 @@ test('numeric and object batch identities fail before any SQL connection',async(
  for(const assignmentId of [8000,null,{id:'8000'}])
   await assert.rejects(p.claimExpected({...f.input,assignmentId}),/scope rejected/);
  assert.deepEqual(f.calls,[]);
+});
+
+test('verified completion port is limited to exact 8018 and the protected SQL function',async()=>{
+ const f=fixture(),p=makeOvernightClaimPorts({env,postgresFactory:f.factory,enabled:true});
+ const receipt={assignmentId:'8018',verified:true,digest:hash};
+ const lease='11111111-2222-3333-4444-555555555555';
+ const input={...f.input,assignmentId:'8018',lease,receipt};
+ await assert.rejects(p.finishExpected({...input,batchId:'0801'}),/scope rejected/);
+ await assert.rejects(p.finishExpected({...input,lease:'missing'}),/scope rejected/);
+ assert.deepEqual(f.calls,[]);
+ const off=makeOvernightClaimPorts({env,postgresFactory:f.factory});
+ await assert.rejects(off.finishExpected(input),/disabled/);
+ assert.deepEqual(f.calls,[]);
+ assert.deepEqual(await p.finishExpected(input),{
+  assignmentId:'8018',status:'verified',digest:hash,revision:2,leased:false
+ });
+ assert.match(f.calls[0].statement,/engine_v2.overnight_finish_verified_0800/);
+ assert.deepEqual(f.calls[0].values,[hash,1,lease,JSON.stringify(receipt)]);
+ assert.equal(f.calls.at(-1).closed,true);
 });

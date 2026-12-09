@@ -16,7 +16,7 @@ function fakeFetch({grant=entry,ledger={version:1,revokedIds:[]},status=200}={})
  const fetcher=async(url,opts)=>{
   urls.push(url);
   assert.equal(opts.method,'GET');
-  assert.equal(opts.redirect,'error');
+  assert.equal(opts.redirect,'manual');
   assert.equal(opts.cache,'no-store');
   if(url===overnightSignerSources.signedGrantUrl)return {status,ok:status===200,text:async()=>JSON.stringify(grant)};
   if(url===overnightSignerSources.revocationsUrl)return {status,ok:status===200,text:async()=>JSON.stringify(ledger)};
@@ -56,7 +56,7 @@ test('fresh revocation and modified signature block the actual signed grant',asy
  for(const f of [
   fakeFetch({ledger:{version:1,revokedIds:['mike-overnight-0800']}}),
   fakeFetch({grant:{...entry,signature:'A'.repeat(88)}}),
-  fakeFetch({status:403})
+  fakeFetch({status:403}),fakeFetch({status:302})
  ]){
   await assert.rejects(verifyPublishedOvernight0800({registered,fetcher:f.fetcher,
    readClock:()=>Date.parse('2026-12-08T06:45:00Z')}));

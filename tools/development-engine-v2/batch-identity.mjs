@@ -1,5 +1,6 @@
 // Stable reusable batch instance naming, not an authorization mechanism.
 // The caller must independently verify signed scope and durable registration.
+export const MAX_OVERNIGHT_ASSIGNMENTS=1000;
 const BATCH=/^\d{3,6}$/;
 export function activationInstanceId(batchId){
  if(typeof batchId!=='string'||!BATCH.test(batchId))throw Error('Invalid immutable batch identity');
@@ -8,7 +9,7 @@ export function activationInstanceId(batchId){
 }
 export function contiguousEngineeringAssignments({first=8000,count=1}={}){
  if(!Number.isSafeInteger(first)||first<8000||!Number.isInteger(count)||count<1||
- count>300||first+count-1>999999999999)throw Error('Engineering assignment range rejected');
+ count>MAX_OVERNIGHT_ASSIGNMENTS||first+count-1>999999999999)throw Error('Engineering assignment range rejected');
  return Array.from({length:count},(_,i)=>String(first+i));
 }
 

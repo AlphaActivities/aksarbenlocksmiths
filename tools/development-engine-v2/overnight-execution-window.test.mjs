@@ -5,14 +5,14 @@ import {evaluateOvernightTick,validateOvernightWindow} from './overnight-executi
 const start=Date.parse('2026-12-09T04:00:00Z');
 const end=Date.parse('2026-12-09T12:00:00Z');
 const digest='a'.repeat(64);
-function fixture(count=300){
+function fixture(count=1000){
  const tasks=Array.from({length:count},(_,i)=>({
   position:i+1,assignmentId:String(i+8000).padStart(4,'0'),
   dependencies:i?[i]:[],status:'queued',attempts:0
  }));
  const checkpoint={version:1,batchId:'0800',manifestDigest:digest,tasks,
   window:{startsAt:'2026-12-09T04:00:00Z',endsAt:'2026-12-09T12:00:00Z'},
-  maxAttemptsPerTask:3,remainingOperations:900,
+  maxAttemptsPerTask:3,remainingOperations:3000,
   maxSpendCents:0,spentCents:0,productionAllowed:false,liveCustomerWritesAllowed:false};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,revoked:false,
   productionAllowed:false,additionalSpend:0,expiresAt:end+10000,
@@ -20,7 +20,7 @@ function fixture(count=300){
  return {checkpoint,authorization,now:start+1000};
 }
 const tick=x=>evaluateOvernightTick(x);
-test('300 sequential tasks advance only after authentic verified digest receipts',()=>{
+test('1,000 sequential tasks advance only after authentic verified digest receipts',()=>{
  const x=fixture();
  for(let i=0;i<x.checkpoint.tasks.length;i++){
   const action=tick(x);
@@ -29,7 +29,7 @@ test('300 sequential tasks advance only after authentic verified digest receipts
    receipt:{verified:true,digest:'b'.repeat(64)}};
   x.checkpoint.remainingOperations--;
  }
- assert.deepEqual(tick(x),{action:'complete',completed:300});
+ assert.deepEqual(tick(x),{action:'complete',completed:1000});
 });
 test('crash recovery never duplicates a running lease',()=>{
  const x=fixture(2);
@@ -92,8 +92,8 @@ test('invalid unverified completion and broken numbering are never accepted',()=
   const x=fixture(2);mutation(x);assert.throws(()=>tick(x),/Invalid ordered or unverified/);
  }
 });
-test('never processes more than 300 assignments',()=>{
- const x=fixture(301);assert.throws(()=>tick(x),/Invalid bounded/);
+test('never processes more than 1,000 assignments',()=>{
+ const x=fixture(1001);assert.throws(()=>tick(x),/Invalid bounded/);
 });
 
 test('checkpoint window must exactly match independently verified signed grant',()=>{

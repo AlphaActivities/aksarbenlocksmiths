@@ -22,7 +22,7 @@ test('reject file escapes, duplicate paths, spending, production and invalid win
   {policy:{...base.policy,productionAllowed:true}},
   {policy:{...base.policy,liveCustomerDataWritesAllowed:true}},
   {window:{startsAt:'2026-12-09',endsAt:'2026-12-09T12:00:00Z'}},
-  {maxTasks:301},{firstAssignmentId:7999},{batchId:'../../0800'},
+  {maxTasks:1001},{firstAssignmentId:7999},{batchId:'../../0800'},
   {repository:'https://example.com/client'}, {objective:'short'}
  ];
  for(const change of invalid)assert.throws(()=>compileOvernightIntake({...base,...change}));

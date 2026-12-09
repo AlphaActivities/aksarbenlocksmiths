@@ -7,7 +7,7 @@ function fixture(count=2){
   assignmentId:String(8000+i),dependencies:i?[i]:[],status:'queued',attempts:0}));
  const checkpoint={version:1,revision:10,batchId:'0800',manifestDigest:digest,tasks,
   window:{startsAt:'2026-12-09T04:00:00Z',endsAt:'2026-12-09T12:00:00Z'},
-  maxAttemptsPerTask:3,remainingOperations:600,
+  maxAttemptsPerTask:3,remainingOperations:3000,
   maxSpendCents:0,spentCents:0,productionAllowed:false,liveCustomerWritesAllowed:false};
  const authorization={verified:true,batchId:'0800',manifestDigest:digest,
   revoked:false,productionAllowed:false,additionalSpend:0,expiresAt:time+86400000,
@@ -41,9 +41,9 @@ test('one atomic claim and matching lease per tick',async()=>{
   {state:'claimed',batchId:'0800',position:1,assignmentId:'8000',lease:'durable-lease-1'});
  assert.deepEqual(f.calls,['load','grant','clock','claim']);
 });
-test('simulate 300 durable sequential completions with exact receipts',async()=>{
- const f=fixture(300);
- for(let i=0;i<300;i++){
+test('simulate 1000 durable sequential completions with exact receipts',async()=>{
+ const f=fixture(1000);
+ for(let i=0;i<1000;i++){
   const result=await runOvernightTick({batchId:'0800',ports:f.ports});
   assert.equal(result.position,i+1);
   assert.equal(result.state,'claimed');
@@ -53,8 +53,8 @@ test('simulate 300 durable sequential completions with exact receipts',async()=>
   f.checkpoint.remainingOperations--;
  }
  assert.deepEqual(await runOvernightTick({batchId:'0800',ports:f.ports}),
-  {state:'complete',batchId:'0800',reason:null,position:null,completed:300});
- assert.equal(f.calls.filter(x=>x==='claim').length,300);
+  {state:'complete',batchId:'0800',reason:null,position:null,completed:1000});
+ assert.equal(f.calls.filter(x=>x==='claim').length,1000);
 });
 test('existing running task reconciles, never double claims',async()=>{
  const f=fixture();f.checkpoint.tasks[0]={...f.checkpoint.tasks[0],

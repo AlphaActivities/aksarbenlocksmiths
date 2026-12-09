@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from './batch-identity.mjs';
 // Owner-safe coordinator for a future private Workflow dispatcher.
 // The plan itself never authorizes execution. Independent durable signer
 // registration and Cloudflare instance readback are required.
@@ -14,7 +15,7 @@ export async function dispatchVerifiedOvernight({
  const registered=await ports.readRegistered({batchId});
  if(registered?.batchId!==batchId||registered.manifestDigest!==manifestDigest||
   !registered.registrationVerified||!Number.isInteger(registered.taskCount)||
-  registered.taskCount<1||registered.taskCount>300)
+  registered.taskCount<1||registered.taskCount>MAX_OVERNIGHT_ASSIGNMENTS)
   throw Error('Independently registered overnight manifest missing');
  const now=await ports.readClock();
  if(!Number.isFinite(now))throw Error('Trusted overnight dispatch clock unavailable');

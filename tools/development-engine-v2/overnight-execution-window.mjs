@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from './batch-identity.mjs';
 // Pure policy, not a scheduler or an authorization boundary.
 // The trusted runner supplies independently verified grants and database receipts.
 const SHA=/^[0-9a-f]{64}$/;
@@ -15,7 +16,7 @@ export function evaluateOvernightTick({checkpoint,authorization,now}){
  if(!Number.isFinite(now))throw Error('Execution clock unavailable');
  const c=checkpoint,window=validateOvernightWindow(c?.window);
  if(c?.version!==1||!BATCH.test(c.batchId??'')||!SHA.test(c.manifestDigest??'')||
-  !Array.isArray(c.tasks)||c.tasks.length<1||c.tasks.length>300||
+  !Array.isArray(c.tasks)||c.tasks.length<1||c.tasks.length>MAX_OVERNIGHT_ASSIGNMENTS||
   !Number.isInteger(c.maxAttemptsPerTask)||c.maxAttemptsPerTask<1||c.maxAttemptsPerTask>3||
   !Number.isInteger(c.remainingOperations)||c.remainingOperations<0||c.remainingOperations>10000||
   c.maxSpendCents!==0||c.spentCents!==0||

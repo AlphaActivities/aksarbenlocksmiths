@@ -14,7 +14,7 @@ test('300 overnight assignments from 8000 have no gaps',()=>{
  assert.equal(ids[0],'8000');assert.equal(ids.at(-1),'8299');
  assert.equal(new Set(ids).size,300);
  for(let i=1;i<ids.length;i++)assert.equal(Number(ids[i]),Number(ids[i-1])+1);
- for(const count of [0,301,-1,1.5])assert.throws(()=>contiguousEngineeringAssignments({first:8000,count}));
+ for(const count of [0,1001,-1,1.5])assert.throws(()=>contiguousEngineeringAssignments({first:8000,count}));
 });
 
 test('live historical laboratory test aliases 8000 through 8017 remain traceable to batches 900 through 917',()=>{

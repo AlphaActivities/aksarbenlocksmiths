@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from './batch-identity.mjs';
 // Read only owner pilot preflight. This file never signs, registers, claims,
 // launches a Cloudflare Workflow, runs AI or deploys code.
 // All evidence comes from separately authenticated trusted read ports.
@@ -26,7 +27,7 @@ export async function readOvernightPilotReadiness({batchId,ports}={}){
   !COMMIT.test(registration.approvalCommit??'')||
   registration.registrationVerified!==true||
   !Number.isInteger(registration.taskCount)||registration.taskCount<1||
-  registration.taskCount>300||
+  registration.taskCount>MAX_OVERNIGHT_ASSIGNMENTS||
   registration.productionAllowed!==false||registration.additionalSpend!==0||
   !Number.isSafeInteger(registration.firstAssignmentId)||
   registration.firstAssignmentId<8000||

@@ -1,9 +1,10 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from '../batch-identity.mjs';
 // Owner Command Center browser adapter for the existing Supabase Auth session.
 // This file is NOT deployed and does not create a public Worker API.
 // The caller must provide the user's current Supabase access token after login.
 const RPC='/rest/v1/rpc/alpha_v2_overnight_owner_status';
 const TRUSTED_SUPABASE_ORIGIN='https://zkmpjxqalntloinlaxmh.supabase.co';
-const isCount=x=>Number.isSafeInteger(x)&&x>=0&&x<=300;
+const isCount=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_OVERNIGHT_ASSIGNMENTS;
 const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 
 export function validateOwnerOvernightSnapshot(data){
@@ -19,7 +20,7 @@ export function validateOwnerOvernightSnapshot(data){
   !Number.isSafeInteger(data.revision)||data.revision<0||
   ![data.total,data.queued,data.running,data.verified,data.retryable,
    data.blocked].every(isCount)||
-  data.total<1||data.total>300||
+  data.total<1||data.total>MAX_OVERNIGHT_ASSIGNMENTS||
   data.total!==data.queued+data.running+data.verified+data.retryable+data.blocked||
   data.running>1||(data.state==='disabled'&&data.running!==0))
   throw Error('Untrusted private overnight owner status');

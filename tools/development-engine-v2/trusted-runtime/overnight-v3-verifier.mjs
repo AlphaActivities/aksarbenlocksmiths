@@ -1,3 +1,4 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from '../batch-identity.mjs';
 import {createHash,createPublicKey,verify} from 'node:crypto';
 
 // Independent Ed25519 readback for draft overnight v3 grants.
@@ -26,7 +27,7 @@ export function verifyOvernightV3Grant({
   !SHA40.test(registered.sourceCommit??'')||
   registered.sourceRef!=='preview/cloudflare'||
   !Number.isInteger(registered.taskCount)||registered.taskCount<1||
-  registered.taskCount>300||!Number.isInteger(registered.firstAssignmentId)||
+  registered.taskCount>MAX_OVERNIGHT_ASSIGNMENTS||!Number.isInteger(registered.firstAssignmentId)||
   registered.firstAssignmentId<8000||
   !Array.isArray(registered.allowedPaths)||registered.allowedPaths.length<1)
   fail();
@@ -47,7 +48,7 @@ export function verifyOvernightV3Grant({
   !Array.isArray(g.allowedModes)||g.allowedModes.length<1||
   g.allowedModes.some(x=>!['scoped-ai-multi','approved-edits'].includes(x))||
   new Set(g.allowedModes).size!==g.allowedModes.length||
-  !Number.isInteger(g.maxTasks)||g.maxTasks<registered.taskCount||g.maxTasks>300||
+  !Number.isInteger(g.maxTasks)||g.maxTasks<registered.taskCount||g.maxTasks>MAX_OVERNIGHT_ASSIGNMENTS||
   !Number.isInteger(g.firstAssignmentId)||g.firstAssignmentId<8000||
   registered.firstAssignmentId<g.firstAssignmentId||
   registered.firstAssignmentId+registered.taskCount-1>g.firstAssignmentId+g.maxTasks-1||

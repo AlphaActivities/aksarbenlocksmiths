@@ -1,7 +1,8 @@
+import {MAX_OVERNIGHT_ASSIGNMENTS} from './batch-identity.mjs';
 // Development battlefield: pure overnight queue decision policy.
 // No credentials, writes, scheduling or execution authority.
 export function nextBatchAction({tasks,now,deadline,remainingAttempts=0,remainingBudget=0,authorized=false}){
- if(!Array.isArray(tasks)||tasks.length<1||tasks.length>300||
+ if(!Array.isArray(tasks)||tasks.length<1||tasks.length>MAX_OVERNIGHT_ASSIGNMENTS||
  !Number.isFinite(now)||!Number.isFinite(deadline)||
  !Number.isInteger(remainingAttempts)||remainingAttempts<0||
  !Number.isFinite(remainingBudget)||remainingBudget<0)throw Error('Invalid batch checkpoint');

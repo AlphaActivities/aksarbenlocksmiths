@@ -31,7 +31,7 @@ test('no registered batch returns an explicit safe status',async()=>{
 });
 test('reject wrong batch, excess running, count inconsistencies and extra fields',async()=>{
  for(const patch of [
-  {batch_id:'0801'},{running_tasks:2},{verified_tasks:301},
+  {batch_id:'0801'},{running_tasks:2},{verified_tasks:1001},
   {secret:'private'}, {total_tasks:299},{revision:-1},
   {total_tasks:0,queued_tasks:0,verified_tasks:0},
   {enabled:false,running_tasks:1,queued_tasks:1,verified_tasks:1}
