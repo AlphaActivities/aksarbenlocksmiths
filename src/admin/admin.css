@@ -227,7 +227,7 @@ dd {
   padding: clamp(12px, 2.5vw, 20px);
   margin: 20px 0;
   border: 1px solid #374663;
-  border-inline-start: 3px solid var(--queue-accent);
+  border-inline-start: 5px solid var(--queue-accent);
   border-radius: 12px;
   background: #111c32;
 }
