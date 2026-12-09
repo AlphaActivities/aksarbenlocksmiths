@@ -7,6 +7,7 @@ const PEM=['-----BEGIN PUBLIC KEY-----',
 const signer='AlphaActivities/alpha-v2-independent-signer';
 const PIN_SOURCE='94ec26a7f0536afd42c9a94df73162225de783b5';
 const PIN_VERSION='85c2897e-33e2-40ca-900c-b820b4cdaa9c';
+const PIN_DIGEST='78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9';
 const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
 const keys=(o,a)=>o&&typeof o==='object'&&!Array.isArray(o)&&
  Object.keys(o).sort().join('|')===a.slice().sort().join('|');
@@ -22,6 +23,7 @@ export function verifyOvernight0800V4({entry,ledger,registered,signerCommit,
    'taskCount','firstAssignmentId','sourceCommit','sourceRef','allowedPaths',
    'verificationMethod','sourceWorkerVersion'])||
   registered.batchId!=='0800'||!SHA64.test(registered.manifestDigest??'')||
+  registered.manifestDigest!==PIN_DIGEST||
   registered.approvalCommit!==signerCommit||registered.registrationVerified!==true||
   registered.taskCount!==1||registered.firstAssignmentId!==8018||
   registered.sourceRef!=='preview/cloudflare'||registered.sourceCommit!==PIN_SOURCE||
@@ -32,11 +34,12 @@ export function verifyOvernight0800V4({entry,ledger,registered,signerCommit,
  const g=entry.grant;
  if(!keys(g,['version','grantId','reapprovalOf','repository','client','batchId',
   'allowedPaths','allowedModes','maxTasks','firstAssignmentId','sourceRef',
-  'sourceCommit','issuedAt','expiresAt','window','verification','rules'])||
+  'sourceCommit','manifestDigest','issuedAt','expiresAt','window','verification','rules'])||
   g.version!==4||g.grantId!=='mike-overnight-0800-reissue-1'||
   g.reapprovalOf!=='mike-overnight-0800'||
   g.repository!=='AlphaActivities/aksarbenlocksmiths'||g.client!=='mike'||
   g.batchId!=='0800'||g.sourceCommit!==PIN_SOURCE||
+  g.manifestDigest!==PIN_DIGEST||g.manifestDigest!==registered.manifestDigest||
   g.sourceRef!=='preview/cloudflare'||g.maxTasks!==1||g.firstAssignmentId!==8018||
   !Array.isArray(g.allowedPaths)||g.allowedPaths.length!==1||
   g.allowedPaths[0]!=='src/admin/admin.css'||
