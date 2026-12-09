@@ -27,3 +27,10 @@ test('private UI labels 8018 as an assignment and validates evidence links befor
  assert.match(src,/escapeHtml\(digest\.slice\(0,16\)\)/);
  assert.match(src,/rel="noopener noreferrer"/);
 });
+
+test('iPhone PWA invalidates prior static cache so the corrected app is visible after refresh',()=>{
+ const sw=readFileSync(new URL('./sw.js',import.meta.url),'utf8');
+ assert.match(sw,/alpha-v2-command-center-static-v25/);
+ assert.match(sw,/caches\.delete\(k\)/);
+ assert.match(sw,/Never cache authenticated API responses/);
+});
