@@ -27,8 +27,6 @@ export async function verifyOvernight0800ThroughPrivateBinding({env,scope,regist
  // The legacy v3 browser receipt is pinned to a different source and
  // manifest digest. Never reuse it as approval for the new v4 staging base.
  // A dedicated v4 acceptance reader must be independently wired first.
- if(env.ALPHA_V2_OVERNIGHT_V4_CANDIDATE_ACCEPTED!=='1')
-  throw Error('Independent v4 candidate acceptance not integrated');
  throw Error('Protected v4 browser receipt reader not yet integrated');
  // Remaining v4 browser gate remains closed until separately reviewed.
  // Never launch on old v3 candidate or staging receipts.
