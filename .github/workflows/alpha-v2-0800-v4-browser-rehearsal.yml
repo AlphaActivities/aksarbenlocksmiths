@@ -1,0 +1,72 @@
+name: Alpha V2 v4 exact staging candidate browser rehearsal
+on:
+  push:
+    branches: [review/alpha-v2-overnight-capacity-1000]
+    paths:
+      - .github/workflows/alpha-v2-0800-v4-browser-rehearsal.yml
+      - tools/development-engine-v2/requests/overnight-0800-v4-registration.review.json
+permissions:
+  contents: read
+jobs:
+  browser-review-only:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: .review
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 94ec26a7f0536afd42c9a94df73162225de783b5
+          path: .candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Construct exactly one unsigned candidate edit on pinned staging source
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const request=JSON.parse(readFileSync('.review/tools/development-engine-v2/requests/overnight-0800-v4-registration.review.json','utf8'));
+          assert.equal(request.status,'review-only-not-approved-not-registered');
+          assert.equal(request.sourceCommit,'94ec26a7f0536afd42c9a94df73162225de783b5');
+          assert.equal(request.manifestDigest,'78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9');
+          assert.equal(request.enabled,false);
+          assert.equal(request.assignmentId,'8018');
+          const source=execFileSync('git',['-C','.candidate','rev-parse','HEAD'],{encoding:'utf8'}).trim();
+          assert.equal(source,request.sourceCommit);
+          const [{path,before,after}]=request.execution.edits;
+          assert.equal(path,'src/admin/admin.css');
+          const file='.candidate/'+path,original=readFileSync(file,'utf8');
+          assert.equal(original.split(before).length,2);
+          assert.equal(original.includes(after),false);
+          writeFileSync(file,original.replace(before,after));
+          const modified=execFileSync('git',['-C','.candidate','diff','--name-only'],{encoding:'utf8'}).trim();
+          assert.equal(modified,path);
+          execFileSync('git',['-C','.candidate','diff','--check']);
+          NODE
+      - name: Isolated CRM typecheck and browser preparation
+        run: |
+          cp .review/scripts/authenticated-crm-fixture.mjs .candidate/scripts/authenticated-crm-fixture.mjs
+          npm --prefix .candidate ci --no-audit --no-fund
+          (cd .candidate && npm exec --no -- tsc -p tsconfig.crm.json && npm run test:crm)
+          .candidate/node_modules/.bin/playwright install --with-deps chromium
+          (cd .candidate/preview/cloudflare && npm ci --no-audit --no-fund && node prepare.mjs)
+      - name: Run independent isolated Chromium acceptance with synthetic data only
+        env:
+          PILOT_PLAYWRIGHT: ${{ github.workspace }}/.candidate/node_modules/playwright
+          ALPHA_V2_BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/alpha-v2-0800-v4-rehearsal
+        run: node .review/tools/development-engine-v2/overnight-0800-isolated-browser-acceptance.mjs accept .candidate
+      - name: Publish synthetic rehearsal evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-0800-v4-synthetic-rehearsal
+          path: ${{ runner.temp }}/alpha-v2-0800-v4-rehearsal/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve disabled execution lock
+        run: echo 'Review-only browser rehearsal. No signed grant, no staging deployment, no SQL activation and no live customer data.' >> "$GITHUB_STEP_SUMMARY"
