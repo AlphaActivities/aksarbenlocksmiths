@@ -15,7 +15,7 @@ async function fixture(){
  const proof={kind:'alpha-v2-service-bound-staging-visual',passed:true,
   authentication:'private-worker-binding',dataSource:'synthetic-queue',assignmentId:'8018',
   commit:finalCommit,version:finalVersion,candidateDigest:candidate.digest,
-  candidateSha:candidate.sha,browserRunId:123,stagingRunId:124,widths,
+  candidateSha:candidate.sha,browserRunId:123,stagingRunId:124,widths:[...widths],
   samples:widths.map(width=>({width,rows:Object.entries(overnight0800Colors).map(
    ([kind,color])=>({kind,width:'5px',color:color.color,accent:color.accent,
     pixelDigest:'e'.repeat(64)}))}))};
