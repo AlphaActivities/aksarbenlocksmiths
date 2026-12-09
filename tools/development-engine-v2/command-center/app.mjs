@@ -67,6 +67,8 @@ function reportText(batch,details){
  duration,'Summary: '+(details?.summary||'No summary recorded'),
  ...(details?.tasks||[]).flatMap(t=>{
   const lines=['Task '+t.position+': '+String(t.title||'Task'),'Status: '+t.status,'Recorded: '+(t.occurredAt||'Not recorded')];
+  if(t.workflowStartedAt)lines.push('GitHub workflow started: '+t.workflowStartedAt);
+  if(t.workflowReportedAt)lines.push('GitHub workflow status updated: '+t.workflowReportedAt);
   if(t.reason)lines.push('Reason: '+t.reason);
   const evidence=t.evidence||{};
   for(const [key,val] of Object.entries(evidence)){
@@ -89,7 +91,14 @@ function taskEvidence(task,client){
  for(const key of ['visualEvidenceDigest','stagingVersion'])if(typeof e[key]==='string')parts.push('<p class="fine" style="overflow-wrap:anywhere">'+escapeHtml(key+': '+e[key])+'</p>');
  return parts.join('')||'<p class="fine">Additional evidence not recorded.</p>';
 }
-function taskRows(details,client){return (details?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.reason?'<p class="task-reason">Reason: '+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,client)+'</div></div></div>').join('')}
+function taskRows(details,client){
+ return (details?.tasks||[]).map(t=>{
+  const observed=t.occurredAt?'Recorded '+dateTime(t.occurredAt):'Assignment event time not recorded';
+  const githubTime=t.workflowReportedAt?'<p class="fine">GitHub verification updated '+escapeHtml(dateTime(t.workflowReportedAt))+' (verified source time, not full assignment duration)</p>':'';
+  const reason=t.reason?'<p class="task-reason">Reason: '+escapeHtml(t.reason)+'</p>':'';
+  return '<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(observed)+'</p>'+githubTime+reason+taskEvidence(t,client)+'</div></div></div>';
+ }).join('');
+}
 function notificationReport(x){
  const match=/\bAssignment (\d+)\b/i.exec(x.title);
  const assignmentId=x.assignmentId||match?.[1];
@@ -106,7 +115,7 @@ function batchView(batch){
  const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
  const summary=details?.summary||'Individual task details are not yet available for this batch.';
- return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
+ return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':batch.id==='011'?'Support checkpoint 011':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
@@ -130,7 +139,7 @@ export function render(snapshotToShow=snapshot){
  const plannedCard=nextPlanned?'<article class="panel"><div class="batch-head"><div class="batch-title">Batch 002</div><span class="chip">Planned</span></div><p class="description">The original second client delivery batch has not been registered or released. No execution is being claimed.</p>'+(
    supportCheck?'<p class="fine">Related standalone checkpoint: Assignment 011, '+(supportCheck.verified===supportCheck.total?'verified':'not verified')+'. This does not count as a completed Batch 002 task until its objectives are reconciled.</p>':''
  )+'</article>':'';
- $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard)||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
+ $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard+(supportCheck?'<h3 class="support-divider">Separate support checkpoint</h3>'+batchView(supportCheck):''))||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
  $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified','engineering')+metric('Running',labCounts.running,'running','engineering')+metric('Queued',labCounts.queued,'queued','engineering')+metric('Blocked',labCounts.blocked,'blocked','engineering');
  $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
