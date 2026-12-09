@@ -26,7 +26,7 @@ DECLARE
  notice_client text;
  safe_evidence jsonb;
 BEGIN
- IF NEW.batch_id !~ '^9[0-9]{2}$' OR NEW.status NOT IN ('queued','running','verified','blocked') THEN RETURN NEW; END IF;
+ IF NEW.batch_id !~ '^[0-9]{3}$' OR NEW.status NOT IN ('queued','running','verified','blocked') THEN RETURN NEW; END IF;
  IF TG_OP='UPDATE' THEN
    previous_status:=OLD.status;
    IF NEW.status IS NOT DISTINCT FROM OLD.status AND NEW.evidence IS NOT DISTINCT FROM OLD.evidence THEN RETURN NEW; END IF;
@@ -50,13 +50,13 @@ BEGIN
  INSERT INTO engine_v2.command_center_task_audit(batch_id,task_position,status,evidence)
  VALUES(NEW.batch_id,NEW.task_position,NEW.status,safe_evidence) RETURNING id INTO event_id;
  IF NEW.status IN ('running','blocked','verified') AND NEW.status IS DISTINCT FROM previous_status THEN
-   assignment_label:=(8000+(NEW.batch_id::integer-900))::text;
+   assignment_label:=case when NEW.batch_id ~ '^9[0-9]{2}$' then (8000+(NEW.batch_id::integer-900))::text else NEW.batch_id end;
    notice_category:=case when previous_status='blocked' and NEW.status='verified' then 'recovered' else NEW.status end;
    SELECT case when manifest->>'client' IN ('mike','missy','juan','darcy') then manifest->>'client' else 'unassigned' end
      INTO notice_client FROM engine_v2.dynamic_batches WHERE batch_id=NEW.batch_id;
    INSERT INTO engine_v2.command_center_notifications(owner_id,event_key,title,message)
    SELECT owner.user_id,
-    'alpha:engineering:'||NEW.batch_id||':'||NEW.task_position||':'||event_id||':'||notice_category,
+    'alpha:assignment:'||NEW.batch_id||':'||NEW.task_position||':'||event_id||':'||notice_category,
     'Assignment '||assignment_label||' '||notice_category,
     'Client '||coalesce(notice_client,'unassigned')||'. Engineering status: '||notice_category||'. Open the report for evidence and next steps.'
    FROM engine_v2.command_center_owners owner
@@ -96,7 +96,7 @@ select case when (select auth.uid()) is null or not exists(
     when n.title ~* 'approval required' then 'approval'
     when n.title ~* 'failed' then 'blocked'
     else 'update' end,
-  'assignmentId',substring(n.title from 'Assignment ([0-9]{4,6})')
+  'assignmentId',substring(n.title from 'Assignment ([0-9]{3,6})')
  ) order by n.created_at desc)
  from (select * from engine_v2.command_center_notifications where owner_id=(select auth.uid())
  order by created_at desc limit 100) n
