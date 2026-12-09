@@ -191,3 +191,5 @@ body.auth-locked #protected-app{display:none!important}
 .notification-row details p{white-space:pre-wrap;line-height:1.5;margin:9px 0!important;font-size:12px}
 [data-copy-report]{padding:10px 14px;margin:12px 0 4px;background:#283954;border:1px solid #7290b1;border-radius:10px;color:#f2dfaf;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
 [data-copy-report]:focus-visible{outline:2px solid #e8ba67}
+
+.support-divider{margin:22px 0 12px;font-size:13px;letter-spacing:.08em;color:#e1c281}
