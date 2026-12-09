@@ -1,6 +1,4 @@
-import {collectOvernight0800ServiceVisual} from '../overnight-0800-service-visual.mjs';
 import {makeOvernight0800DeploymentReader} from './overnight-0800-deployment-reader.mjs';
-import {readOvernightBrowserReceipt} from './overnight-0800-browser-receipt.mjs';
 import {readStagingReceipt} from './dynamic-staging.mjs';
 import {withMikeGitHubInstallation} from './mike-github-identity.mjs';
 import {readPublishedOvernight0800V4} from './overnight-0800-v4-verifier.mjs';
