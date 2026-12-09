@@ -63,7 +63,7 @@ for(const [label,mutate] of Object.entries({
 test('v4 rejects expired windows and a signature from a different grant',()=>{
  assert.throws(()=>validate(grant(),registry(),ledger(),new Date('2026-12-09T18:00:00Z')),/rejected/);
  const altered=grant();const signed=entry(altered);altered.verification.target='other';
- assert.throws(()=>verifyOvernight0800V4({entry:signed,ledger:ledger(),registered:registry(),
+ assert.throws(()=>verifyOvernight0800V4({entry:{...signed,grant:altered},ledger:ledger(),registered:registry(),
   signerCommit:signedCommit,publicKey,expectedFingerprint:fingerprint,now}),/rejected/);
 });
 test('readback never accepts unavailable or spoofed signer source',async()=>{
