@@ -55,19 +55,58 @@ let currentMode='demo';
 let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[],batchDetails=[];
 const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked:'Blocked'};
 function findDetails(id){return batchDetails.find(x=>x.id===id)}
-function taskEvidence(task){
- const e=task?.evidence;
- if(task?.status!=='verified'||!e||typeof e!=='object'||Array.isArray(e))return '';
- const commit=typeof e.stagingCommit==='string'&&/^[a-f0-9]{40}$/.test(e.stagingCommit)?e.stagingCommit:null;
- const run=Number.isSafeInteger(e.stagingRunId)&&e.stagingRunId>0?e.stagingRunId:null;
- const digest=typeof e.visualEvidenceDigest==='string'&&/^[a-f0-9]{64}$/.test(e.visualEvidenceDigest)?e.visualEvidenceDigest:null;
- const parts=[];
- if(commit)parts.push('<a href="https://github.com/AlphaActivities/aksarbenlocksmiths/commit/'+commit+'" target="_blank" rel="noopener noreferrer">Staging commit</a>');
- if(run)parts.push('<a href="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/'+run+'" target="_blank" rel="noopener noreferrer">Deployment verification</a>');
- if(digest)parts.push('Evidence digest '+escapeHtml(digest.slice(0,16))+'…');
- return parts.length?'<p class="fine">Verified evidence: '+parts.join(' · ')+'</p>':'';
+const reportRepos={mike:'aksarbenlocksmiths',missy:'Missy-dours-homes',juan:'Rodents-Extermination',darcy:'Pulse-of-divinity'};
+function reportText(batch,details){
+ const displayClient=CLIENTS.find(c=>c.id===batch.client)?.name||'Unassigned';
+ const start=details?.startedAt?Date.parse(details.startedAt):NaN;
+ const finish=details?.completedAt?Date.parse(details.completedAt):NaN;
+ const duration=Number.isFinite(start)&&Number.isFinite(finish)&&finish>=start?'Duration: '+Math.round((finish-start)/1000)+' seconds':'Duration: Not recorded';
+ const base=reportRepos[batch.client]?'https://github.com/AlphaActivities/'+reportRepos[batch.client]:null;
+ return ['Assignment '+displayBatchId(batch.id), 'Client: '+displayClient, 'Status: '+batch.status,
+ 'Registered: '+(details?.startedAt||'Not recorded'), 'Completed: '+(details?.completedAt||'Not recorded'),
+ duration,'Summary: '+(details?.summary||'No summary recorded'),
+ ...(details?.tasks||[]).flatMap(t=>{
+  const lines=['Task '+t.position+': '+String(t.title||'Task'),'Status: '+t.status,'Recorded: '+(t.occurredAt||'Not recorded')];
+  if(t.workflowStartedAt)lines.push('GitHub workflow started: '+t.workflowStartedAt);
+  if(t.workflowReportedAt)lines.push('GitHub workflow status updated: '+t.workflowReportedAt);
+  if(t.reason)lines.push('Reason: '+t.reason);
+  const evidence=t.evidence||{};
+  for(const [key,val] of Object.entries(evidence)){
+   if(!['candidateSha','stagingCommit','stagingRunId','visualEvidenceDigest','browserRunId','stagingVersion'].includes(key)||!['string','number'].includes(typeof val))continue;
+   lines.push(key+': '+val);
+   if(base&&['candidateSha','stagingCommit'].includes(key)&&typeof val==='string'&&/^[a-f0-9]{40}$/.test(val))lines.push(base+'/commit/'+val);
+   if(base&&['stagingRunId','browserRunId'].includes(key)&&Number.isSafeInteger(val)&&val>0)lines.push(base+'/actions/runs/'+val);
+  }
+  return lines;
+ })].join('\n');
 }
-function taskRows(batch){return (batch?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.status==='blocked'?'<p class="task-reason">Reason: '+escapeHtml(t.reason||'No reason recorded')+'</p>':'')+taskEvidence(t)+'</div></div></div>').join('')}
+function copyReportButton(value){return '<button type="button" data-copy-report="'+escapeHtml(value)+'">Copy engineering report</button><span role="status" class="fine"></span>'}
+function taskEvidence(task,client){
+ const e=task?.evidence;
+ if(!e||typeof e!=='object'||Array.isArray(e))return '<p class="fine">Additional evidence not recorded.</p>';
+ const repo=reportRepos[client],base=repo?'https://github.com/AlphaActivities/'+repo:null;
+ const parts=[];
+ for(const key of ['candidateSha','stagingCommit'])if(base&&typeof e[key]==='string'&&/^[a-f0-9]{40}$/.test(e[key]))parts.push('<p><a href="'+base+'/commit/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(key)+'</a></p>');
+ for(const key of ['stagingRunId','browserRunId'])if(base&&Number.isSafeInteger(e[key])&&e[key]>0)parts.push('<p><a href="'+base+'/actions/runs/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(key)+'</a></p>');
+ for(const key of ['visualEvidenceDigest','stagingVersion'])if(typeof e[key]==='string')parts.push('<p class="fine" style="overflow-wrap:anywhere">'+escapeHtml(key+': '+e[key])+'</p>');
+ return parts.join('')||'<p class="fine">Additional evidence not recorded.</p>';
+}
+function taskRows(details,client){
+ return (details?.tasks||[]).map(t=>{
+  const observed=t.occurredAt?'Recorded '+dateTime(t.occurredAt):'Assignment event time not recorded';
+  const githubTime=t.workflowReportedAt?'<p class="fine">GitHub verification updated '+escapeHtml(dateTime(t.workflowReportedAt))+' (verified source time, not full assignment duration)</p>':'';
+  const reason=t.reason?'<p class="task-reason">Reason: '+escapeHtml(t.reason)+'</p>':'';
+  return '<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(observed)+'</p>'+githubTime+reason+taskEvidence(t,client)+'</div></div></div>';
+ }).join('');
+}
+function notificationReport(x){
+ const match=/\bAssignment (\d+)\b/i.exec(x.title);
+ const assignmentId=x.assignmentId||match?.[1];
+ const batch=assignmentId?snapshot.batches.find(b=>displayBatchId(b.id)===assignmentId):null;
+ const details=batch?findDetails(batch.id):null;
+ const value=batch?reportText(batch,details):[x.title,x.message,x.createdAt,'No linked assignment report recorded.'].join('\n');
+ return '<details><summary>View engineering report</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(value)+'</p>'+copyReportButton(value)+'</details>';
+}
 function metric(label,value,kind,track='delivery'){
  return '<button type="button" class="metric metric-action" aria-pressed="false" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
 }
@@ -76,11 +115,11 @@ function batchView(batch){
  const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
  const summary=details?.summary||'Individual task details are not yet available for this batch.';
- return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
+ return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':batch.id==='011'?'Support checkpoint 011':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
- '<details class="batch-details"><summary>View '+fmt(batch.total)+' assignment'+(batch.total===1?'':'s')+' and evidence</summary><div class="task-list">'+(snapshot.mode==='live'?(taskRows(details)||'<p class="fine">Detailed task records unavailable.</p>'):'<p class="fine">Example data only. Sign in to view evidence.</p>')+'</div></details></article>';
+ '<details class="batch-details"><summary>View '+fmt(batch.total)+' assignment'+(batch.total===1?'':'s')+' and evidence</summary><div class="task-list">'+(snapshot.mode==='live'?(taskRows(details,batch.client)||'<p class="fine">Detailed task records unavailable.</p>'):'<p class="fine">Example data only. Sign in to view evidence.</p>')+'</div>'+copyReportButton(reportText(batch,details))+'</details></article>';
 }
 function clientView(client,compact=false){
  const stats=clientCounts(snapshot,client.id);
@@ -100,7 +139,7 @@ export function render(snapshotToShow=snapshot){
  const plannedCard=nextPlanned?'<article class="panel"><div class="batch-head"><div class="batch-title">Batch 002</div><span class="chip">Planned</span></div><p class="description">The original second client delivery batch has not been registered or released. No execution is being claimed.</p>'+(
    supportCheck?'<p class="fine">Related standalone checkpoint: Assignment 011, '+(supportCheck.verified===supportCheck.total?'verified':'not verified')+'. This does not count as a completed Batch 002 task until its objectives are reconciled.</p>':''
  )+'</article>':'';
- $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard)||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
+ $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard+(supportCheck?'<h3 class="support-divider">Separate support checkpoint</h3>'+batchView(supportCheck):''))||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
  $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified','engineering')+metric('Running',labCounts.running,'running','engineering')+metric('Queued',labCounts.queued,'queued','engineering')+metric('Blocked',labCounts.blocked,'blocked','engineering');
  $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
@@ -299,7 +338,7 @@ async function loadNotificationCenter(){
   if('setAppBadge' in navigator){
    try{if(unread)await navigator.setAppBadge(unread);else await navigator.clearAppBadge()}catch{}
   }
-  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><h3>'+escapeHtml(x.title)+'</h3><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p></article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
+  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><div class="notification-heading"><h3>'+escapeHtml(x.title)+'</h3><span class="notice-category" data-category="'+escapeHtml(x.category)+'">'+escapeHtml(x.category)+'</span></div><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p>'+notificationReport(x)+'</article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
  }catch{
   if(epoch!==authEpoch)return;
   $('notifications-list').textContent='Unable to retrieve private notifications.';
@@ -429,6 +468,11 @@ export function bootstrap(){
   const el=event.target instanceof Element?event.target.closest('[data-reset-status]'):null;
   if(!el||!ownerAllowed)return;
   clearStatusFilter(el.dataset.resetStatus);
+ });
+ document.addEventListener('click',async event=>{
+  const button=event.target.closest?.('[data-copy-report]');
+  if(!button||!ownerAllowed)return;
+  try{await navigator.clipboard.writeText(button.dataset.copyReport);button.nextElementSibling.textContent='Copied.'}catch{button.nextElementSibling.textContent='Copy unavailable. Select the report text instead.'}
  });
  $('notification-mark-read').addEventListener('click',async()=>{
   if(!ownerAllowed)return;
