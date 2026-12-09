@@ -18,3 +18,11 @@ test('diagnostic reports no field values, just Boolean checks',()=>{
  assert.match(diagnostic,/visualEvidenceDigestShape/);
  assert.doesNotMatch(diagnostic,/p_receipt::text|p_receipt::varchar/);
 });
+
+test('SQL diagnostic has exactly one function body and one guarded state update',()=>{
+ assert.equal((diagnostic.match(/\$\$;/g)||[]).length,1);
+ assert.equal((diagnostic.match(/UPDATE engine_v2\./g)||[]).length,1);
+ assert.equal((diagnostic.match(/THEN RAISE EXCEPTION 'V4 completion receipt rejected, checks: %'/g)||[]).length,1);
+ assert.match(diagnostic,/\{40\}\$'/);
+ assert.match(diagnostic,/\{64\}\$'/);
+});

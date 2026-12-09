@@ -37,33 +37,13 @@ BEGIN
   'candidateSha',coalesce((p_receipt->>'candidateSha'=x.candidate_commit),false),
   'digest',coalesce((p_receipt->>'digest'=x.candidate_digest),false),
   'browserRunId',coalesce((p_receipt->'browserRunId'=to_jsonb(x.browser_run_id)),false),
-  'stagingCommitShape',coalesce((p_receipt->>'stagingCommit' ~ '^[a-f0-9]{40}
- UPDATE engine_v2.overnight_0800_v4_execution SET revision=2,updated_at=now(),lease=NULL,receipt=p_receipt
-  WHERE approval_commit=x.approval_commit;
- RETURN p_receipt;
-END;
-$$;),false),
+  'stagingCommitShape',coalesce((p_receipt->>'stagingCommit' ~ '^[a-f0-9]{40}$'),false),
   'stagingCommitNew',coalesce((p_receipt->>'stagingCommit'<>'94ec26a7f0536afd42c9a94df73162225de783b5'),false),
-  'stagingVersionShape',coalesce((p_receipt->>'stagingVersion' ~ '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}
- UPDATE engine_v2.overnight_0800_v4_execution SET revision=2,updated_at=now(),lease=NULL,receipt=p_receipt
-  WHERE approval_commit=x.approval_commit;
- RETURN p_receipt;
-END;
-$$;),false),
+  'stagingVersionShape',coalesce((p_receipt->>'stagingVersion' ~ '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'),false),
   'stagingVersionNew',coalesce((p_receipt->>'stagingVersion'<>'85c2897e-33e2-40ca-900c-b820b4cdaa9c'),false),
   'stagingRunIdType',coalesce((jsonb_typeof(p_receipt->'stagingRunId')='number'),false),
-  'stagingRunIdShape',coalesce((p_receipt->>'stagingRunId' ~ '^[1-9][0-9]{0,15}
- UPDATE engine_v2.overnight_0800_v4_execution SET revision=2,updated_at=now(),lease=NULL,receipt=p_receipt
-  WHERE approval_commit=x.approval_commit;
- RETURN p_receipt;
-END;
-$$;),false),
-  'visualEvidenceDigestShape',coalesce((p_receipt->>'visualEvidenceDigest' ~ '^[a-f0-9]{64}
- UPDATE engine_v2.overnight_0800_v4_execution SET revision=2,updated_at=now(),lease=NULL,receipt=p_receipt
-  WHERE approval_commit=x.approval_commit;
- RETURN p_receipt;
-END;
-$$;),false)
+  'stagingRunIdShape',coalesce((p_receipt->>'stagingRunId' ~ '^[1-9][0-9]{0,15}$'),false),
+  'visualEvidenceDigestShape',coalesce((p_receipt->>'visualEvidenceDigest' ~ '^[a-f0-9]{64}$'),false)
  )::text; END IF;
  UPDATE engine_v2.overnight_0800_v4_execution SET revision=2,updated_at=now(),lease=NULL,receipt=p_receipt
   WHERE approval_commit=x.approval_commit;
