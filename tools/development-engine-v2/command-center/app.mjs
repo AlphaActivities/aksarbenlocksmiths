@@ -57,9 +57,26 @@ const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked
 function findDetails(id){return batchDetails.find(x=>x.id===id)}
 const reportRepos={mike:'aksarbenlocksmiths',missy:'Missy-dours-homes',juan:'Rodents-Extermination',darcy:'Pulse-of-divinity'};
 function reportText(batch,details){
- return [ 'Assignment '+displayBatchId(batch.id), 'Client: '+batch.client, 'Status: '+batch.status,
+ const displayClient=CLIENTS.find(c=>c.id===batch.client)?.name||'Unassigned';
+ const start=details?.startedAt?Date.parse(details.startedAt):NaN;
+ const finish=details?.completedAt?Date.parse(details.completedAt):NaN;
+ const duration=Number.isFinite(start)&&Number.isFinite(finish)&&finish>=start?'Duration: '+Math.round((finish-start)/1000)+' seconds':'Duration: Not recorded';
+ const base=reportRepos[batch.client]?'https://github.com/AlphaActivities/'+reportRepos[batch.client]:null;
+ return ['Assignment '+displayBatchId(batch.id), 'Client: '+displayClient, 'Status: '+batch.status,
  'Registered: '+(details?.startedAt||'Not recorded'), 'Completed: '+(details?.completedAt||'Not recorded'),
- details?.summary||'No summary recorded', ...(details?.tasks||[]).flatMap(t=>[String(t.title||'Task'), 'Status: '+t.status, 'Recorded: '+(t.occurredAt||'Not recorded'), ...(t.reason?['Reason: '+t.reason]:[]), ...Object.entries(t.evidence||{}).filter(([k,v])=>['candidateSha','stagingCommit','stagingRunId','visualEvidenceDigest','browserRunId','stagingVersion'].includes(k)&&['string','number'].includes(typeof v)).map(([k,v])=>k+': '+v)]) ].join('\n');
+ duration,'Summary: '+(details?.summary||'No summary recorded'),
+ ...(details?.tasks||[]).flatMap(t=>{
+  const lines=['Task '+t.position+': '+String(t.title||'Task'),'Status: '+t.status,'Recorded: '+(t.occurredAt||'Not recorded')];
+  if(t.reason)lines.push('Reason: '+t.reason);
+  const evidence=t.evidence||{};
+  for(const [key,val] of Object.entries(evidence)){
+   if(!['candidateSha','stagingCommit','stagingRunId','visualEvidenceDigest','browserRunId','stagingVersion'].includes(key)||!['string','number'].includes(typeof val))continue;
+   lines.push(key+': '+val);
+   if(base&&['candidateSha','stagingCommit'].includes(key)&&typeof val==='string'&&/^[a-f0-9]{40}$/.test(val))lines.push(base+'/commit/'+val);
+   if(base&&['stagingRunId','browserRunId'].includes(key)&&Number.isSafeInteger(val)&&val>0)lines.push(base+'/actions/runs/'+val);
+  }
+  return lines;
+ })].join('\n');
 }
 function copyReportButton(value){return '<button type="button" data-copy-report="'+escapeHtml(value)+'">Copy engineering report</button><span role="status" class="fine"></span>'}
 function taskEvidence(task,client){
@@ -75,7 +92,8 @@ function taskEvidence(task,client){
 function taskRows(details,client){return (details?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.reason?'<p class="task-reason">Reason: '+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,client)+'</div></div></div>').join('')}
 function notificationReport(x){
  const match=/\bAssignment (\d+)\b/i.exec(x.title);
- const batch=match?snapshot.batches.find(b=>displayBatchId(b.id)===match[1]):null;
+ const assignmentId=x.assignmentId||match?.[1];
+ const batch=assignmentId?snapshot.batches.find(b=>displayBatchId(b.id)===assignmentId):null;
  const details=batch?findDetails(batch.id):null;
  const value=batch?reportText(batch,details):[x.title,x.message,x.createdAt,'No linked assignment report recorded.'].join('\n');
  return '<details><summary>View engineering report</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(value)+'</p>'+copyReportButton(value)+'</details>';
@@ -311,7 +329,7 @@ async function loadNotificationCenter(){
   if('setAppBadge' in navigator){
    try{if(unread)await navigator.setAppBadge(unread);else await navigator.clearAppBadge()}catch{}
   }
-  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><h3>'+escapeHtml(x.title)+'</h3><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p>'+notificationReport(x)+'</article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
+  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><div class="notification-heading"><h3>'+escapeHtml(x.title)+'</h3><span class="notice-category" data-category="'+escapeHtml(x.category)+'">'+escapeHtml(x.category)+'</span></div><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p>'+notificationReport(x)+'</article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
  }catch{
   if(epoch!==authEpoch)return;
   $('notifications-list').textContent='Unable to retrieve private notifications.';
