@@ -27,7 +27,7 @@ test('inbox expands linked reports, constrains client and category, and stays sc
  assert.match(app,/escapeHtml\(value\)/);
  assert.match(app,/data-category/);
  assert.match(notifications,/\['verified','blocked','running','recovered','approval','update'\]/);
- assert.match(notifications,/\^\[0-9\]\{4,6\}\$/);
+ assert.match(notifications,/\^\[0-9\]\{3,6\}\$/);
  assert.match(css,/overflow-wrap:anywhere/);
 });
 test('private audit is append-only and captures future actual state changes only',()=>{
@@ -46,7 +46,9 @@ test('historical timestamps come only from verified GitHub workflows, not fabric
  assert.match(source,/ON CONFLICT\(batch_id,task_position,github_run_id\) DO NOTHING/);
  assert.equal((source.match(/'2026-[0-9]{2}-[0-9]{2}T/g)||[]).length,34);
  assert.match(details,/command_center_historical_workflows/);
- assert.match(details,/or d.batch_id in \('002','011'\)/);
+ assert(details.includes("d.batch_id ~ '^[0-9]{3}$'"));
+ assert(details.includes("d.batch_id <> '001'"));
+ assert(sql.includes("assignment_label:=case when NEW.batch_id"));
  assert.match(app,/GitHub verification updated/);
  assert.match(app,/not full assignment duration/);
  assert.equal((details.match(/\$function\$/g)||[]).length,2);
