@@ -74,7 +74,7 @@ function taskEvidence(task,client){
 }
 function taskRows(details,client){return (details?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.reason?'<p class="task-reason">Reason: '+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,client)+'</div></div></div>').join('')}
 function notificationReport(x){
- const match=/\\bAssignment (\\d+)\\b/i.exec(x.title);
+ const match=/\bAssignment (\d+)\b/i.exec(x.title);
  const batch=match?snapshot.batches.find(b=>displayBatchId(b.id)===match[1]):null;
  const details=batch?findDetails(batch.id):null;
  const value=batch?reportText(batch,details):[x.title,x.message,x.createdAt,'No linked assignment report recorded.'].join('\n');
