@@ -41,15 +41,15 @@ test('private audit is append-only and captures future actual state changes only
 });
 test('historical timestamps come only from verified GitHub workflows, not fabricated assignment dates',()=>{
  const source=read('historical-github-verification.review.sql');
- assert.match(source,/CREATE TABLE IF NOT EXISTS engine_v2\\.command_center_historical_workflows/);
+ assert.match(source,/CREATE TABLE IF NOT EXISTS engine_v2\.command_center_historical_workflows/);
  assert.match(source,/workflow_reported_at/);
- assert.match(source,/ON CONFLICT\\(batch_id,task_position,github_run_id\\) DO NOTHING/);
+ assert.match(source,/ON CONFLICT\(batch_id,task_position,github_run_id\) DO NOTHING/);
  assert.equal((source.match(/'2026-[0-9]{2}-[0-9]{2}T/g)||[]).length,34);
  assert.match(details,/command_center_historical_workflows/);
- assert.match(details,/or d.batch_id in \\('002','011'\\)/);
+ assert.match(details,/or d.batch_id in \('002','011'\)/);
  assert.match(app,/GitHub verification updated/);
  assert.match(app,/not full assignment duration/);
- assert.equal((details.match(/\\$function\\$/g)||[]).length,2);
+ assert.equal((details.match(/\$function\$/g)||[]).length,2);
 });
 test('notification RPC checks owner identity and uses bounded owner inbox only',()=>{
  assert.match(sql,/CREATE OR REPLACE FUNCTION public\.alpha_v2_command_center_list_notifications/);
