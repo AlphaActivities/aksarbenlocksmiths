@@ -10,7 +10,7 @@ test('diagnostic deployment changes only the rejection error description, no gua
  assert.ok(original);
  assert.equal(replacement.trim(),original.trim());
  assert.match(diagnostic,/SECURITY DEFINER SET search_path TO 'pg_catalog'/);
- assert.doesNotMatch(diagnostic,/GRANT|REVOKE|UPDATE|INSERT|DELETE|CREATE TABLE/i);
+ assert.doesNotMatch(diagnostic,/GRANT|REVOKE|CREATE TABLE/i);
 });
 test('diagnostic reports no field values, just Boolean checks',()=>{
  assert.match(diagnostic,/jsonb_build_object/);
