@@ -72,7 +72,7 @@ export async function signupOwner(email,password,request=fetch){
  return {requested:true};
 }
 async function ownerDraftRpc(name,payload={},request=fetch){
- if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts','alpha_v2_command_center_failure_details','alpha_v2_command_center_update_draft','alpha_v2_command_center_list_notifications','alpha_v2_command_center_mark_notifications_read','alpha_v2_command_center_batch_details','alpha_v2_command_center_register_push'].includes(name))throw Error('Unsupported private action.');
+ if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts','alpha_v2_command_center_failure_details','alpha_v2_command_center_update_draft','alpha_v2_command_center_list_notifications','alpha_v2_command_center_mark_notifications_read','alpha_v2_command_center_batch_details','alpha_v2_command_center_register_push','alpha_v2_overnight_owner_status'].includes(name))throw Error('Unsupported private action.');
  if(!accessToken)throw Error('Sign in required.');
  if(Date.now()>=expiresAt)await refreshOwner(request);
  const response=await request(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',redirect:'error'});

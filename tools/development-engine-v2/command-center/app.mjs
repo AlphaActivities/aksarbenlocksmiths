@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails,ownerAuthorizedRpc} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
 import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
@@ -35,6 +35,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('draft-refresh').disabled=true;
  $('draft-list').textContent='';
  $('lab-diagnostics').textContent='';
+ const overnight=$('overnight-owner-status');if(overnight){overnight.hidden=true;overnight.textContent='';}
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
@@ -165,6 +166,45 @@ export async function readProtectedStatus(fetchImpl=fetch){
  }finally{clearTimeout(timeout)}
 }
 let authEpoch=0;
+
+async function loadOvernightOwnerStatus(){
+ const box=$('overnight-owner-status');
+ if(!box)return;
+ box.hidden=true;box.textContent='';
+ if(!ownerAllowed||!authState().signedIn)return;
+ const epoch=authEpoch;
+ try{
+  const value=await ownerAuthorizedRpc('alpha_v2_overnight_owner_status');
+  if(epoch!==authEpoch||!ownerAllowed||!authState().signedIn)return;
+  if(!value||value.version!==1||value.batchId!=='0800'||
+   value.productionAllowed!==false||value.additionalSpendCents!==0||
+   !['disabled','registered','not-registered'].includes(value.state))
+   throw Error('Untrusted overnight status');
+  const empty=value.state==='not-registered';
+  const counts=empty?[0,0,0,0,0,0]:
+   [value.total,value.queued,value.running,value.verified,value.retryable,value.blocked];
+  if(counts.some(n=>!Number.isSafeInteger(n)||n<0||n>1000)||
+   (!empty&&(counts[0]<1||counts.slice(1).reduce((a,b)=>a+b,0)!==counts[0]||
+    counts[2]>1||(value.state==='disabled'&&counts[2]!==0))))
+   throw Error('Untrusted overnight status');
+  const title=document.createElement('h3');
+  title.textContent='Overnight assignment 8018';
+  const detail=document.createElement('p');
+  detail.className='description';
+  const state=value.state==='disabled'?'Safely disabled':
+   value.state==='not-registered'?'Not registered':'Protected checkpoint enabled';
+  detail.textContent='Assignment 8018, '+state+', '+counts[1]+' queued, '+
+   counts[2]+' running, '+counts[3]+' verified. Production disallowed.';
+  box.replaceChildren(title,detail);
+  box.hidden=false;
+ }catch{
+  if(epoch===authEpoch&&ownerAllowed&&authState().signedIn){
+   box.textContent='Overnight status temporarily unavailable.';
+   box.hidden=false;
+  }
+ }
+}
+
 async function refresh(animate=false){
  const startedEpoch=authEpoch;
  const button=$('refresh');
@@ -183,6 +223,7 @@ async function refresh(animate=false){
   if(startedEpoch!==authEpoch||!authState().signedIn)return;
   render(live);
   setOwnerView(true);
+  void loadOvernightOwnerStatus();
   if((animate||initialReveal)&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();

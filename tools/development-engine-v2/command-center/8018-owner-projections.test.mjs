@@ -34,3 +34,13 @@ test('iPhone PWA invalidates prior static cache so the corrected app is visible 
  assert.match(sw,/caches\.delete\(k\)/);
  assert.match(sw,/Never cache authenticated API responses/);
 });
+
+test('existing deployed owner-only overnight panel and access configuration are preserved',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const auth=readFileSync(new URL('./auth.mjs',import.meta.url),'utf8');
+ assert.match(html,/id="overnight-owner-status"/);
+ assert.match(src,/async function loadOvernightOwnerStatus\(\)/);
+ assert.match(src,/'Assignment 8018, '\+state/);
+ assert.match(auth,/'alpha_v2_overnight_owner_status'/);
+ assert.doesNotMatch(src,/'Batch 0800, '\+state/);
+});
