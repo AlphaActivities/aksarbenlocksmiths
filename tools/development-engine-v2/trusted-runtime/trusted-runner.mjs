@@ -6,6 +6,8 @@ export { readProtectedOvernightStatus } from './overnight-private-status-bridge.
 export { makePrivateOvernight0800Preflight } from './overnight-0800-pilot-preflight.mjs';
 // Export is inert until a separately reviewed private Workflow supplies a verified grant and browser.
 export { verifyOvernight0800ThroughPrivateBinding } from './overnight-0800-service-verifier.mjs';
+// An inert, separate signature readback for the independently approved v4 grant.
+export { readPublishedOvernight0800V4, verifyOvernight0800V4 } from './overnight-0800-v4-verifier.mjs';
 
 export default {
   fetch() {
