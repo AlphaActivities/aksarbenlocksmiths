@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails,ownerAuthorizedRpc} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
 import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
@@ -35,6 +35,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('draft-refresh').disabled=true;
  $('draft-list').textContent='';
  $('lab-diagnostics').textContent='';
+ const overnight=$('overnight-owner-status');if(overnight){overnight.hidden=true;overnight.textContent='';}
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
@@ -54,7 +55,19 @@ let currentMode='demo';
 let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[],batchDetails=[];
 const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked:'Blocked'};
 function findDetails(id){return batchDetails.find(x=>x.id===id)}
-function taskRows(batch){return (batch?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.status==='blocked'?'<p class="task-reason">Reason: '+escapeHtml(t.reason||'No reason recorded')+'</p>':'')+'</div></div></div>').join('')}
+function taskEvidence(task){
+ const e=task?.evidence;
+ if(task?.status!=='verified'||!e||typeof e!=='object'||Array.isArray(e))return '';
+ const commit=typeof e.stagingCommit==='string'&&/^[a-f0-9]{40}$/.test(e.stagingCommit)?e.stagingCommit:null;
+ const run=Number.isSafeInteger(e.stagingRunId)&&e.stagingRunId>0?e.stagingRunId:null;
+ const digest=typeof e.visualEvidenceDigest==='string'&&/^[a-f0-9]{64}$/.test(e.visualEvidenceDigest)?e.visualEvidenceDigest:null;
+ const parts=[];
+ if(commit)parts.push('<a href="https://github.com/AlphaActivities/aksarbenlocksmiths/commit/'+commit+'" target="_blank" rel="noopener noreferrer">Staging commit</a>');
+ if(run)parts.push('<a href="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/'+run+'" target="_blank" rel="noopener noreferrer">Deployment verification</a>');
+ if(digest)parts.push('Evidence digest '+escapeHtml(digest.slice(0,16))+'…');
+ return parts.length?'<p class="fine">Verified evidence: '+parts.join(' · ')+'</p>':'';
+}
+function taskRows(batch){return (batch?.tasks||[]).map(t=>'<div class="task-row" data-kind="'+escapeHtml(t.status)+'"><div class="task-row-content"><span class="task-number">'+escapeHtml(t.position)+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p class="fine">'+escapeHtml(statusNames[t.status]||t.status)+(t.occurredAt?' · Recorded '+escapeHtml(dateTime(t.occurredAt)):' · Time not recorded')+'</p>'+(t.status==='blocked'?'<p class="task-reason">Reason: '+escapeHtml(t.reason||'No reason recorded')+'</p>':'')+taskEvidence(t)+'</div></div></div>').join('')}
 function metric(label,value,kind,track='delivery'){
  return '<button type="button" class="metric metric-action" aria-pressed="false" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
 }
@@ -63,7 +76,7 @@ function batchView(batch){
  const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
  const summary=details?.summary||'Individual task details are not yet available for this batch.';
- return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
+ return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
@@ -153,6 +166,45 @@ export async function readProtectedStatus(fetchImpl=fetch){
  }finally{clearTimeout(timeout)}
 }
 let authEpoch=0;
+
+async function loadOvernightOwnerStatus(){
+ const box=$('overnight-owner-status');
+ if(!box)return;
+ box.hidden=true;box.textContent='';
+ if(!ownerAllowed||!authState().signedIn)return;
+ const epoch=authEpoch;
+ try{
+  const value=await ownerAuthorizedRpc('alpha_v2_overnight_owner_status');
+  if(epoch!==authEpoch||!ownerAllowed||!authState().signedIn)return;
+  if(!value||value.version!==1||value.batchId!=='0800'||
+   value.productionAllowed!==false||value.additionalSpendCents!==0||
+   !['disabled','registered','not-registered'].includes(value.state))
+   throw Error('Untrusted overnight status');
+  const empty=value.state==='not-registered';
+  const counts=empty?[0,0,0,0,0,0]:
+   [value.total,value.queued,value.running,value.verified,value.retryable,value.blocked];
+  if(counts.some(n=>!Number.isSafeInteger(n)||n<0||n>1000)||
+   (!empty&&(counts[0]<1||counts.slice(1).reduce((a,b)=>a+b,0)!==counts[0]||
+    counts[2]>1||(value.state==='disabled'&&counts[2]!==0))))
+   throw Error('Untrusted overnight status');
+  const title=document.createElement('h3');
+  title.textContent='Overnight assignment 8018';
+  const detail=document.createElement('p');
+  detail.className='description';
+  const state=value.state==='disabled'?'Safely disabled':
+   value.state==='not-registered'?'Not registered':'Protected checkpoint enabled';
+  detail.textContent='Assignment 8018, '+state+', '+counts[1]+' queued, '+
+   counts[2]+' running, '+counts[3]+' verified. Production disallowed.';
+  box.replaceChildren(title,detail);
+  box.hidden=false;
+ }catch{
+  if(epoch===authEpoch&&ownerAllowed&&authState().signedIn){
+   box.textContent='Overnight status temporarily unavailable.';
+   box.hidden=false;
+  }
+ }
+}
+
 async function refresh(animate=false){
  const startedEpoch=authEpoch;
  const button=$('refresh');
@@ -171,6 +223,7 @@ async function refresh(animate=false){
   if(startedEpoch!==authEpoch||!authState().signedIn)return;
   render(live);
   setOwnerView(true);
+  void loadOvernightOwnerStatus();
   if((animate||initialReveal)&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();

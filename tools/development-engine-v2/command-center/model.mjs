@@ -11,12 +11,14 @@ const validTime=s=>typeof s==='string'&&!Number.isNaN(Date.parse(s));
 // Engineering test 900 maps to 8000, 901 to 8001, ..., 917 to 8017.
 export function batchTrack(id){
  const value=String(id??'');
+ if(value==='0800')return 'engineering'; // Canonical internal batch for assignment 8018.
  if(/^9[0-9]{2}$/.test(value))return 'engineering';
  if(value==='011')return 'support'; // Historical standalone repair, not Batch 011.
  return 'delivery';
 }
 export function displayBatchId(id){
  const value=String(id??'');
+ if(value==='0800')return '8018';
  return batchTrack(value)==='engineering'?String(8000+(Number(value)-900)):value;
 }
 export function splitBatchTracks(snapshot){

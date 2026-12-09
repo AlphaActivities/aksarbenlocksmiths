@@ -110,3 +110,12 @@ test('missing historical execution time stays unknown rather than pretending it 
  assert.equal(featuredBatch({batches:[base,{...base,id:'001',updatedAt:'2026-11-30T00:15:09Z'}]}).id,'001');
  assert.throws(()=>normalizedBatch({...base,updatedAt:'not a date'}),/timestamp/);
 });
+
+test('internal batch 0800 is displayed as engineering assignment 8018 without rewriting its canonical ID',()=>{
+ const b={id:'0800',client:'mike',total:1,verified:1,running:0,queued:0,blocked:0,status:'verified',updatedAt:null};
+ const live=normalizeSnapshot({version:1,mode:'live',generatedAt:'2026-12-09T06:00:00Z',batches:[b]});
+ assert.equal(displayBatchId('0800'),'8018');
+ assert.equal(splitBatchTracks(live).engineering[0].id,'0800');
+ assert.equal(splitBatchTracks(live).delivery.length,0);
+ assert.equal(batchPercentage(live.batches[0]),100);
+});
