@@ -1,0 +1,45 @@
+{
+  "status": "review-only-not-approved-not-registered",
+  "batchId": "0800",
+  "assignmentId": "8018",
+  "existingGrantId": "mike-overnight-0800",
+  "newGrantId": "mike-overnight-0800-reissue-1",
+  "newGrantVersion": 4,
+  "signerRepository": "AlphaActivities/alpha-v2-independent-signer",
+  "signerRequestPath": "policies/overnight/0800.reissue-1.request.json",
+  "approvalCommit": null,
+  "manifestDigest": "78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9",
+  "sourceCommit": "94ec26a7f0536afd42c9a94df73162225de783b5",
+  "sourceRef": "preview/cloudflare",
+  "stagingWorker": "aksarben-admin-review",
+  "sourceWorkerVersion": "85c2897e-33e2-40ca-900c-b820b4cdaa9c",
+  "verificationMethod": "private-worker-service-assets-v1",
+  "visualEvidenceKind": "alpha-v2-service-bound-staging-visual",
+  "dataSource": "synthetic-queue",
+  "allowedPaths": [
+    "src/admin/admin.css"
+  ],
+  "execution": {
+    "mode": "approved-edits",
+    "base": "94ec26a7f0536afd42c9a94df73162225de783b5",
+    "edits": [
+      {
+        "path": "src/admin/admin.css",
+        "before": "  border-inline-start: 3px solid var(--queue-accent);",
+        "after": "  border-inline-start: 5px solid var(--queue-accent);"
+      }
+    ]
+  },
+  "acceptance": "After protected v4 owner authorization and exact restricted durable registration, apply only the approved 3px to 5px CSS replacement in Mike's private staging. Pass TypeScript and CRM tests, independently accept the candidate, and use the restricted PrivateVisualAssets Worker service binding with synthetic queue data to verify exact staged assets at 390, 820 and 1440 pixel widths. Require a computed 5px stripe and all original queue colors, verify the GitHub staging commit and Cloudflare Worker version, and record cropped border sample hashes with a matching permanent Supabase completion receipt. Never require owner cookies, access customer records, deploy production, or incur additional spending. Refuse execution or publication unless every signed and deployment gate passes.",
+  "window": {
+    "startsAt": "2026-12-09T02:00:00.000Z",
+    "endsAt": "2026-12-09T18:00:00.000Z"
+  },
+  "enabled": false,
+  "attempts": 0,
+  "hasReceipt": false,
+  "productionAllowed": false,
+  "noLiveCustomerDataWrites": true,
+  "additionalSpend": 0,
+  "requiresProtectedSignerApproval": true
+}
