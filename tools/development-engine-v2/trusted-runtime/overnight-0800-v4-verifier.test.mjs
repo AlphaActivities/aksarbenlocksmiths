@@ -69,7 +69,7 @@ test('v4 rejects expired windows and a signature from a different grant',()=>{
 test('readback never accepts unavailable or spoofed signer source',async()=>{
  const paths=[];
  await assert.rejects(readPublishedOvernight0800V4({registered:registry(),
-  fetcher:async(url,opts)=>{paths.push(url);assert.equal(opts.redirect,'error');
+  fetcher:async(url,opts)=>{paths.push(url);assert.equal(opts.redirect,'manual');
    return {ok:false,status:404};},now}),/rejected/);
  assert(paths.some(u=>u.includes(signedCommit+'/policies/overnight/0800.reissue-1.signed.json')));
  assert(paths.some(u=>u.endsWith('/main/policies/revocations.json')));

@@ -1,3 +1,9 @@
+import {collectOvernight0800ServiceVisual} from '../overnight-0800-service-visual.mjs';
+import {makeOvernight0800DeploymentReader} from './overnight-0800-deployment-reader.mjs';
+import {readOvernightV4BrowserReceipt} from './overnight-0800-browser-receipt.mjs';
+import {validateOvernight0800ServiceEvidence} from './overnight-0800-service-evidence.mjs';
+import {readStagingReceipt} from './dynamic-staging.mjs';
+import {withMikeGitHubInstallation} from './mike-github-identity.mjs';
 import {readPublishedOvernight0800V4} from './overnight-0800-v4-verifier.mjs';
 
 const sha=/^[a-f0-9]{40}$/;
@@ -22,12 +28,26 @@ export async function verifyOvernight0800ThroughPrivateBinding({env,scope,regist
     grant.sourceWorkerVersion!==registration.sourceWorkerVersion||
     Date.now()<grant.windowStart||Date.now()>=grant.windowEnd)
   throw Error('Current protected v4 grant unavailable');
- // V4 browser execution intentionally remains disabled until the independently
- // verified candidate, exact deployment reader and bounded browser launcher exist.
- // The legacy v3 browser receipt is pinned to a different source and
- // manifest digest. Never reuse it as approval for the new v4 staging base.
- // A dedicated v4 acceptance reader must be independently wired first.
- throw Error('Protected v4 browser receipt reader not yet integrated');
- // Remaining v4 browser gate remains closed until separately reviewed.
- // Never launch on old v3 candidate or staging receipts.
+
+ const accepted=await withMikeGitHubInstallation(env,request=>readOvernightV4BrowserReceipt({
+  request,commit:scope.candidateSha,candidate:{base:scope.candidateBase,digest:scope.candidateDigest}
+ }));
+ if(accepted.state!=='passed')throw Error('Independent v4 candidate acceptance unavailable');
+ const readDeployment=makeOvernight0800DeploymentReader({binding:env.ALPHA_VISUAL_ASSETS,
+  readStagingReceipt:commit=>withMikeGitHubInstallation(env,request=>readStagingReceipt(request,commit))});
+ const deployment=await readDeployment(scope.stagingCommit);
+ if(deployment.receipt.version===grant.sourceWorkerVersion)
+  throw Error('Staging has not changed from the signed baseline');
+ const browser=await launchBrowser();
+ try{
+  const visual=await collectOvernight0800ServiceVisual({browser,stagingCommit:scope.stagingCommit,
+   candidate:accepted.receipt,readDeployment:async commit=>{
+    if(commit!==deployment.receipt.sha)throw Error('Private staging commit changed');
+    await deployment.verifyVersion();
+    return deployment;
+   }});
+  await validateOvernight0800ServiceEvidence({visual,candidate:accepted.receipt,
+   staging:deployment.receipt,sourceCommit:grant.sourceCommit,sourceVersion:grant.sourceWorkerVersion});
+  return visual;
+ }finally{await browser.close()}
 }

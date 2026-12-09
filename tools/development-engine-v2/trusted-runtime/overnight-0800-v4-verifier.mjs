@@ -78,7 +78,7 @@ export function verifyOvernight0800V4({entry,ledger,registered,signerCommit,
 }
 
 const readJson=async(url,fetcher)=>{
- const response=await fetcher(url,{method:'GET',redirect:'error',cache:'no-store'});
+ const response=await fetcher(url,{method:'GET',redirect:'manual',cache:'no-store'});
  if(response?.ok!==true||response.status!==200)fail();
  const body=await response.text();
  if(typeof body!=='string'||body.length>10000)fail();
