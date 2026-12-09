@@ -1,0 +1,24 @@
+name: Alpha V2 8018 private staging reader regression
+
+on:
+  push:
+    branches:
+      - review/alpha-v2-8018-deployment-reader-tests
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  private-asset-reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate restricted staging identity and receipt checks
+        run: node --test tools/development-engine-v2/trusted-runtime/overnight-0800-deployment-reader.test.mjs
