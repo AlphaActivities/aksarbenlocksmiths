@@ -20,8 +20,9 @@ export async function validateOvernight0800ServiceEvidence({visual,candidate,sta
   candidate?.passed!==true||candidate?.base!==sourceCommit||
   !SHA40.test(candidate?.sha??'')||!SHA64.test(candidate?.digest??'')||
   candidate.position!==1||!Number.isSafeInteger(candidate.runId)||candidate.runId<1||
-  staging?.state!=='verified'||staging.sha!==sourceCommit||
-  !UUID.test(staging.version??'')||staging.version!==sourceVersion||
+  staging?.state!=='verified'||!SHA40.test(staging.sha??'')||
+  staging.sha===sourceCommit||!UUID.test(staging.version??'')||
+  staging.version===sourceVersion||
   !Number.isSafeInteger(staging.runId)||staging.runId<1||
   visual.commit!==staging.sha||visual.version!==staging.version||
   visual.candidateDigest!==candidate.digest||visual.candidateSha!==candidate.sha||
