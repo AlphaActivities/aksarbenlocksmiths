@@ -93,6 +93,8 @@ select case when (select auth.uid()) is null or not exists(
     when n.event_key ~ ':blocked$' then 'blocked'
     when n.event_key ~ ':running$' then 'running'
     when n.event_key ~ ':verified$' then 'verified'
+    when n.title ~* 'approval required' then 'approval'
+    when n.title ~* 'failed' then 'blocked'
     else 'update' end,
   'assignmentId',substring(n.title from 'Assignment ([0-9]{4,6})')
  ) order by n.created_at desc)
