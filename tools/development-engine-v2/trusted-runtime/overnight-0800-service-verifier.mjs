@@ -1,6 +1,3 @@
-import {makeOvernight0800DeploymentReader} from './overnight-0800-deployment-reader.mjs';
-import {readStagingReceipt} from './dynamic-staging.mjs';
-import {withMikeGitHubInstallation} from './mike-github-identity.mjs';
 import {readPublishedOvernight0800V4} from './overnight-0800-v4-verifier.mjs';
 
 const sha=/^[a-f0-9]{40}$/;
@@ -25,8 +22,8 @@ export async function verifyOvernight0800ThroughPrivateBinding({env,scope,regist
     grant.sourceWorkerVersion!==registration.sourceWorkerVersion||
     Date.now()<grant.windowStart||Date.now()>=grant.windowEnd)
   throw Error('Current protected v4 grant unavailable');
- const readDeployment=makeOvernight0800DeploymentReader({binding:env.ALPHA_VISUAL_ASSETS,
-  readStagingReceipt:commit=>withMikeGitHubInstallation(env,request=>readStagingReceipt(request,commit))});
+ // V4 browser execution intentionally remains disabled until the independently
+ // verified candidate, exact deployment reader and bounded browser launcher exist.
  // The legacy v3 browser receipt is pinned to a different source and
  // manifest digest. Never reuse it as approval for the new v4 staging base.
  // A dedicated v4 acceptance reader must be independently wired first.
