@@ -7,7 +7,7 @@ export async function loadNotifications(){
   id:String(n.id),title:String(n.title).slice(0,100),message:String(n.message).slice(0,300),
   read:n.read===true,createdAt:String(n.createdAt),
   category:['verified','blocked','running','recovered','approval','update'].includes(n.category)?n.category:'update',
-  assignmentId:typeof n.assignmentId==='string'&&/^[0-9]{4,6}$/.test(n.assignmentId)?n.assignmentId:null
+  assignmentId:typeof n.assignmentId==='string'&&/^[0-9]{3,6}$/.test(n.assignmentId)?n.assignmentId:null
  }));
 }
 export async function markNotificationsRead(){
