@@ -62,7 +62,7 @@ select jsonb_agg(z.batch order by z.sortkey) from (
  select d.batch_id,
  jsonb_build_object(
   'id',d.batch_id,
-  'title','Engineering verification '||(8000+(d.batch_id::integer-900))::text,
+  'title',case when d.batch_id='002' then 'Client delivery Batch 002' when d.batch_id='011' then 'Standalone support checkpoint 011' else 'Engineering verification '||(8000+(d.batch_id::integer-900))::text end,
   'startedAt',null,
   'completedAt',(select to_char(max(a.recorded_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
     from engine_v2.command_center_task_audit a
@@ -79,6 +79,8 @@ select jsonb_agg(z.batch order by z.sortkey) from (
         from engine_v2.command_center_task_audit a
         where a.batch_id=t.batch_id and a.task_position=t.task_position and a.status=t.status
       ),
+      'workflowStartedAt',(select to_char(max(w.workflow_started_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') from engine_v2.command_center_historical_workflows w where w.batch_id=t.batch_id and w.task_position=t.task_position),
+      'workflowReportedAt',(select to_char(max(w.workflow_reported_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') from engine_v2.command_center_historical_workflows w where w.batch_id=t.batch_id and w.task_position=t.task_position),
       'evidence',case when t.status='verified' then jsonb_strip_nulls(jsonb_build_object(
         'candidateSha',case when (t.evidence::jsonb->>'sha') ~ '^[a-f0-9]{40}$' then t.evidence::jsonb->>'sha' end,
         'browserRunId',case when (t.evidence::jsonb->>'runId') ~ '^[0-9]{1,16}$' then (t.evidence::jsonb->>'runId')::bigint end,
@@ -90,7 +92,7 @@ select jsonb_agg(z.batch order by z.sortkey) from (
       'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
     ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
   ),'[]'::jsonb)
- ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$' or d.batch_id in ('002','011')
 ) z
 ),'[]'::jsonb)) end
 $function$
