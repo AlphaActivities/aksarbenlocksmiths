@@ -14,7 +14,7 @@ export async function verifyOvernight0800ThroughPrivateBinding({env,scope,regist
     registration?.manifestDigest!=='78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9'||
     registration?.sourceCommit!==scope.candidateBase||
     scope.candidateBase!=='94ec26a7f0536afd42c9a94df73162225de783b5'||
-    scope.stagingCommit!==scope.candidateBase||
+    scope.stagingCommit===scope.candidateBase||
     typeof launchBrowser!=='function')
   throw Error('Private overnight browser scope rejected');
  const grant=await readPublishedOvernight0800V4({registered:registration});
