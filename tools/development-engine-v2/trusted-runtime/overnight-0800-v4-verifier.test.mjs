@@ -4,13 +4,14 @@ import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {verifyOvernight0800V4,readPublishedOvernight0800V4} from './overnight-0800-v4-verifier.mjs';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519');
 const fingerprint=createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex');
-const signedCommit='f'.repeat(40),manifestDigest='e'.repeat(64);
+const signedCommit='f'.repeat(40),manifestDigest='78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9';
 const grant=()=>({
  version:4,grantId:'mike-overnight-0800-reissue-1',reapprovalOf:'mike-overnight-0800',
  repository:'AlphaActivities/aksarbenlocksmiths',client:'mike',batchId:'0800',
  allowedPaths:['src/admin/admin.css'],allowedModes:['approved-edits'],
  maxTasks:1,firstAssignmentId:8018,sourceRef:'preview/cloudflare',
  sourceCommit:'94ec26a7f0536afd42c9a94df73162225de783b5',
+ manifestDigest,
  issuedAt:'2026-12-09T01:30:00.000Z',expiresAt:'2026-12-11T01:30:00.000Z',
  window:{startsAt:'2026-12-09T02:00:00.000Z',endsAt:'2026-12-09T18:00:00.000Z'},
  verification:{method:'private-worker-service-assets-v1',target:'aksarben-admin-review',
@@ -50,6 +51,7 @@ for(const [label,mutate] of Object.entries({
  otherWorker:x=>x.r.sourceWorkerVersion='a'.repeat(8)+'-aaaa-aaaa-aaaa-'+'a'.repeat(12),
  unregistered:x=>x.r.registrationVerified=false,
  changedManifest:x=>x.r.manifestDigest='bad',
+ forgedGrantDigest:x=>x.g.manifestDigest='0'.repeat(64),
  wrongSigner:x=>x.r.approvalCommit='b'.repeat(40),
  spending:x=>x.g.rules.additionalSpend=1,
  production:x=>x.g.rules.productionAllowed=true,
