@@ -29,19 +29,12 @@ export async function verifyOvernight0800ThroughPrivateBinding({env,scope,regist
   throw Error('Current protected v4 grant unavailable');
  const readDeployment=makeOvernight0800DeploymentReader({binding:env.ALPHA_VISUAL_ASSETS,
   readStagingReceipt:commit=>withMikeGitHubInstallation(env,request=>readStagingReceipt(request,commit))});
- const accepted=await withMikeGitHubInstallation(env,request=>readOvernightBrowserReceipt({
-  request,commit:scope.candidateSha,candidate:{base:scope.candidateBase,digest:scope.candidateDigest}
- }));
- if(accepted.state!=='passed')throw Error('Independent overnight candidate acceptance unavailable');
- // Confirm the private staging identity before consuming any browser budget.
- const deployment=await readDeployment(scope.stagingCommit);
- const browser=await launchBrowser();
- try{
-  return await collectOvernight0800ServiceVisual({browser,stagingCommit:scope.stagingCommit,
-   candidate:accepted.receipt,readDeployment:async commit=>{
-    if(commit!==deployment.receipt.sha)throw Error('Private staging commit changed');
-    await deployment.verifyVersion();
-    return deployment;
-   }});
- }finally{await browser.close()}
+ // The legacy v3 browser receipt is pinned to a different source and
+ // manifest digest. Never reuse it as approval for the new v4 staging base.
+ // A dedicated v4 acceptance reader must be independently wired first.
+ if(env.ALPHA_V2_OVERNIGHT_V4_CANDIDATE_ACCEPTED!=='1')
+  throw Error('Independent v4 candidate acceptance not integrated');
+ throw Error('Protected v4 browser receipt reader not yet integrated');
+ // Remaining v4 browser gate remains closed until separately reviewed.
+ // Never launch on old v3 candidate or staging receipts.
 }
