@@ -5,7 +5,9 @@ export async function loadNotifications(){
  if(result.version!==1||!Array.isArray(result.notifications)||result.notifications.length>100)throw Error('Invalid notification feed');
  return result.notifications.map(n=>({
   id:String(n.id),title:String(n.title).slice(0,100),message:String(n.message).slice(0,300),
-  read:n.read===true,createdAt:String(n.createdAt)
+  read:n.read===true,createdAt:String(n.createdAt),
+  category:['verified','blocked','running','recovered','approval','update'].includes(n.category)?n.category:'update',
+  assignmentId:typeof n.assignmentId==='string'&&/^[0-9]{4,6}$/.test(n.assignmentId)?n.assignmentId:null
  }));
 }
 export async function markNotificationsRead(){
