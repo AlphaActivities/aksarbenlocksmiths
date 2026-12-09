@@ -50,6 +50,8 @@ select jsonb_agg(z.batch order by z.sortkey) from (
       'reason',case when v.revision=1 then 'Verification pending' else null end,
       'evidence',case when v.revision=2 and v.receipt->'verified'='true'::jsonb then jsonb_build_object(
         'candidateSha',v.receipt->>'candidateSha',
+        'browserRunId',v.receipt->'browserRunId',
+        'stagingVersion',v.receipt->>'stagingVersion',
         'stagingCommit',v.receipt->>'stagingCommit',
         'stagingRunId',v.receipt->'stagingRunId',
         'visualEvidenceDigest',v.receipt->>'visualEvidenceDigest'
@@ -62,12 +64,72 @@ select jsonb_agg(z.batch order by z.sortkey) from (
   'id',d.batch_id,
   'title','Engineering verification '||(8000+(d.batch_id::integer-900))::text,
   'startedAt',null,'completedAt',null,
-  'summary',coalesce(nullif(left(d.manifest->'tasks'->0->>'objective',280),''),'Engineering acceptance test'),
+  'summary',coalesce(nullif(left(d.manifest->'tasks'->0->>'objective',2000),''),'Engineering acceptance test'),
   'tasks',coalesce((
     select jsonb_agg(jsonb_build_object(
       'position',t.task_position,
-      'title',coalesce(nullif(left(d.manifest->'tasks'->(t.task_position-1)->>'objective',240),''),'Engineering task'),
-      'status',t.status,'occurredAt',null,
+      'title',coalesce(nullif(left(d.manifest->'tasks'->(t.task_position-1)->>'objective',2000),''),'Engineering task'),
+      'status',t.status,'occurredAt',(
+        select to_char(max(a.recorded_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
+        from engine_v2.command_center_task_audit a
+        where a.batch_id=t.batch_id and a.task_position=t.task_position and a.status=t.status
+      ),
+      'evidence',case when t.status='verified' then jsonb_strip_nulls(jsonb_build_object(
+        'candidateSha',case when (t.evidence::jsonb->>'sha') ~ '^[a-f0-9]{40}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then t.evidence::jsonb->>'sha' end,
+        'browserRunId',case when (t.evidence::jsonb->>'runId') ~ '^[0-9]{1,16}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then (t.evidence::jsonb->>'runId')::bigint end,
+        'stagingCommit',case when (t.evidence::jsonb->'staging'->>'sha') ~ '^[a-f0-9]{40}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then t.evidence::jsonb->'staging'->>'sha' end,
+        'stagingRunId',case when (t.evidence::jsonb->'staging'->>'runId') ~ '^[0-9]{1,16}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then (t.evidence::jsonb->'staging'->>'runId')::bigint end,
+        'visualEvidenceDigest',case when (t.evidence::jsonb->>'digest') ~ '^[a-f0-9]{64}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then t.evidence::jsonb->>'digest' end,
+        'stagingVersion',case when (t.evidence::jsonb->'staging'->>'version') ~ '^[0-9a-f-]{36}
+      'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
+    ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
+  ),'[]'::jsonb)
+ ) batch from engine_v2.dynamic_batches d where d.batch_id ~ '^9[0-9]{2}$'
+) z
+),'[]'::jsonb)) end
+$function$
+ then t.evidence::jsonb->'staging'->>'version' end
+      )) else null end,
       'reason',case when t.status='blocked' then left(coalesce(nullif(t.evidence::jsonb->>'reason',''),nullif(t.evidence::jsonb->>'note',''),nullif(t.evidence::jsonb->>'message',''),'Acceptance blocked, no detailed reason recorded'),240) else null end
     ) order by t.task_position) from engine_v2.dynamic_tasks t where t.batch_id=d.batch_id
   ),'[]'::jsonb)
