@@ -9,3 +9,14 @@ The private v4 Workflow code uses a fixed instance and candidate, fresh independ
 215 scoped local tests passed, covering independent receipt isolation, browser quota and session guards, lease and v4 grant scope, staging-only publication, exact closure, legacy authorization preservation and owner status projection. Independent test-and-build CI is configured on the existing review branch.
 
 Protected signing request remains `policies/overnight/0800.reissue-1.request.json` on the independently controlled signer repository. No signing run, protected owner approval request, authorization registration, staging publication, cloud browser session or v4 claim was initiated. The current signing/activation window ends at 18:00 UTC December 9. Keep execution disabled until the actual private Workflow and bindings are independently verified. If expired, renew through protected review. No changes to production, customer data or existing credentials.
+
+
+## Independent build and deployed, disabled executor
+
+GitHub Actions review run `48221892060` passed all 215 tests and compiled the exact deployed bundle. Bundle SHA-256 `91bc82110cdcbec68708a6b42358274a5bcebc5494f1bcc08c91a23953765929`. The automatic v3 browser review `48221892019` rejected the old v3 authorization because its December 8 window had ended. The v4 candidate and v4 executor reviews both passed. The expired v3 gate remains intact.
+
+Cloudflare private trusted runner deployment `76605d1c-2236-46f4-904b-ad7643ed3f1e`, Worker version `910ca065-ae03-4932-98a9-e65015388b2d`, previous rollback version `cb101cae-a2a3-41cd-832e-37fc27cc6844`. All four existing handlers and 13 original bindings were preserved, including both secret bindings. Added the browser and exact named staging service bindings, and two disabled v4 gates. Both public URL settings remain disabled. Workflow `alpha-v2-overnight-0800-v4`, ID `2b6bc60e-f8db-4bc8-84f3-1cb2c0abf596` and Workflow version `19644a87-3296-407b-80c6-3dbfbc46b8f1`. Nonassignment guard proof `alpha-v2-0800-v4-deny-scope-proof-v1` was rejected for invalid request scope before any Workflow steps. This tested rejection on the live deployed version. The authorized live browser and staging execution path is still unverified.
+
+The next indispensable step is protected owner approval on the independent signer. Run on main with request input `policies/overnight/0800.reissue-1.request.json`, then approve the `alpha-v2-signing` environment. Signing produces a protected publication PR. At this checkpoint there is no dispatched signer run or signed publication. The old 8018 record is still disabled and queued with zero attempts and no receipt, and the v4 ledger is empty. No staging or production application changes or cloud browser session were made in this checkpoint.
+
+https://github.com/AlphaActivities/alpha-v2-independent-signer/actions/workflows/protected-overnight-v4-signing.yml
