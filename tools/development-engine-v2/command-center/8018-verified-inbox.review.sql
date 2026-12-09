@@ -1,5 +1,5 @@
 -- Owner-only, idempotent inbox notification for verified autonomous assignment 8018.
--- Does not send Web Push or touch customer deployments. Existing owner and receipt guards are unchanged.
+-- Does not send Web Push or touch client production deployments. Existing owner and receipt guards are unchanged.
 CREATE OR REPLACE FUNCTION engine_v2.command_center_v4_receipt_notice()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
