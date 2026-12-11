@@ -213,3 +213,11 @@ body.auth-locked #protected-app{display:none!important}
 .report-technical>summary{font-size:12px!important;color:#b4c8e2!important}
 .report-technical>p{white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word;font-size:11px!important;margin:12px 0!important}
 @media(max-width:420px){.report-facts{grid-template-columns:minmax(0,1fr)}}
+
+/* Private approval preparation, no execution release controls. */
+.approval-card{min-width:0;overflow-wrap:anywhere}
+.approval-card .batch-head{gap:12px;flex-wrap:wrap}
+.approval-choices{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.approval-choices button{flex:1 1 160px;min-height:43px;white-space:normal;touch-action:manipulation}
+#approval-feedback{display:block;line-height:1.5;margin:11px 0}
+#draft-evidence-link{width:100%;max-width:100%;min-width:0}
