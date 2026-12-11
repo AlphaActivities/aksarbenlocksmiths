@@ -59,3 +59,38 @@ REVOKE ALL ON FUNCTION public.alpha_v2_command_center_list_approval_reviews() FR
 REVOKE ALL ON FUNCTION public.alpha_v2_command_center_record_approval_review(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.alpha_v2_command_center_list_approval_reviews() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.alpha_v2_command_center_record_approval_review(uuid,text) TO authenticated;
+
+-- Owner inbox notification on future private drafts; never a push send.
+CREATE OR REPLACE FUNCTION engine_v2.command_center_draft_review_notice()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $draft_notice$
+BEGIN
+ IF NEW.status='draft' AND EXISTS(
+  SELECT 1 FROM engine_v2.command_center_owners o WHERE o.user_id=NEW.owner_id
+ ) THEN
+  INSERT INTO engine_v2.command_center_notifications(owner_id,event_key,title,message)
+  VALUES(
+   NEW.owner_id,
+   'alpha:draft:'||NEW.id::text||':approval',
+   'Assignment approval required',
+   'A private draft is awaiting your review. This notification does not authorize execution.'
+  )
+  ON CONFLICT(owner_id,event_key) DO NOTHING;
+ END IF;
+ RETURN NEW;
+END
+$draft_notice$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_draft_review_notice() FROM PUBLIC,anon,authenticated;
+DO $install_draft_notice$
+BEGIN
+ IF NOT EXISTS(
+  SELECT 1 FROM pg_catalog.pg_trigger
+   WHERE tgrelid='engine_v2.command_center_assignment_drafts'::pg_catalog.regclass
+     AND tgname='alpha_v2_draft_review_notification' AND NOT tgisinternal
+ ) THEN
+  CREATE TRIGGER alpha_v2_draft_review_notification
+  AFTER INSERT ON engine_v2.command_center_assignment_drafts
+  FOR EACH ROW EXECUTE FUNCTION engine_v2.command_center_draft_review_notice();
+ END IF;
+END
+$install_draft_notice$;
