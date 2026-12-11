@@ -193,3 +193,31 @@ body.auth-locked #protected-app{display:none!important}
 [data-copy-report]:focus-visible{outline:2px solid #e8ba67}
 
 .support-divider{margin:22px 0 12px;font-size:13px;letter-spacing:.08em;color:#e1c281}
+
+/* Screenshot-readable engineering reports, no fabricated visual artifacts. */
+.engineering-report{display:grid;gap:13px;margin:12px 0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.report-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#e4d1a4}
+.report-header .chip{text-transform:capitalize}
+.report-summary{font-size:14px!important;line-height:1.6;color:#d5e1f1!important;white-space:normal!important}
+.report-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report-facts>div{min-width:0;background:#112037;border:1px solid #344860;border-radius:10px;padding:10px}
+.report-facts span{display:block;color:#9eb0c8;font-size:11px}
+.report-facts strong{display:block;margin-top:5px;font-size:12px;overflow-wrap:anywhere}
+.report-subheading{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#e4c48d;border-bottom:1px solid #344860;padding-bottom:7px;margin-top:8px}
+.report-check{display:flex;gap:10px;align-items:flex-start;background:#13233a;border:1px solid #30445e;border-radius:12px;padding:12px;min-width:0}
+.report-check>div{flex:1;min-width:0;overflow-wrap:anywhere}.report-check strong{font-size:13px}.report-check p{font-size:12px!important;line-height:1.55;margin:5px 0!important;overflow-wrap:anywhere}
+.report-check-mark{flex-shrink:0;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#355447;color:#80f0b3}
+.report-check[data-kind=blocked] .report-check-mark{background:#633547;color:#ffa8b2}
+.report-check[data-kind=running] .report-check-mark{background:#625339;color:#fae0a7}
+.report-technical{border:1px solid #344860;border-radius:10px;padding:10px;margin:9px 0}
+.report-technical>summary{font-size:12px!important;color:#b4c8e2!important}
+.report-technical>p{white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word;font-size:11px!important;margin:12px 0!important}
+@media(max-width:420px){.report-facts{grid-template-columns:minmax(0,1fr)}}
+
+/* Private approval preparation, no execution release controls. */
+.approval-card{min-width:0;overflow-wrap:anywhere}
+.approval-card .batch-head{gap:12px;flex-wrap:wrap}
+.approval-choices{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.approval-choices button{flex:1 1 160px;min-height:43px;white-space:normal;touch-action:manipulation}
+#approval-feedback{display:block;line-height:1.5;margin:11px 0}
+#draft-evidence-link{width:100%;max-width:100%;min-width:0}

@@ -1,5 +1,5 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
-import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails,ownerAuthorizedRpc} from './auth.mjs';
+import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails,getOwnerApprovalReviews,recordOwnerApprovalReview,ownerAuthorizedRpc} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
 import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness} from './notifications.mjs';
 const $=id=>document.getElementById(id);
@@ -27,7 +27,8 @@ function setOwnerView(unlocked){
 }
 function clearProtectedView(reason='Private status locked. Sign in again to view execution records.'){
  ownerAllowed=false;batchDetails=[];
- editingDraftId=null;draftRequestId=null;draftItems=[];
+ editingDraftId=null;draftRequestId=null;draftItems=[];approvalReviews=[];
+ $('approval-list').textContent='';$('approval-feedback').textContent='Owner authorization required.';
  $('draft-title').value='';$('draft-instructions').value='';
  $('draft-submit').textContent='Save private assignment draft';
  $('draft-cancel-edit').hidden=true;
@@ -38,6 +39,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  const overnight=$('overnight-owner-status');if(overnight){overnight.hidden=true;overnight.textContent='';}
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
+ $('test-notifications').disabled=true;
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
  closeOwnerMenu();
  $('draft-feedback').textContent='Owner authorization required before you can save.';
@@ -49,10 +51,24 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  setOwnerView(false);
 }
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
+const statusSymbols={verified:'✓',running:'●',queued:'○',blocked:'!'};
+const reportDate=value=>value?dateTime(value):'Not recorded';
+function reportSections(batch,details){
+ const name=CLIENTS.find(c=>c.id===batch.client)?.name||'Unassigned';
+ const items=details?.tasks||[];
+ const checks=items.map(t=>'<div class="report-check" data-kind="'+escapeHtml(t.status)+'"><span class="report-check-mark">'+escapeHtml(statusSymbols[t.status]||'•')+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p>'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(t.occurredAt?dateTime(t.occurredAt):'Timestamp not recorded')+'</p>'+(t.reason?'<p class="task-reason">'+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,batch.client)+'</div></div>').join('');
+ return '<div class="engineering-report"><div class="report-header"><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span><strong>'+escapeHtml(name)+'</strong></div>'+
+ '<p class="report-summary">'+escapeHtml(details?.summary||'Summary unavailable')+'</p>'+
+ '<div class="report-facts"><div><span>Registered</span><strong>'+escapeHtml(reportDate(details?.startedAt))+'</strong></div><div><span>Completed</span><strong>'+escapeHtml(reportDate(details?.completedAt))+'</strong></div></div>'+
+ '<div class="report-subheading">Verification and task evidence</div>'+(checks||'<p class="fine">No individual evidence recorded.</p>')+
+ '<div class="report-subheading">Visual evidence gallery</div>'+
+ (items.some(t=>t?.evidence?.visualEvidenceDigest)?'<p class="fine">Visual evidence receipt available. Open the linked GitHub run to inspect retained artifacts when present. Original before and after images are not stored in this app.</p>':'<p class="fine">No captured before and after images are registered for this assignment.</p>')+'</div>';
+}
+
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value))}catch{return 'Unknown'}};
 let snapshot=normalizeSnapshot(SAMPLE,{demo:true});
 let currentMode='demo';
-let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],notifications=[],batchDetails=[];
+let ownerAllowed=false,draftRequestId=null,editingDraftId=null,draftItems=[],approvalReviews=[],notifications=[],batchDetails=[];
 const statusNames={verified:'Verified',running:'Running',queued:'Queued',blocked:'Blocked'};
 function findDetails(id){return batchDetails.find(x=>x.id===id)}
 const reportRepos={mike:'aksarbenlocksmiths',missy:'Missy-dours-homes',juan:'Rodents-Extermination',darcy:'Pulse-of-divinity'};
@@ -105,7 +121,7 @@ function notificationReport(x){
  const batch=assignmentId?snapshot.batches.find(b=>displayBatchId(b.id)===assignmentId):null;
  const details=batch?findDetails(batch.id):null;
  const value=batch?reportText(batch,details):[x.title,x.message,x.createdAt,'No linked assignment report recorded.'].join('\n');
- return '<details><summary>View engineering report</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(value)+'</p>'+copyReportButton(value)+'</details>';
+ return '<details><summary>View engineering report</summary>'+(batch?reportSections(batch,details):'<p class="fine">'+escapeHtml(value)+'</p>')+'<details class="report-technical"><summary>Raw technical receipt</summary><p>'+escapeHtml(value)+'</p></details>'+copyReportButton(value)+'</details>';
 }
 function metric(label,value,kind,track='delivery'){
  return '<button type="button" class="metric metric-action" aria-pressed="false" data-kind="'+escapeHtml(kind)+'" data-status-filter="'+escapeHtml(kind)+'" data-track="'+escapeHtml(track)+'" aria-label="View '+escapeHtml(label.toLowerCase())+' assignments, '+fmt(value)+'"><span class="label">'+escapeHtml(label)+'</span><span class="value">'+fmt(value)+'</span><span class="metric-caption">Assignments · View details</span></button>';
@@ -119,7 +135,7 @@ function batchView(batch){
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
  '<div class="batch-counts">'+['verified','running','queued','blocked'].map(k=>'<button type="button" class="batch-count" data-batch-filter="'+escapeHtml(batch.id)+'" data-status-filter="'+k+'">'+statusNames[k]+'<strong class="'+k+'">'+fmt(batch[k])+'</strong></button>').join('')+'</div>'+
- '<details class="batch-details"><summary>View '+fmt(batch.total)+' assignment'+(batch.total===1?'':'s')+' and evidence</summary><div class="task-list">'+(snapshot.mode==='live'?(taskRows(details,batch.client)||'<p class="fine">Detailed task records unavailable.</p>'):'<p class="fine">Example data only. Sign in to view evidence.</p>')+'</div>'+copyReportButton(reportText(batch,details))+'</details></article>';
+ '<details class="batch-details"><summary>View '+fmt(batch.total)+' assignment'+(batch.total===1?'':'s')+' and evidence</summary><div class="task-list">'+(snapshot.mode==='live'?(reportSections(batch,details)):'<p class="fine">Example data only. Sign in to view evidence.</p>')+'</div><details class="report-technical"><summary>Raw technical receipt</summary><p>'+escapeHtml(reportText(batch,details))+'</p></details>'+copyReportButton(reportText(batch,details))+'</details></article>';
 }
 function clientView(client,compact=false){
  const stats=clientCounts(snapshot,client.id);
@@ -267,6 +283,7 @@ async function refresh(animate=false){
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
   await loadDrafts();
+  await loadApprovalReviews();
  }catch{
   if(startedEpoch!==authEpoch)return;
   // A transient network failure must not erase a valid remembered owner session.
@@ -362,9 +379,34 @@ async function loadEngineeringDiagnostics(){
   target.textContent='Diagnostics unavailable. Private owner access required.';
  }
 }
+function renderApprovalReviews(){
+ const root=$('approval-list');if(!root)return;
+ if(!ownerAllowed){root.textContent='';return;}
+ if(!draftItems.length){root.innerHTML='<article class="panel"><p>Save an assignment draft to prepare an independent approval review.</p></article>';return;}
+ const newest=new Map();
+ for(const review of approvalReviews)if(!newest.has(review.draftId))newest.set(review.draftId,review);
+ root.innerHTML=draftItems.filter(d=>d.status==='draft').map(d=>{
+  const review=newest.get(d.id);
+  return '<article class="panel approval-card"><div class="batch-head"><div class="batch-title">'+escapeHtml(d.title)+'</div><span class="chip">'+escapeHtml(review?.decision?.replaceAll('_',' ')||'Needs review')+'</span></div>'+
+  '<p class="fine">'+escapeHtml(CLIENTS.find(c=>c.id===d.client)?.name||'Client')+' · Review does not release execution</p>'+
+  '<div class="approval-choices"><button type="button" class="secondary-button" data-review-id="'+escapeHtml(d.id)+'" data-review-decision="needs_review">Needs review</button>'+
+  '<button type="button" class="secondary-button" data-review-id="'+escapeHtml(d.id)+'" data-review-decision="revision_requested">Request revision</button>'+
+  '<button type="button" class="secondary-button" data-review-id="'+escapeHtml(d.id)+'" data-review-decision="ready_for_independent_authorization">Ready for signed authorization</button></div></article>';
+ }).join('')||'<article class="panel"><p>No editable drafts awaiting owner review.</p></article>';
+}
+async function loadApprovalReviews(){
+ if(!ownerAllowed)return;
+ const epoch=authEpoch;
+ try{
+  const reviews=await getOwnerApprovalReviews();
+  if(!ownerAllowed||epoch!==authEpoch)return;
+  approvalReviews=reviews;renderApprovalReviews();
+ }catch{if(epoch===authEpoch)$('approval-feedback').textContent='Approval history unavailable. No execution was started.';}
+}
 function renderDrafts(drafts){
  if(!ownerAllowed){$('draft-list').textContent='';return;}
  draftItems=drafts;
+ renderApprovalReviews();
  $('draft-list').innerHTML=drafts.length?drafts.map(d=>{
   const title=escapeHtml(String(d.title??'')),client=CLIENTS.find(x=>x.id===d.client)?.name??'Client';
   return '<article class="panel draft-card"><div class="batch-head"><div class="batch-title">'+title+'</div><span class="chip">Draft only</span></div>'+
@@ -393,19 +435,27 @@ export function bootstrap(){
    if(!editingDraftId)draftRequestId=requestId;
    button.disabled=true;feedback.textContent=editingDraftId?'Updating private draft…':'Saving private draft…';
    try{
-     const info={client:$('draft-client').value,title:$('draft-title').value,instructions:$('draft-instructions').value};
+     const reference=$('draft-evidence-link').value.trim();
+     if(reference){
+      const parsed=new URL(reference);
+      if(parsed.protocol!=='https:'||reference.length>600)throw Error('Evidence link must use HTTPS and be under 600 characters.');
+     }
+     const instructions=$('draft-instructions').value.trim();
+     const suffix=reference?'\nScreenshot reference: '+reference:'';
+     if(instructions.length+suffix.length>4000)throw Error('Instructions and screenshot reference exceed the 4000-character limit.');
+     const info={client:$('draft-client').value,title:$('draft-title').value,instructions:instructions+suffix};
      if(editingDraftId)await updateOwnerDraft({id:editingDraftId,...info});
      else await createOwnerDraft({requestId,...info});
      editingDraftId=null;draftRequestId=null;
      $('draft-submit').textContent='Save private assignment draft';
      $('draft-cancel-edit').hidden=true;
-     $('draft-title').value='';$('draft-instructions').value='';
+     $('draft-title').value='';$('draft-instructions').value='';$('draft-evidence-link').value='';
      feedback.textContent='Draft saved privately. Nothing was approved, executed or released.';
      await loadDrafts();
    }catch(error){feedback.textContent=error.message;}
    finally{button.disabled=!ownerAllowed}
  });
- for(const id of ['draft-client','draft-title','draft-instructions'])$(id).addEventListener('input',()=>{draftRequestId=null});
+ for(const id of ['draft-client','draft-title','draft-instructions','draft-evidence-link'])$(id).addEventListener('input',()=>{draftRequestId=null});
  $('draft-refresh').addEventListener('click',()=>void loadDrafts());
  $('draft-list').addEventListener('click',event=>{
    if(!ownerAllowed)return;
@@ -419,14 +469,29 @@ export function bootstrap(){
    $('draft-client').value=draft.client;
    $('draft-title').value=draft.title;
    $('draft-instructions').value=draft.instructions;
+   $('draft-evidence-link').value='';
    $('draft-submit').textContent='Save draft changes';
    $('draft-cancel-edit').hidden=false;
    $('draft-feedback').textContent='Editing draft. Changes remain private until saved.';
    $('draft-form').scrollIntoView({behavior:'smooth',block:'start'});
  });
+ $('approval-list').addEventListener('click',async event=>{
+  const button=event.target instanceof Element?event.target.closest('[data-review-id]'):null;
+  if(!button||!ownerAllowed||!authState().signedIn)return;
+  const draft=draftItems.find(x=>x.id===button.dataset.reviewId&&x.status==='draft');
+  if(!draft)return;
+  button.disabled=true;
+  $('approval-feedback').textContent='Saving private owner review...';
+  try{
+   await recordOwnerApprovalReview({draftId:draft.id,decision:button.dataset.reviewDecision});
+   $('approval-feedback').textContent='Review saved. No assignment was signed, launched or deployed.';
+   await loadApprovalReviews();
+  }catch(error){$('approval-feedback').textContent=error.message;}
+  finally{button.disabled=false;}
+ });
  $('draft-cancel-edit').addEventListener('click',()=>{
    editingDraftId=null;draftRequestId=null;
-   $('draft-title').value='';$('draft-instructions').value='';
+   $('draft-title').value='';$('draft-instructions').value='';$('draft-evidence-link').value='';
    $('draft-submit').textContent='Save private assignment draft';
    $('draft-cancel-edit').hidden=true;
    $('draft-feedback').textContent='Editing canceled. Existing draft unchanged.';
@@ -480,11 +545,22 @@ export function bootstrap(){
  });
  const updatePushPermission=()=>{const p=window.Notification?.permission||'unavailable';$('push-permission').textContent=p.charAt(0).toUpperCase()+p.slice(1);};
  const registerPushDevice=async()=>{const button=$('enable-notifications');if(button.disabled||!ownerAllowed)return;button.disabled=true;
-  try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
+  try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';
+   $('test-notifications').disabled=!registered;$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
   catch(e){$('push-feedback').textContent=e.message;updatePushPermission();button.textContent='Enable Notifications';}
   finally{button.disabled=false}
  };
  $('enable-notifications').addEventListener('click',registerPushDevice);
+ $('test-notifications').addEventListener('click',async()=>{
+  const button=$('test-notifications');
+  if(button.disabled||!ownerAllowed||!authState().signedIn)return;
+  button.disabled=true;
+  $('push-feedback').textContent='Requesting private test notification...';
+  try{$('push-feedback').textContent=await sendDeviceTest();}
+  catch(error){$('push-feedback').textContent=error.message;}
+  finally{button.disabled=!ownerAllowed;}
+ });
+
  updatePushPermission();
  wireTactileFeedback();
  render(snapshot);

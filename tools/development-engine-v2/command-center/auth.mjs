@@ -72,7 +72,7 @@ export async function signupOwner(email,password,request=fetch){
  return {requested:true};
 }
 async function ownerDraftRpc(name,payload={},request=fetch){
- if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts','alpha_v2_command_center_failure_details','alpha_v2_command_center_update_draft','alpha_v2_command_center_list_notifications','alpha_v2_command_center_mark_notifications_read','alpha_v2_command_center_batch_details','alpha_v2_command_center_register_push','alpha_v2_overnight_owner_status'].includes(name))throw Error('Unsupported private action.');
+ if(!['alpha_v2_command_center_create_draft','alpha_v2_command_center_list_drafts','alpha_v2_command_center_failure_details','alpha_v2_command_center_update_draft','alpha_v2_command_center_list_approval_reviews','alpha_v2_command_center_record_approval_review','alpha_v2_command_center_list_notifications','alpha_v2_command_center_mark_notifications_read','alpha_v2_command_center_batch_details','alpha_v2_command_center_register_push','alpha_v2_overnight_owner_status'].includes(name))throw Error('Unsupported private action.');
  if(!accessToken)throw Error('Sign in required.');
  if(Date.now()>=expiresAt)await refreshOwner(request);
  const response=await request(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',redirect:'error'});
@@ -117,6 +117,17 @@ export async function updateOwnerDraft({id,client,title,instructions},request=fe
  return result;
 }
 
+export async function getOwnerApprovalReviews(request=fetch){
+ const result=await ownerDraftRpc('alpha_v2_command_center_list_approval_reviews',{},request);
+ if(result.version!==1||!Array.isArray(result.reviews)||result.reviews.length>100)throw Error('Invalid owner review history.');
+ return result.reviews.filter(r=>typeof r.draftId==='string'&&/^[a-f0-9-]{36}$/i.test(r.draftId));
+}
+export async function recordOwnerApprovalReview({draftId,decision},request=fetch){
+ if(typeof draftId!=='string'||!/^[a-f0-9-]{36}$/i.test(draftId)||!['needs_review','ready_for_independent_authorization','revision_requested'].includes(decision))throw Error('Invalid owner review decision.');
+ const result=await ownerDraftRpc('alpha_v2_command_center_record_approval_review',{p_draft_id:draftId,p_decision:decision},request);
+ if(result?.released!==false||result?.executionAuthorized!==false||result?.decision!==decision)throw Error('Owner review is not an execution authorization.');
+ return result;
+}
 export async function ownerAuthorizedRpc(name,payload={},request=fetch){return ownerDraftRpc(name,payload,request)}
 export async function ownerPushRequest(path,body={},request=fetch){
  if(!accessToken)throw Error('Sign in required.');
