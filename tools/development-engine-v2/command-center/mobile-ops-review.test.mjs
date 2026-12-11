@@ -33,6 +33,10 @@ test('owner approval reviews are inert and require explicit independent signing'
  assert.match(sql,/'executionAuthorized',false/);
  assert.match(sql,/'released',false/);
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
+ assert.match(sql,/AFTER INSERT ON engine_v2\.command_center_assignment_drafts/);
+ assert.match(sql,/Assignment approval required/);
+ assert.match(sql,/ON CONFLICT\(owner_id,event_key\) DO NOTHING/);
+ assert.match(sql,/REVOKE ALL ON FUNCTION engine_v2\.command_center_draft_review_notice\(\)/);
  assert.match(sql,/REVOKE ALL ON engine_v2\.command_center_approval_reviews FROM PUBLIC,anon,authenticated/);
  assert.doesNotMatch(sql,/UPDATE\s+engine_v2\.dynamic_tasks|GRANT EXECUTE ON FUNCTION engine_v2\.|INSERT INTO engine_v2\.approval_registry|sendNotification|http_post/i);
 });
