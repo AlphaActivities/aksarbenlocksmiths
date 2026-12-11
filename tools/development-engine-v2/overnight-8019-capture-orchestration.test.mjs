@@ -120,3 +120,44 @@ test('private retention resumes after a partial write and rejects conflicting re
   assert.equal(writes, completedWrites);
   await assert.rejects(capture8019PrivateEvidence({...request, browserRunId: 9}, ports), /Conflicting private evidence receipt/);
 });
+
+test('private runner captures both revisions and stores the validated receipt using the real adapters', async () => {
+  const {make8019PrivateEvidenceRunner} = await import('./overnight-8019-private-runner.mjs');
+  const objects = new Map();
+  const revisions = [];
+  const run = make8019PrivateEvidenceRunner({
+    authorize: async scope => scope.assignmentId === '8019',
+    readDeployment: async (commit, version) => ({
+      receipt: {state: 'verified', sha: commit, version},
+      readAsset: async () => {throw Error('Unused by the fixture browser');},
+      verifyVersion: async () => revisions.push(version)
+    }),
+    browser: {newContext: async ({viewport}) => ({
+      routeWebSocket: async () => {},
+      route: async () => {},
+      close: async () => {},
+      newPage: async () => ({
+        goto: async () => ({status: () => 200}),
+        url: () => 'https://alpha-v2-visual-fixture.invalid/admin/queue',
+        locator: () => ({waitFor: async () => {}}),
+        screenshot: async () => png(viewport.width)
+      })
+    })},
+    bucket: {
+      get: async key => objects.has(key) ? {text: async () => objects.get(key)} : null,
+      put: async (key, value) => {
+        if (objects.has(key)) return null;
+        objects.set(key, value);
+        return {};
+      }
+    }
+  });
+  const result = await run(request);
+  assert.deepEqual(revisions, [
+    ...Array(3).fill(request.before.version), ...Array(3).fill(request.after.version)
+  ]);
+  const receipt = JSON.parse(objects.get('alpha-v2/private-evidence/8019/receipt.json'));
+  assert.equal(receipt.visualEvidenceDigest, result.visualEvidenceDigest);
+  assert.equal(receipt.captures.length, 6);
+  for (const capture of receipt.captures) assert.ok(objects.has(capture.objectKey));
+});
