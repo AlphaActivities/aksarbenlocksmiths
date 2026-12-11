@@ -2,6 +2,7 @@ name: Alpha V2 assignment 8019 private evidence validator review
 on:
   pull_request:
     paths:
+      - tools/development-engine-v2/mike-evidence-browser-runtime*.mjs
       - tools/development-engine-v2/mike-evidence-scope*.mjs
       - tools/development-engine-v2/mike-evidence-runtime-providers*.mjs
       - tools/development-engine-v2/mike-evidence-active-worker*.mjs
@@ -67,6 +68,7 @@ jobs:
           node-version: '22'
       - name: Validate 8019 review code without touching private runner
         run: |
+          node --test tools/development-engine-v2/mike-evidence-browser-runtime.test.mjs
           node --test tools/development-engine-v2/mike-evidence-scope.test.mjs
           node --test tools/development-engine-v2/mike-evidence-active-worker.test.mjs
           node --test tools/development-engine-v2/mike-evidence-private-access.test.mjs
