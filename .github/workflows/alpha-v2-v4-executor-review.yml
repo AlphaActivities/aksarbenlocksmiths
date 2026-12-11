@@ -1,8 +1,10 @@
 name: Alpha V2 one-assignment v4 executor readback review
 on:
   push:
-    branches: [review/alpha-v2-overnight-capacity-1000]
+    branches: [review/alpha-v2-overnight-capacity-1000, review/alpha-v2-mike-reconciled-runtime]
     paths:
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic*.mjs
+      - tools/development-engine-v2/trusted-runtime/pilot-batch-workflow.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-0800-v4-verifier.mjs
       - tools/development-engine-v2/trusted-runtime/overnight-0800-v4-verifier.test.mjs
       - tools/development-engine-v2/trusted-runtime/trusted-runner.mjs
