@@ -1,0 +1,35 @@
+BEGIN;
+
+-- The private finisher will publish one receipt after evidence retention.
+-- Application roles get no direct access to this table.
+CREATE TABLE engine_v2.command_center_8019_completion (
+ assignment_id text PRIMARY KEY CHECK (assignment_id = '8019'),
+ visual_evidence_digest text NOT NULL CHECK (visual_evidence_digest ~ '^[a-f0-9]{64}$'),
+ receipt_key text NOT NULL CHECK (receipt_key = 'alpha-v2/private-evidence/8019/receipt.json'),
+ completed_at timestamptz NOT NULL DEFAULT pg_catalog.now()
+);
+ALTER TABLE engine_v2.command_center_8019_completion ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE engine_v2.command_center_8019_completion FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION engine_v2.command_center_8019_completion_notice()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $notice$
+BEGIN
+ INSERT INTO engine_v2.command_center_notifications(owner_id, event_key, title, message)
+ SELECT owner.user_id,
+  'alpha:8019:verified',
+  'Mike assignment 8019 verified',
+  'Private staging evidence is ready. Open assignment 8019 in Engineering Laboratory to review all six screenshots.'
+ FROM engine_v2.command_center_owners owner
+ ON CONFLICT (owner_id, event_key) DO NOTHING;
+ RETURN NEW;
+END
+$notice$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_8019_completion_notice() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER alpha_v2_8019_completion_notice
+AFTER INSERT ON engine_v2.command_center_8019_completion
+FOR EACH ROW EXECUTE FUNCTION engine_v2.command_center_8019_completion_notice();
+
+COMMIT;
