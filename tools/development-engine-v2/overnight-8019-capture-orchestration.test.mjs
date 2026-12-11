@@ -219,7 +219,8 @@ test('completion writer checks the retained receipt before writing to PostgreSQL
   let writes = 0;
   const complete = make8019PostgresCompletion({
     bucket: {get: async () => ({json: async () => saved})},
-    sql: async (_query, actualDigest, key, manifest, lease) => {
+    sql: async (_query, assignmentId, actualDigest, key, manifest, lease) => {
+      assert.equal(assignmentId, '8019');
       writes++;
       assert.equal(actualDigest, digest);
       assert.equal(manifest, 'c'.repeat(64));
@@ -375,4 +376,18 @@ test('retention refuses to publish a receipt over conflicting bytes at an existi
     retain
   }, '8020'), /Conflicting private evidence image/);
   assert.equal(receiptWritten, false);
+});
+
+test('private runtime denies disabled execution and mismatched 8020 workflow identity before opening storage', async () => {
+  const {runRegisteredMikeEvidence} = await import('./mike-evidence-runtime.mjs');
+  const manifestDigest = 'c'.repeat(64);
+  const lease = request.before.version;
+  const event = {instanceId: 'alpha-v2-8020-' + manifestDigest, payload: {assignmentId: '8020', manifestDigest, lease}};
+  const ports = {loadAuthorizedPlan: async () => ({assignmentId: '8019', manifestDigest, lease}), createClient: assert.fail};
+  await assert.rejects(runRegisteredMikeEvidence({event, ports}), /execution disabled/);
+  const env = {ALPHA_V2_MIKE_EVIDENCE_ENABLED: '1'};
+  await assert.rejects(runRegisteredMikeEvidence({
+    env, event: {...event, instanceId: 'alpha-v2-8019-' + manifestDigest}, ports
+  }), /identity differs/);
+  await assert.rejects(runRegisteredMikeEvidence({env, event, ports}), /plan does not match/);
 });

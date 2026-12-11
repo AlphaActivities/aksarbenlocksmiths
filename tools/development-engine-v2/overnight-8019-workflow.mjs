@@ -1,23 +1,26 @@
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
+
 // Durable step coordinator for the private Workflow. Ports are supplied by
 // the Worker, never by a request. Promotion and completion must be idempotent
 // on assignment ID and immutable plan identity, including on step retries.
-export async function run8019Workflow({step, loadAuthorizedPlan, evidence, promote, complete}) {
+export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidence, promote, complete}, assignmentId) {
+  assignmentEvidencePrefix(assignmentId);
   if (typeof step?.do !== 'function' || typeof evidence?.captureBefore !== 'function' ||
       [loadAuthorizedPlan, evidence, promote, complete].some(port => typeof port !== 'function')) {
     throw Error('Private 8019 workflow dependencies unavailable');
   }
-  const plan = await step.do('8019 load independently authorized plan', async () => {
-    const authorized = await loadAuthorizedPlan('8019');
-    if (authorized?.assignmentId !== '8019' || authorized.client !== 'mike' ||
+  const plan = await step.do(`${assignmentId} load independently authorized plan`, async () => {
+    const authorized = await loadAuthorizedPlan(assignmentId);
+    if (authorized?.assignmentId !== assignmentId || authorized.client !== 'mike' ||
         authorized.productionAllowed !== false || authorized.customerDataAccess !== false ||
         authorized.additionalSpendCents !== 0) throw Error('8019 private staging plan denied');
     return authorized;
   });
-  await step.do('8019 retain baseline before promotion', async () => {
+  await step.do(`${assignmentId} retain baseline before promotion`, async () => {
     await evidence.captureBefore(plan.before);
     return true;
   });
-  const after = await step.do('8019 promote and verify private staging', async () => {
+  const after = await step.do(`${assignmentId} promote and verify private staging`, async () => {
     const result = await promote(plan);
     if (result?.verified !== true || result.candidateSha !== plan.candidateSha ||
         result.commit === plan.before.commit || result.version === plan.before.version ||
@@ -28,7 +31,7 @@ export async function run8019Workflow({step, loadAuthorizedPlan, evidence, promo
     }
     return {commit: result.commit, version: result.version, stagingRunId: result.stagingRunId};
   });
-  const verified = await step.do('8019 retain and verify six screenshots', async () => {
+  const verified = await step.do(`${assignmentId} retain and verify six screenshots`, async () => {
     const result = await evidence({
       before: plan.before, after: {commit: after.commit, version: after.version},
       candidateSha: plan.candidateSha, browserRunId: plan.browserRunId, stagingRunId: after.stagingRunId
@@ -39,12 +42,16 @@ export async function run8019Workflow({step, loadAuthorizedPlan, evidence, promo
     }
     return result;
   });
-  return step.do('8019 record verified completion and notification', async () => {
+  return step.do(`${assignmentId} record verified completion and notification`, async () => {
     const confirmation = await complete({plan, after, ...verified});
-    if (confirmation?.assignmentId !== '8019' || confirmation.status !== 'verified' ||
+    if (confirmation?.assignmentId !== assignmentId || confirmation.status !== 'verified' ||
         confirmation.visualEvidenceDigest !== verified.visualEvidenceDigest) {
       throw Error('Durable assignment completion missing');
     }
     return confirmation;
   });
+}
+
+export function run8019Workflow(ports) {
+  return runMikeEvidenceWorkflow(ports, '8019');
 }
