@@ -431,3 +431,29 @@ test('private storage diagnostic verifies both namespaces and fails closed befor
     `diagnostics/${userId}/8019.json`, `diagnostics/${userId}/8020.json`
   ]);
 });
+
+test('diagnostic transport keeps the user token scoped to the pinned project and diagnostic paths', async () => {
+  const {makeDiagnosticSupabaseClient} = await import('./mike-evidence-storage-diagnostic-transport.mjs');
+  const origin = 'https://zkmpjxqalntloinlaxmh.supabase.co';
+  const id = request.before.version;
+  const calls = [];
+  const client = makeDiagnosticSupabaseClient(origin, 'sb_publishable_fixture', {}, async (url, options) => {
+    calls.push({url, options});
+    return url.includes('/auth/v1/') ? Response.json({user: {id}, access_token: 'fixture'})
+      : new Response('{}');
+  });
+  await client.auth.signInWithPassword({email: 'fixture', password: 'fixture'});
+  const storage = client.storage.from('alpha-v2-mike-evidence');
+  const path = `diagnostics/${id}/8019.json`;
+  await storage.upload(path, new Blob(['{}']), {contentType: 'application/json', upsert: false});
+  await storage.download(path);
+  await assert.rejects(storage.download('receipt.json'), /path denied/);
+  assert.throws(() => client.storage.from('unrelated'), /bucket denied/);
+  assert.throws(() => makeDiagnosticSupabaseClient('https://example.invalid', 'sb_publishable_fixture'), /project or key denied/);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].options.headers.Authorization, undefined);
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer fixture');
+  assert.equal(calls[1].options.headers['x-upsert'], 'false');
+  assert.match(calls[2].url, /\/object\/authenticated\//);
+  assert.ok(calls.every(call => call.url.startsWith(origin + '/') && call.options.redirect === 'error'));
+});
