@@ -13,7 +13,10 @@ export function makeMikePredecessorStorage(env, createClient) {
         password: env.MIKE_EVIDENCE_SUPABASE_PASSWORD,
         userId: env.MIKE_EVIDENCE_SUPABASE_USER_ID
       }, '8019');
-      return storage.get(key);
+      const receipt = await storage.get(key);
+      if (receipt === null) return null;
+      if (typeof receipt.text !== 'function') throw Error('Invalid predecessor receipt body');
+      return Object.freeze({json: async () => JSON.parse(await receipt.text())});
     }
   });
 }
