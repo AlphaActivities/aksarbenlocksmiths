@@ -5,7 +5,7 @@ const file=n=>readFileSync(new URL('./'+n,import.meta.url),'utf8');
 const app=file('app.mjs'),auth=file('auth.mjs'),html=file('index.html'),css=file('styles.css'),sql=file('approval-review-only.review.sql'),sw=file('sw.js');
 test('mobile report provides verified tasks and evidence without fabricated visual images',()=>{
  assert.match(app,/function reportSections\(batch,details\)/);
- assert.match(app,/function reportDate\(value\)/);
+ assert.match(app,/const reportDate=value=>/);
  assert.match(app,/Visual evidence gallery/);
  assert.match(app,/No captured before and after images/);
  assert.match(app,/Raw technical receipt/);
