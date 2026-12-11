@@ -1,0 +1,13 @@
+import {makeMikeGitHubProviders} from './mike-evidence-github-providers.mjs';
+import {makeMikeVersionAssets} from './mike-evidence-service-assets.mjs';
+
+export function makeMikeEvidenceProviderFactory(createRuntimeProviders) {
+  if(typeof createRuntimeProviders !== 'function') throw TypeError('Runtime provider factory required');
+  return async function createProviders(env) {
+    if(env?.ALPHA_V2_MIKE_EVIDENCE_ENABLED !== '1') throw Error('Mike evidence execution disabled');
+    const runtime = await createRuntimeProviders(env);
+    const github = makeMikeGitHubProviders(env,{reviewed:runtime.reviewed,fetcher:runtime.fetcher});
+    const openVersionAssets = makeMikeVersionAssets(env.ALPHA_VISUAL_ASSETS);
+    return {...runtime,...github,openVersionAssets};
+  };
+}
