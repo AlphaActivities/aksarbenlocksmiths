@@ -50,3 +50,42 @@ test('a stale staging revision or incorrect screenshot width prevents retention'
     }), staleRevision ? /expected private staging revision/ : /viewport differs/);
   }
 });
+
+test('browser adapter admits only fixture and staged assets and rechecks identity', async () => {
+  const {make8019PrivateBrowserCapture} = await import('./overnight-8019-private-browser.mjs');
+  const {commit, version} = request.before;
+  const actions = [];
+  let handleRequest;
+  const context = {
+    routeWebSocket: async (_pattern, handler) => handler({close: () => actions.push('socket closed')}),
+    route: async (_pattern, handler) => {handleRequest = handler;},
+    newPage: async () => ({
+      goto: async () => ({status: () => 200}),
+      url: () => 'https://alpha-v2-visual-fixture.invalid/admin/queue',
+      locator: () => ({waitFor: async () => {}}),
+      screenshot: async () => png(390)
+    }),
+    close: async () => actions.push('closed')
+  };
+  const capture = make8019PrivateBrowserCapture({
+    browser: {newContext: async () => context},
+    readDeployment: async () => ({
+      receipt: {state: 'verified', sha: commit, version},
+      readAsset: async path => {actions.push(path); return {type: 'text/html', body: Buffer.from('page')};},
+      verifyVersion: async () => actions.push('version checked')
+    })
+  });
+  assert.equal((await capture({viewport: 390, commit, version})).privateAccessVerified, true);
+  for (const url of [
+    'https://example.invalid/admin/queue',
+    'https://alpha-v2-visual-fixture.invalid/api/crm/other',
+    'https://alpha-v2-visual-fixture.invalid/admin/queue'
+  ]) {
+    await handleRequest({
+      request: () => ({method: () => 'GET', url: () => url}),
+      abort: async () => actions.push('blocked'),
+      fulfill: async () => actions.push('fulfilled')
+    });
+  }
+  assert.deepEqual(actions, ['socket closed', 'version checked', 'closed', 'blocked', 'blocked', '/admin/index.html', 'fulfilled']);
+});
