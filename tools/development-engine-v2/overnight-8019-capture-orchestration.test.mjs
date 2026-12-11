@@ -291,3 +291,29 @@ test('Supabase private storage preserves baseline metadata with create only uplo
   assert.deepEqual(Buffer.from(await saved.arrayBuffer()), bytes);
   await assert.rejects(bucket.get('another-client/receipt.json'), /path denied/);
 });
+
+test('runner storage session pins the project, bucket and dedicated authenticated user', async () => {
+  const {open8019StorageSession} = await import('./overnight-8019-storage-session.mjs');
+  const userId = request.before.version;
+  let bucket;
+  const client = {
+    auth: {signInWithPassword: async () => ({data: {user: {id: userId}, session: {access_token: 'fixture'}}})},
+    storage: {from: name => {
+      bucket = name;
+      return {upload: async () => {}, download: async () => ({error: {statusCode: '404'}})};
+    }}
+  };
+  const input = {
+    userId, email: 'runner@example.invalid', password: 'fixture', publishableKey: 'sb_publishable_fixture',
+    createClient: (url, _key, options) => {
+      assert.equal(url, 'https://zkmpjxqalntloinlaxmh.supabase.co');
+      assert.equal(options.auth.persistSession, false);
+      return client;
+    }
+  };
+  const storage = await open8019StorageSession(input);
+  assert.equal(bucket, 'alpha-v2-mike-evidence');
+  assert.equal(await storage.get('alpha-v2/private-evidence/8019/receipt.json'), null);
+  await assert.rejects(open8019StorageSession({...input, userId: request.after.version}), /authentication failed/);
+  await assert.rejects(open8019StorageSession({...input, publishableKey: 'sb_secret_fixture'}), /credentials unavailable/);
+});
