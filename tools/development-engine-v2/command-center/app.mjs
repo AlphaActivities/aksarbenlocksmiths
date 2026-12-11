@@ -75,7 +75,10 @@ function reportSections(batch,details){
  '<div class="report-facts"><div><span>Registered</span><strong>'+escapeHtml(reportDate(details?.startedAt))+'</strong></div><div><span>Completed</span><strong>'+escapeHtml(reportDate(details?.completedAt))+'</strong></div></div>'+
  '<div class="report-subheading">Verification and task evidence</div>'+(checks||'<p class="fine">No individual evidence recorded.</p>')+
  '<div class="report-subheading">Visual evidence gallery</div>'+
- (items.some(t=>t?.evidence?.visualEvidenceDigest)?'<p class="fine">Visual evidence receipt available. Open the linked GitHub run to inspect retained artifacts when present. Original before and after images are not stored in this app.</p>':'<p class="fine">No captured before and after images are registered for this assignment.</p>')+'</div>';
+ (items.some(t=>t?.evidence?.visualEvidenceDigest)?
+  '<p class="fine">Visual verification receipt is recorded, but no original before and after images are attached to this report.</p>'+
+  (batch.id==='0800'?'<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/48220789291">Open retained synthetic candidate artifact in GitHub</a></p>':'')
+  :'<p class="fine">No captured before and after images are registered for this assignment.</p>')+'</div>';
 }
 
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value))}catch{return 'Unknown'}};
