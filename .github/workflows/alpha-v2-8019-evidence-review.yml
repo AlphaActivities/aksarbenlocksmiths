@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
+      - tools/development-engine-v2/mike-candidate-browser-acceptance.mjs
       - tools/development-engine-v2/mike-evidence-runtime.mjs
       - tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
       - tools/development-engine-v2/mike-evidence-storage-diagnostic.mjs
@@ -79,3 +80,40 @@ jobs:
         env:
           PGPASSWORD: fixture
         run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/8019-verified-inbox.test.sql
+
+  verify-mike-candidates:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - assignment: '8019'
+            sha: d39a24009d420f00e1d9bc6b0715f4a326a32069
+          - assignment: '8020'
+            sha: 241564f990cfaf22e3fc618830895aa76114dc46
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: engineering
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          path: candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independently verify immutable Mike queue candidate in Chromium
+        working-directory: candidate
+        env:
+          ASSIGNMENT: ${{ matrix.assignment }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build:dev
+          cp ../engineering/tools/development-engine-v2/mike-candidate-browser-acceptance.mjs .candidate-browser-acceptance.mjs
+          node .candidate-browser-acceptance.mjs "$ASSIGNMENT"
