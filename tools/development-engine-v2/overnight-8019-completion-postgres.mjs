@@ -6,7 +6,9 @@ export function make8019PostgresCompletion({bucket, sql}) {
   }
   return async ({plan, after, receipt, visualEvidenceDigest}) => {
     if (plan?.assignmentId !== '8019' || receipt?.verified !== true ||
-        !/^[a-f0-9]{64}$/.test(visualEvidenceDigest ?? '')) {
+        !/^[a-f0-9]{64}$/.test(visualEvidenceDigest ?? '') ||
+        !/^[a-f0-9]{64}$/.test(plan.manifestDigest ?? '') ||
+        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(plan.lease ?? '')) {
       throw Error('Verified 8019 receipt required');
     }
     const key = 'alpha-v2/private-evidence/8019/receipt.json';
@@ -22,7 +24,7 @@ export function make8019PostgresCompletion({bucket, sql}) {
       throw Error('Stored 8019 receipt differs from verified workflow evidence');
     }
     const rows = await sql`select engine_v2.command_center_finish_8019(
-      ${visualEvidenceDigest}, ${key}
+      ${visualEvidenceDigest}, ${key}, ${plan.manifestDigest}, ${plan.lease}::uuid
     ) as completion`;
     return rows[0]?.completion;
   };

@@ -16,13 +16,15 @@ INSERT INTO engine_v2.command_center_owners VALUES
 DO $test$
 DECLARE
  digest text := repeat('a',64);
+ manifest text := repeat('c',64);
+ claim uuid := '00000000-0000-0000-0000-000000000003';
  key text := 'alpha-v2/private-evidence/8019/receipt.json';
 BEGIN
  IF has_table_privilege('anon','engine_v2.command_center_8019_completion','INSERT')
  OR has_table_privilege('authenticated','engine_v2.command_center_8019_completion','INSERT')
  OR has_function_privilege('authenticated','engine_v2.command_center_8019_completion_notice()','EXECUTE')
- OR has_function_privilege('authenticated','engine_v2.command_center_finish_8019(text,text)','EXECUTE')
- OR has_function_privilege('anon','engine_v2.command_center_finish_8019(text,text)','EXECUTE') THEN
+ OR has_function_privilege('authenticated','engine_v2.command_center_finish_8019(text,text,text,uuid)','EXECUTE')
+ OR has_function_privilege('anon','engine_v2.command_center_finish_8019(text,text,text,uuid)','EXECUTE') THEN
   RAISE EXCEPTION 'Application roles must not publish receipts';
  END IF;
  BEGIN
@@ -38,12 +40,29 @@ BEGIN
  IF EXISTS (SELECT FROM engine_v2.command_center_notifications) THEN
   RAISE EXCEPTION 'Rejected receipts must not notify owners';
  END IF;
- IF engine_v2.command_center_finish_8019(digest,key)->>'visualEvidenceDigest' <> digest
- OR engine_v2.command_center_finish_8019(digest,key)->>'status' <> 'verified' THEN
+ BEGIN
+  PERFORM engine_v2.command_center_finish_8019(digest,key,manifest,claim);
+  RAISE EXCEPTION 'Unregistered execution accepted';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> '8019 execution lease or manifest differs' THEN RAISE; END IF;
+ END;
+ INSERT INTO engine_v2.command_center_8019_execution VALUES ('8019',manifest,claim);
+ BEGIN
+  PERFORM engine_v2.command_center_finish_8019(digest,key,manifest,
+   '00000000-0000-0000-0000-000000000004');
+  RAISE EXCEPTION 'Stale execution accepted';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> '8019 execution lease or manifest differs' THEN RAISE; END IF;
+ END;
+ IF EXISTS (SELECT FROM engine_v2.command_center_notifications) THEN
+  RAISE EXCEPTION 'Rejected leases must not notify owners';
+ END IF;
+ IF engine_v2.command_center_finish_8019(digest,key,manifest,claim)->>'visualEvidenceDigest' <> digest
+ OR engine_v2.command_center_finish_8019(digest,key,manifest,claim)->>'status' <> 'verified' THEN
   RAISE EXCEPTION 'Expected original receipt on retry';
  END IF;
  BEGIN
-  PERFORM engine_v2.command_center_finish_8019(repeat('b',64),key);
+  PERFORM engine_v2.command_center_finish_8019(repeat('b',64),key,manifest,claim);
   RAISE EXCEPTION 'Unexpected conflicting receipt accepted';
  EXCEPTION WHEN raise_exception THEN
   IF SQLERRM <> 'Conflicting assignment 8019 receipt' THEN RAISE; END IF;

@@ -219,15 +219,17 @@ test('completion writer checks the retained receipt before writing to PostgreSQL
   let writes = 0;
   const complete = make8019PostgresCompletion({
     bucket: {get: async () => ({json: async () => saved})},
-    sql: async (_query, actualDigest, key) => {
+    sql: async (_query, actualDigest, key, manifest, lease) => {
       writes++;
       assert.equal(actualDigest, digest);
+      assert.equal(manifest, 'c'.repeat(64));
+      assert.equal(lease, request.before.version);
       assert.equal(key, 'alpha-v2/private-evidence/8019/receipt.json');
       return [{completion: {assignmentId: '8019', status: 'verified'}}];
     }
   });
   const input = {
-    plan: {...request, assignmentId: '8019'},
+    plan: {...request, assignmentId: '8019', manifestDigest: 'c'.repeat(64), lease: request.before.version},
     after: {...request.after, stagingRunId: request.stagingRunId},
     receipt: {verified: true}, visualEvidenceDigest: digest
   };

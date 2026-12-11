@@ -2,6 +2,14 @@ BEGIN;
 
 -- The private finisher will publish one receipt after evidence retention.
 -- Application roles get no direct access to this table.
+CREATE TABLE engine_v2.command_center_8019_execution (
+ assignment_id text PRIMARY KEY CHECK (assignment_id = '8019'),
+ manifest_digest text NOT NULL CHECK (manifest_digest ~ '^[a-f0-9]{64}$'),
+ lease uuid NOT NULL
+);
+ALTER TABLE engine_v2.command_center_8019_execution ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE engine_v2.command_center_8019_execution FROM PUBLIC, anon, authenticated;
+
 CREATE TABLE engine_v2.command_center_8019_completion (
  assignment_id text PRIMARY KEY CHECK (assignment_id = '8019'),
  visual_evidence_digest text NOT NULL CHECK (visual_evidence_digest ~ '^[a-f0-9]{64}$'),
@@ -34,13 +42,20 @@ FOR EACH ROW EXECUTE FUNCTION engine_v2.command_center_8019_completion_notice();
 
 -- Grant EXECUTE only when a dedicated finisher identity and verified
 -- registration-to-completion binding are available.
-CREATE FUNCTION engine_v2.command_center_finish_8019(digest text, object_key text)
+CREATE FUNCTION engine_v2.command_center_finish_8019(digest text, object_key text, expected_manifest text, expected_lease uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
 AS $finish$
 DECLARE
  saved engine_v2.command_center_8019_completion%ROWTYPE;
 BEGIN
+ PERFORM 1 FROM engine_v2.command_center_8019_execution
+ WHERE assignment_id = '8019' AND manifest_digest = expected_manifest AND lease = expected_lease
+ FOR UPDATE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION '8019 execution lease or manifest differs';
+ END IF;
+
  INSERT INTO engine_v2.command_center_8019_completion
   (assignment_id, visual_evidence_digest, receipt_key)
  VALUES ('8019', digest, object_key)
@@ -57,7 +72,7 @@ BEGIN
   'visualEvidenceDigest', saved.visual_evidence_digest, 'completedAt', saved.completed_at);
 END
 $finish$;
-REVOKE ALL ON FUNCTION engine_v2.command_center_finish_8019(text, text)
+REVOKE ALL ON FUNCTION engine_v2.command_center_finish_8019(text, text, text, uuid)
  FROM PUBLIC, anon, authenticated;
 
 COMMIT;
