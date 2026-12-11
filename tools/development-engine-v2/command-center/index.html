@@ -103,12 +103,18 @@
         <label>Client workspace<select id="draft-client" required><option value="mike">Mike, Aksarben Locksmiths</option><option value="missy">Missy, Real Estate CRM</option><option value="juan">Juan, Rodents Extermination</option><option value="darcy">Darcy, Pulse of Divinity</option></select></label>
         <label>Assignment title<input id="draft-title" required minlength="3" maxlength="120" placeholder="What should Alpha V2 improve?"></label>
         <label>Instructions<textarea id="draft-instructions" required minlength="10" maxlength="4000" rows="6" placeholder="Describe what to change and how you will verify the result."></textarea></label>
+        <label>Screenshot reference or evidence link <input id="draft-evidence-link" type="url" inputmode="url" maxlength="600" placeholder="https://github.com/... or private screenshot link" autocomplete="off"></label>
+        <p class="fine">Optional reference only. Screenshots are not uploaded or publicly shared by this form. Paste a link you already control, or describe the screenshot in the instructions.</p>
         <button id="draft-submit" type="submit" disabled>Save private assignment draft</button>
         <button id="draft-cancel-edit" type="button" class="secondary-button" hidden>Cancel editing</button>
         <span id="draft-feedback" role="status">Owner authorization required before you can save.</span>
       </form>
       <div class="section-heading section-gap"><div><span class="eyebrow">PRIVATE INBOX</span><h2>Saved drafts</h2></div><button type="button" id="draft-refresh" class="secondary-button" disabled>Refresh</button></div>
       <div id="draft-list" class="stack" aria-live="polite"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">OWNER APPROVALS</span><h2>Review and approval preparation</h2></div><span class="chip">No execution authority</span></div>
+      <p class="description">Choose a saved draft to record your review decision. Approval preparation is not an execution signature. Only the existing independently signed, protected execution process can launch an assignment.</p>
+      <div id="approval-list" class="stack" aria-live="polite"></div>
+      <span id="approval-feedback" role="status" class="fine">Owner authorization required.</span>
     </section>
     <section id="clients" data-panel hidden aria-label="Client workspaces">
       <div class="section-heading"><div><span class="eyebrow">CLIENT NETWORK</span><h2>All four client workspaces</h2></div></div>
