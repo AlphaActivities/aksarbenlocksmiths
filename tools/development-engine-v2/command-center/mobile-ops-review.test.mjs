@@ -40,6 +40,13 @@ test('owner approval reviews are inert and require explicit independent signing'
  assert.match(sql,/REVOKE ALL ON engine_v2\.command_center_approval_reviews FROM PUBLIC,anon,authenticated/);
  assert.doesNotMatch(sql,/UPDATE\s+engine_v2\.dynamic_tasks|GRANT EXECUTE ON FUNCTION engine_v2\.|INSERT INTO engine_v2\.approval_registry|sendNotification|http_post/i);
 });
+test('manual owner push test requires a registered device and explicit click',()=>{
+ assert.match(html,/id="test-notifications"[^>]*disabled/);
+ assert.match(app,/\$\('test-notifications'\)\.disabled=!registered/);
+ assert.match(app,/await sendDeviceTest\(\)/);
+ assert.match(app,/if\(button\.disabled\|\|!ownerAllowed\|\|!authState\(\)\.signedIn\)return/);
+ assert.match(html,/Provider acceptance is not proof/);
+});
 test('mobile PWA shell refreshes to latest reviewed assets',()=>{
  assert.match(sw,/static-v28/);
  assert.match(sw,/Never cache authenticated API responses/);
