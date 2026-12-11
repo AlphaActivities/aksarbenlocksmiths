@@ -9,7 +9,9 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
       [loadAuthorizedPlan, evidence, promote, complete].some(port => typeof port !== 'function')) {
     throw Error('Private 8019 workflow dependencies unavailable');
   }
-  const plan = await step.do(`${assignmentId} load independently authorized plan`, async () => {
+  const retryOptions = {retries: {limit: 2, delay: '10 seconds', backoff: 'exponential'}};
+  const promotionOptions = {retries: {limit: 0}};
+  const plan = await step.do(`${assignmentId} load independently authorized plan`, retryOptions, async () => {
     const authorized = await loadAuthorizedPlan(assignmentId);
     if (authorized?.assignmentId !== assignmentId || authorized.client !== 'mike' ||
         authorized.productionAllowed !== false || authorized.customerDataAccess !== false ||
@@ -20,7 +22,7 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
     await evidence.captureBefore(plan.before);
     return true;
   });
-  const after = await step.do(`${assignmentId} promote and verify private staging`, async () => {
+  const after = await step.do(`${assignmentId} promote and verify private staging`, promotionOptions, async () => {
     const result = await promote(plan);
     if (result?.verified !== true || result.candidateSha !== plan.candidateSha ||
         result.commit === plan.before.commit || result.version === plan.before.version ||
