@@ -65,6 +65,7 @@ jobs:
       - name: Validate 8019 review code without touching private runner
         run: |
           node --test tools/development-engine-v2/mike-evidence-private-access.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-runtime-providers.test.mjs
           node --test tools/development-engine-v2/mike-evidence-cloudflare-deployment.test.mjs
           node --test tools/development-engine-v2/mike-evidence-predecessor-storage.test.mjs
           node --test tools/development-engine-v2/mike-evidence-runtime-export.test.mjs
