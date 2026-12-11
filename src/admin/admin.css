@@ -228,7 +228,7 @@ dd {
   margin: 28px 0;
   border: 1px solid #374663;
   border-inline-start: 5px solid var(--queue-accent);
-  border-radius: 12px;
+  border-radius: 18px;
   background: #111c32;
 }
 .c1-queue-urgent {
@@ -740,7 +740,7 @@ body:has(.c1-shell) { isolation: isolate; background: #09111e; }
 .c1-shell p:empty { margin: 0; }
 .c1-shell .c1-card, .c1-queue-group, .c1-shell fieldset { background: var(--paper); border-color: var(--line); border-radius: 12px; box-shadow: 0 8px 24px #050a112b; }
 .c1-shell .c1-card { padding: clamp(.85rem,2vw,1.3rem); }
-.c1-queue-group { border-inline-start-color: var(--queue-accent); }
+.c1-queue-group { border-inline-start-color: var(--queue-accent); border-radius: 18px; }
 .c1-shell button:not(.c1-motion):not(.c1-menu-button), .c1-shell .c1-primary { background: #26364a; color: #fff4de; border-color: #9a845c91; }
 .c1-shell form button[type=submit], .c1-shell .c1-primary { background: #cfae73; color: #162235; }
 .c1-shell input,.c1-shell select,.c1-shell textarea { background-color: #101c2b; border-color: #617083; }
