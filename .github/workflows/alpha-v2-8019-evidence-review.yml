@@ -5,6 +5,7 @@ on:
       - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
       - tools/development-engine-v2/mike-candidate-browser-acceptance.mjs
       - tools/development-engine-v2/mike-evidence-github-promotion.mjs
+      - tools/development-engine-v2/mike-evidence-provider-factory*.mjs
       - tools/development-engine-v2/mike-evidence-service-assets*.mjs
       - tools/development-engine-v2/mike-evidence-github-providers*.mjs
       - tools/development-engine-v2/mike-evidence-installation*.mjs
@@ -59,6 +60,7 @@ jobs:
           node-version: '22'
       - name: Validate 8019 review code without touching private runner
         run: |
+          node --test tools/development-engine-v2/mike-evidence-provider-factory.test.mjs
           node --test tools/development-engine-v2/mike-evidence-service-assets.test.mjs
           node --test tools/development-engine-v2/mike-evidence-github-providers.test.mjs
           node --test tools/development-engine-v2/mike-evidence-installation.test.mjs
