@@ -1,0 +1,55 @@
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
+
+const sha = /^[a-f0-9]{40}$/;
+const digest = /^[a-f0-9]{64}$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const encoder = new TextEncoder();
+
+// The pinned public key and signer commit come from trusted configuration.
+// Signature covers the exact manifest bytes, including both eligible plans.
+export async function verifyMikeStandingPlan({manifestBytes, signature, publicKey, signerCommit,
+  readRevocations, registration, now = Date.now()}) {
+  if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 32768 ||
+      !(signature instanceof Uint8Array) || signature.length !== 64 ||
+      publicKey?.type !== 'public' || publicKey.algorithm?.name !== 'Ed25519' ||
+      !sha.test(signerCommit ?? '') || typeof readRevocations !== 'function') {
+    throw Error('Trusted standing grant inputs required');
+  }
+  const manifest = Uint8Array.from(manifestBytes);
+  if (!await crypto.subtle.verify('Ed25519', publicKey, signature, manifest)) {
+    throw Error('Mike standing grant signature invalid');
+  }
+  const grant = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(manifest));
+  if (grant.kind !== 'alpha-v2-mike-staging-evidence-v1' || grant.client !== 'mike' ||
+      grant.repository !== 'AlphaActivities/aksarbenlocksmiths' || grant.branch !== 'preview/cloudflare' ||
+      grant.productionAllowed !== false || grant.customerDataAccess !== false || grant.additionalSpendCents !== 0 ||
+      !uuid.test(grant.grantId ?? '') || !Number.isSafeInteger(grant.validFrom) ||
+      !Number.isSafeInteger(grant.expiresAt) || now < grant.validFrom || now >= grant.expiresAt ||
+      !Array.isArray(grant.plans) || grant.plans.length !== 2 ||
+      !['8019', '8020'].every(id => grant.plans.filter(plan => plan?.assignmentId === id).length === 1)) {
+    throw Error('Mike standing grant scope invalid');
+  }
+  const revocations = await readRevocations();
+  if (!Array.isArray(revocations) || revocations.some(id => typeof id !== 'string') ||
+      revocations.includes(grant.grantId)) throw Error('Mike standing grant revoked or revocations unavailable');
+
+  const {assignmentId, manifestDigest, lease} = registration ?? {};
+  assignmentEvidencePrefix(assignmentId);
+  if (!digest.test(manifestDigest ?? '') || !uuid.test(lease ?? '') ||
+      registration.signerCommit !== signerCommit) throw Error('Mike standing registration differs');
+  const plan = grant.plans.find(item => item.assignmentId === assignmentId);
+  const planBytes = encoder.encode(JSON.stringify([grant.grantId, plan]));
+  const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', planBytes)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  if (actual !== manifestDigest || !sha.test(plan.before?.commit ?? '') ||
+      !uuid.test(plan.before?.version ?? '') || !sha.test(plan.candidateSha ?? '') ||
+      !Number.isSafeInteger(plan.browserRunId) || plan.browserRunId < 1) {
+    throw Error('Mike standing plan does not match registration');
+  }
+  return Object.freeze({
+    assignmentId, manifestDigest, lease, client: 'mike', productionAllowed: false,
+    customerDataAccess: false, additionalSpendCents: 0, signerCommit,
+    before: Object.freeze({commit: plan.before.commit, version: plan.before.version}),
+    candidateSha: plan.candidateSha, browserRunId: plan.browserRunId
+  });
+}
