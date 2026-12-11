@@ -18,13 +18,16 @@ DECLARE
  digest text := repeat('a',64);
  manifest text := repeat('c',64);
  claim uuid := '00000000-0000-0000-0000-000000000003';
+ registration jsonb;
+ signer_commit text := repeat('d',40);
  key text := 'alpha-v2/private-evidence/8019/receipt.json';
 BEGIN
  IF has_table_privilege('anon','engine_v2.command_center_8019_completion','INSERT')
  OR has_table_privilege('authenticated','engine_v2.command_center_8019_completion','INSERT')
  OR has_function_privilege('authenticated','engine_v2.command_center_8019_completion_notice()','EXECUTE')
  OR has_function_privilege('authenticated','engine_v2.command_center_finish_8019(text,text,text,uuid)','EXECUTE')
- OR has_function_privilege('anon','engine_v2.command_center_finish_8019(text,text,text,uuid)','EXECUTE') THEN
+ OR has_function_privilege('anon','engine_v2.command_center_finish_8019(text,text,text,uuid)','EXECUTE')
+ OR has_function_privilege('authenticated','engine_v2.command_center_register_8019(text,text)','EXECUTE') THEN
   RAISE EXCEPTION 'Application roles must not publish receipts';
  END IF;
  BEGIN
@@ -46,7 +49,18 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN
   IF SQLERRM <> '8019 execution lease or manifest differs' THEN RAISE; END IF;
  END;
- INSERT INTO engine_v2.command_center_8019_execution VALUES ('8019',manifest,claim);
+ registration := engine_v2.command_center_register_8019(manifest,signer_commit);
+ claim := (registration->>'lease')::uuid;
+ IF registration->>'instanceId' <> 'alpha-v2-8019-' || manifest
+ OR registration IS DISTINCT FROM engine_v2.command_center_register_8019(manifest,signer_commit) THEN
+  RAISE EXCEPTION 'Repeat registration changed workflow identity';
+ END IF;
+ BEGIN
+  PERFORM engine_v2.command_center_register_8019(repeat('a',64),signer_commit);
+  RAISE EXCEPTION 'Conflicting registration accepted';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'Conflicting assignment 8019 registration' THEN RAISE; END IF;
+ END;
  BEGIN
   PERFORM engine_v2.command_center_finish_8019(digest,key,manifest,
    '00000000-0000-0000-0000-000000000004');

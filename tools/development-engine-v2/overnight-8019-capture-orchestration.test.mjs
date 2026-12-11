@@ -238,3 +238,28 @@ test('completion writer checks the retained receipt before writing to PostgreSQL
   assert.equal((await complete(input)).status, 'verified');
   assert.equal(writes, 1);
 });
+
+test('intake retries dispatch against the same registration without exposing the lease', async () => {
+  const {submit8019} = await import('./overnight-8019-intake.mjs');
+  const manifestDigest = 'c'.repeat(64);
+  const instanceId = 'alpha-v2-8019-' + manifestDigest;
+  const lease = request.before.version;
+  let dispatches = 0;
+  const input = {
+    request: {},
+    authorize: async () => ({
+      client: 'mike', assignmentId: '8019', manifestDigest, signerCommit: 'd'.repeat(40),
+      productionAllowed: false, customerDataAccess: false, additionalSpendCents: 0
+    }),
+    sql: async () => [{registration: {assignmentId: '8019', manifestDigest, instanceId, lease}}],
+    workflows: {createOrGet: async ({id, params}) => {
+      assert.equal(id, instanceId);
+      assert.equal(params.lease, lease);
+      if (++dispatches === 1) throw Error('dispatch interrupted');
+      return {id};
+    }}
+  };
+  await assert.rejects(submit8019(input), /dispatch interrupted/);
+  assert.deepEqual(await submit8019(input), {assignmentId: '8019', instanceId, status: 'submitted'});
+  await assert.rejects(submit8019({...input, authorize: async () => null, sql: assert.fail}), /authorization denied/);
+});

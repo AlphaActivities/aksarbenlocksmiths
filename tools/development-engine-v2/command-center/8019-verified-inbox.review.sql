@@ -5,7 +5,9 @@ BEGIN;
 CREATE TABLE engine_v2.command_center_8019_execution (
  assignment_id text PRIMARY KEY CHECK (assignment_id = '8019'),
  manifest_digest text NOT NULL CHECK (manifest_digest ~ '^[a-f0-9]{64}$'),
- lease uuid NOT NULL
+ lease uuid NOT NULL,
+ signer_commit text NOT NULL CHECK (signer_commit ~ '^[a-f0-9]{40}$'),
+ instance_id text NOT NULL UNIQUE
 );
 ALTER TABLE engine_v2.command_center_8019_execution ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE engine_v2.command_center_8019_execution FROM PUBLIC, anon, authenticated;
@@ -39,6 +41,33 @@ REVOKE ALL ON FUNCTION engine_v2.command_center_8019_completion_notice() FROM PU
 CREATE TRIGGER alpha_v2_8019_completion_notice
 AFTER INSERT ON engine_v2.command_center_8019_completion
 FOR EACH ROW EXECUTE FUNCTION engine_v2.command_center_8019_completion_notice();
+
+-- Only a dedicated private registrar may call this after validating the standing
+-- signature and its scope. A repeated submission must use the original lease.
+CREATE FUNCTION engine_v2.command_center_register_8019(expected_manifest text, verified_signer_commit text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $register$
+DECLARE
+ saved engine_v2.command_center_8019_execution%ROWTYPE;
+BEGIN
+ INSERT INTO engine_v2.command_center_8019_execution
+  (assignment_id, manifest_digest, lease, signer_commit, instance_id)
+ VALUES ('8019', expected_manifest, pg_catalog.gen_random_uuid(), verified_signer_commit,
+  'alpha-v2-8019-' || expected_manifest)
+ ON CONFLICT (assignment_id) DO NOTHING;
+ SELECT * INTO STRICT saved FROM engine_v2.command_center_8019_execution
+ WHERE assignment_id = '8019' FOR UPDATE;
+ IF saved.manifest_digest IS DISTINCT FROM expected_manifest
+ OR saved.signer_commit IS DISTINCT FROM verified_signer_commit THEN
+  RAISE EXCEPTION 'Conflicting assignment 8019 registration';
+ END IF;
+ RETURN pg_catalog.jsonb_build_object('assignmentId', saved.assignment_id,
+  'manifestDigest', saved.manifest_digest, 'lease', saved.lease, 'instanceId', saved.instance_id);
+END
+$register$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_register_8019(text,text)
+ FROM PUBLIC, anon, authenticated;
 
 -- Grant EXECUTE only when a dedicated finisher identity and verified
 -- registration-to-completion binding are available.
