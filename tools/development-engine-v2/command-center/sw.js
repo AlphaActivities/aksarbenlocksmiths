@@ -1,8 +1,12 @@
 // Static shell only. Never cache authenticated API responses, credentials or task data.
-const CACHE='alpha-v2-command-center-static-v30';
+const CACHE='alpha-v2-command-center-static-v31';
 const STATIC=['./','./index.html','./styles.css','./app.mjs','./model.mjs','./auth.mjs','./haptics.mjs','./notifications.mjs','./icon.svg','./manifest.webmanifest'];
-self.addEventListener('install',event=>event.waitUntil(Promise.all([self.skipWaiting(),caches.open(CACHE).then(cache=>cache.addAll(STATIC))])));
-self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('alpha-v2-command-center-static-')&&k!==CACHE).map(k=>caches.delete(k))))])));
+// iOS push needs an installed active worker. A failed offline-cache fetch must never abort worker installation.
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ try{const keys=await caches.keys();await Promise.allSettled(keys.filter(k=>k.startsWith('alpha-v2-command-center-static-')&&k!==CACHE).map(k=>caches.delete(k)));}catch{}
+})()));
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||request.destination===''&&new URL(request.url).pathname.includes('/api/'))return;
@@ -11,7 +15,7 @@ self.addEventListener('fetch',event=>{
  const file=target.pathname.slice(scope.pathname.length);
  if(file&&!['index.html','styles.css','app.mjs','model.mjs','auth.mjs','haptics.mjs','notifications.mjs','icon.svg','manifest.webmanifest'].includes(file))return;
  event.respondWith(fetch(request).then(response=>{
-  if(response.ok&&response.type==='basic'){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}
+  if(response.ok&&response.type==='basic'){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)).catch(()=>{}));}
   return response;
  }).catch(()=>caches.match(request)));
 });
