@@ -19,3 +19,5 @@ test('malformed lease fails before port access', async()=>{
 test('production authorization is rejected before storage access', async()=>{
   await assert.rejects(runRegisteredMikeEvidence({event,env,ports:{loadAuthorizedPlan:async()=>({...event.payload,client:'mike',productionAllowed:true,customerDataAccess:false,additionalSpendCents:0})}}), /plan does not match/);
 });
+
+import './mike-evidence-hyperdrive.test.mjs';
