@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 // The pinned public key and signer commit come from trusted configuration.
 // Signature covers the exact manifest bytes, including both eligible plans.
 export async function verifyMikeStandingPlan({manifestBytes, signature, publicKey, signerCommit,
-  readRevocations, registration, now = Date.now()}) {
+  readRevocations, readVerifiedPredecessor, registration, now = Date.now()}) {
   if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 32768 ||
       !(signature instanceof Uint8Array) || signature.length !== 64 ||
       publicKey?.type !== 'public' || publicKey.algorithm?.name !== 'Ed25519' ||
@@ -42,14 +42,28 @@ export async function verifyMikeStandingPlan({manifestBytes, signature, publicKe
   const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', planBytes)),
     byte => byte.toString(16).padStart(2, '0')).join('');
   if (actual !== manifestDigest || !sha.test(plan.before?.commit ?? '') ||
-      !uuid.test(plan.before?.version ?? '') || !sha.test(plan.candidateSha ?? '') ||
-      !Number.isSafeInteger(plan.browserRunId) || plan.browserRunId < 1) {
+      !sha.test(plan.candidateSha ?? '') || !Number.isSafeInteger(plan.browserRunId) || plan.browserRunId < 1) {
     throw Error('Mike standing plan does not match registration');
   }
+  let before = plan.before;
+  if (assignmentId === '8020') {
+    if (before.predecessorAssignmentId !== '8019' || Object.hasOwn(before, 'version') ||
+        typeof readVerifiedPredecessor !== 'function') {
+      throw Error('8020 requires a verified 8019 predecessor');
+    }
+    const predecessor = await readVerifiedPredecessor({
+      assignmentId: '8019', signerCommit, expectedCommit: before.commit
+    });
+    if (predecessor?.verified !== true || predecessor.assignmentId !== '8019' ||
+        predecessor.signerCommit !== signerCommit || predecessor.commit !== before.commit ||
+        !uuid.test(predecessor.version ?? '')) throw Error('8020 predecessor receipt differs from signed plan');
+    before = {commit: before.commit, version: predecessor.version};
+  }
+  if (!uuid.test(before.version ?? '')) throw Error('Mike staging baseline version invalid');
   return Object.freeze({
     assignmentId, manifestDigest, lease, client: 'mike', productionAllowed: false,
     customerDataAccess: false, additionalSpendCents: 0, signerCommit,
-    before: Object.freeze({commit: plan.before.commit, version: plan.before.version}),
+    before: Object.freeze({commit: before.commit, version: before.version}),
     candidateSha: plan.candidateSha, browserRunId: plan.browserRunId
   });
 }

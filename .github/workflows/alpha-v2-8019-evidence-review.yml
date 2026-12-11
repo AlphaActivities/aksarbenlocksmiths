@@ -26,6 +26,8 @@ on:
       - tools/development-engine-v2/command-center/mike-evidence-runtime.review.sql
       - tools/development-engine-v2/command-center/mike-evidence-registration-read.review.sql
       - tools/development-engine-v2/mike-evidence-signer-provider.mjs
+      - tools/development-engine-v2/mike-evidence-predecessor.mjs
+      - tools/development-engine-v2/command-center/mike-evidence-predecessor.review.sql
       - tools/development-engine-v2/mike-evidence-standing-plan*.mjs
       - tools/development-engine-v2/command-center/assignment-8019-proposal.review.json
       - .github/workflows/alpha-v2-8019-evidence-review.yml

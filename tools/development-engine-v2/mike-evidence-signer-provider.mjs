@@ -11,7 +11,7 @@ function decode(value, maxLength) {
   return Uint8Array.from(atob(value), char => char.charCodeAt(0));
 }
 
-export function makeMikeSignedPlanLoader({signerCommit, registerSql, fetcher = fetch}) {
+export function makeMikeSignedPlanLoader({signerCommit, registerSql, readVerifiedPredecessor, fetcher = fetch}) {
   if (!hashPattern.test(signerCommit ?? '') || typeof registerSql !== 'function') {
     throw Error('Private registered signer configuration unavailable');
   }
@@ -41,7 +41,7 @@ export function makeMikeSignedPlanLoader({signerCommit, registerSql, fetcher = f
     const publicKey = await crypto.subtle.importKey('spki', spki, 'Ed25519', false, ['verify']);
     return verifyMikeStandingPlan({
       manifestBytes: decode(artifact.manifest, 44000), signature: decode(artifact.signature, 88),
-      publicKey, signerCommit, registration,
+      publicKey, signerCommit, registration, readVerifiedPredecessor,
       readRevocations: async () => {
         const ledger = await read('/main/policies/revocations.json');
         if (ledger.version !== 1) throw Error('Independent revocation ledger version invalid');

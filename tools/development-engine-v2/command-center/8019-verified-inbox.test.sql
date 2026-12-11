@@ -138,3 +138,16 @@ BEGIN
  END IF;
 END
 $readtest$;
+
+\ir mike-evidence-predecessor.review.sql
+DO $predecessor$
+BEGIN
+ IF engine_v2.command_center_read_mike_8019_predecessor(repeat('d',40))->>'receiptKey'
+  IS DISTINCT FROM 'alpha-v2/private-evidence/8019/receipt.json'
+ OR engine_v2.command_center_read_mike_8019_predecessor(repeat('e',40)) IS NOT NULL
+ OR has_function_privilege('authenticated','engine_v2.command_center_read_mike_8019_predecessor(text)','EXECUTE')
+ OR NOT has_function_privilege('alpha_v2_mike_evidence_registrar','engine_v2.command_center_read_mike_8019_predecessor(text)','EXECUTE') THEN
+  RAISE EXCEPTION 'Mike predecessor receipt or permissions differ';
+ END IF;
+END
+$predecessor$;
