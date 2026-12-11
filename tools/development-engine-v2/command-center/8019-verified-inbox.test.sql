@@ -87,3 +87,37 @@ BEGIN
  END IF;
 END
 $test$;
+
+\ir mike-evidence-runtime.review.sql
+
+DO $test$
+DECLARE
+ manifest text := repeat('c',64);
+ signer text := repeat('d',40);
+ digest text := repeat('a',64);
+ first_run jsonb;
+ second_run jsonb;
+BEGIN
+ first_run := engine_v2.command_center_register_mike_evidence('8019',manifest,signer);
+ second_run := engine_v2.command_center_register_mike_evidence('8020',manifest,signer);
+ IF first_run->>'instanceId' = second_run->>'instanceId'
+ OR second_run IS DISTINCT FROM engine_v2.command_center_register_mike_evidence('8020',manifest,signer)
+ OR has_function_privilege('authenticated','engine_v2.command_center_register_mike_evidence(text,text,text)','EXECUTE')
+ OR has_function_privilege('anon','engine_v2.command_center_finish_mike_evidence(text,text,text,text,uuid)','EXECUTE') THEN
+  RAISE EXCEPTION 'Unexpected shared registration or application access';
+ END IF;
+ BEGIN
+  PERFORM engine_v2.command_center_finish_mike_evidence('8020',digest,
+   'alpha-v2/private-evidence/8020/receipt.json',manifest,(first_run->>'lease')::uuid);
+  RAISE EXCEPTION 'Cross-assignment lease accepted';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'Mike execution lease or manifest differs' THEN RAISE; END IF;
+ END;
+ PERFORM engine_v2.command_center_finish_mike_evidence('8020',digest,
+  'alpha-v2/private-evidence/8020/receipt.json',manifest,(second_run->>'lease')::uuid);
+ IF (SELECT count(*) FROM engine_v2.command_center_8019_completion) <> 2
+ OR (SELECT count(*) FROM engine_v2.command_center_notifications WHERE event_key='alpha:8020:verified') <> 2 THEN
+  RAISE EXCEPTION 'Expected separate receipts and one 8020 notice per owner';
+ END IF;
+END
+$test$;
