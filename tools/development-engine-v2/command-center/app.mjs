@@ -40,6 +40,8 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
  $('test-notifications').disabled=true;
+ $('confirm-push-observed').disabled=true;
+ $('push-test-status').textContent='Owner authorization required.';
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
  closeOwnerMenu();
  $('draft-feedback').textContent='Owner authorization required before you can save.';
@@ -320,6 +322,7 @@ async function refresh(animate=false){
   if((animate||initialReveal)&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
+  void loadPushVerification();
   await loadDrafts();
   await loadApprovalReviews();
  }catch{
@@ -400,6 +403,29 @@ async function loadNotificationCenter(){
   if(epoch!==authEpoch)return;
   $('notifications-list').textContent='Unable to retrieve private notifications.';
  }
+}
+async function loadPushVerification(){
+ if(!ownerAllowed||!authState().signedIn)return;
+ const field=$('push-test-status'),confirm=$('confirm-push-observed');
+ if(!field||!confirm)return;
+ const epoch=authEpoch;
+ try{
+  const result=await ownerAuthorizedRpc('alpha_v2_command_center_push_status');
+  if(epoch!==authEpoch||!ownerAllowed)return;
+  if(result?.version!==1||!Number.isSafeInteger(result.registeredDevices)||result.registeredDevices<0)throw Error('Invalid private push status');
+  const test=result.lastTestAt?Date.parse(result.lastTestAt):NaN;
+  const provider=result.lastProviderAcceptedAt?Date.parse(result.lastProviderAcceptedAt):NaN;
+  const observed=result.lastOwnerObservedAt?Date.parse(result.lastOwnerObservedAt):NaN;
+  const hasRecentTest=Number.isFinite(test)&&Date.now()-test<3600000&&Date.now()>=test;
+  const accepted=hasRecentTest&&Number.isFinite(provider)&&provider>=test;
+  const confirmed=accepted&&Number.isFinite(observed)&&observed>=test;
+  confirm.disabled=!accepted||confirmed;
+  field.textContent=confirmed?'Owner observed the iPhone notification on '+dateTime(result.lastOwnerObservedAt)+'.':
+   accepted?'Push provider accepted a recent test. Confirm only if iOS actually displayed it.':
+   hasRecentTest?'A recent push test was requested but provider acceptance is not recorded.':
+   result.registeredDevices?'Device registered. No recent accepted test or iPhone observation recorded.':
+   'No owner push device is registered.';
+ }catch{if(epoch===authEpoch){confirm.disabled=true;field.textContent='Private push verification status unavailable.'}}
 }
 async function loadEngineeringDiagnostics(){
  if(!ownerAllowed)return;
@@ -591,12 +617,26 @@ export function bootstrap(){
   finally{button.disabled=false}
  };
  $('enable-notifications').addEventListener('click',registerPushDevice);
+ $('confirm-push-observed').addEventListener('click',async()=>{
+  const button=$('confirm-push-observed');
+  if(button.disabled||!ownerAllowed||!authState().signedIn)return;
+  button.disabled=true;
+  $('push-test-status').textContent='Recording your iPhone observation...';
+  try{
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.getSubscription();
+   if(!subscription?.endpoint)throw Error('This device has no push subscription.');
+   const result=await ownerAuthorizedRpc('alpha_v2_command_center_confirm_push_observed',{p_endpoint:subscription.endpoint});
+   if(result?.confirmed!==true||result?.method!=='owner_manual_observation')throw Error('Owner observation could not be verified.');
+   await loadPushVerification();
+  }catch(error){$('push-test-status').textContent=error.message;}
+ });
  $('test-notifications').addEventListener('click',async()=>{
   const button=$('test-notifications');
   if(button.disabled||!ownerAllowed||!authState().signedIn)return;
   button.disabled=true;
   $('push-feedback').textContent='Requesting private test notification...';
-  try{$('push-feedback').textContent=await sendDeviceTest();}
+  try{$('push-feedback').textContent=await sendDeviceTest();await loadPushVerification();}
   catch(error){$('push-feedback').textContent=error.message;}
   finally{button.disabled=!ownerAllowed;}
  });
