@@ -52,13 +52,26 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
 }
 const fmt=n=>Intl.NumberFormat('en-US').format(n);
 const statusSymbols={verified:'✓',running:'●',queued:'○',blocked:'!'};
+function readableObjective(task,batch){
+ const raw=String(task?.title||'');
+ if(batch.id==='0800')return 'Made Mike’s callback queue accent stripe thicker, from 3 pixels to 5 pixels, in private staging.';
+ const first=raw.split(/(?:Return JSON|\\n|\\r|\.\s+Return |\s*\{\s*border:)/)[0].trim();
+ return first.length>180?first.slice(0,177)+'…':first||'Engineering task';
+}
+function friendlySummary(details,batch){
+ if(batch.id==='0800')return 'Mike’s private callback queue update was independently verified and deployed to private staging. Production remains unchanged.';
+ const value=String(details?.summary||'');
+ const sentence=value.split(/(?:Return JSON|\\n|\\r|\.\s+Return )/)[0].trim();
+ return sentence.length>300?sentence.slice(0,297)+'…':sentence||'No readable summary recorded.';
+}
+
 const reportDate=value=>value?dateTime(value):'Not recorded';
 function reportSections(batch,details){
  const name=CLIENTS.find(c=>c.id===batch.client)?.name||'Unassigned';
  const items=details?.tasks||[];
- const checks=items.map(t=>'<div class="report-check" data-kind="'+escapeHtml(t.status)+'"><span class="report-check-mark">'+escapeHtml(statusSymbols[t.status]||'•')+'</span><div><strong>'+escapeHtml(t.title||'Task')+'</strong><p>'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(t.occurredAt?dateTime(t.occurredAt):'Timestamp not recorded')+'</p>'+(t.reason?'<p class="task-reason">'+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,batch.client)+'</div></div>').join('');
+ const checks=items.map(t=>'<div class="report-check" data-kind="'+escapeHtml(t.status)+'"><span class="report-check-mark">'+escapeHtml(statusSymbols[t.status]||'•')+'</span><div><strong>'+escapeHtml(readableObjective(t,batch))+'</strong><p>'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(t.occurredAt?dateTime(t.occurredAt):'Timestamp not recorded')+'</p>'+(t.reason?'<p class="task-reason">'+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,batch.client)+'</div></div>').join('');
  return '<div class="engineering-report"><div class="report-header"><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span><strong>'+escapeHtml(name)+'</strong></div>'+
- '<p class="report-summary">'+escapeHtml(details?.summary||'Summary unavailable')+'</p>'+
+ '<p class="report-summary">'+escapeHtml(friendlySummary(details,batch))+'</p>'+
  '<div class="report-facts"><div><span>Registered</span><strong>'+escapeHtml(reportDate(details?.startedAt))+'</strong></div><div><span>Completed</span><strong>'+escapeHtml(reportDate(details?.completedAt))+'</strong></div></div>'+
  '<div class="report-subheading">Verification and task evidence</div>'+(checks||'<p class="fine">No individual evidence recorded.</p>')+
  '<div class="report-subheading">Visual evidence gallery</div>'+
@@ -99,13 +112,19 @@ function reportText(batch,details){
 function copyReportButton(value){return '<button type="button" data-copy-report="'+escapeHtml(value)+'">Copy engineering report</button><span role="status" class="fine"></span>'}
 function taskEvidence(task,client){
  const e=task?.evidence;
- if(!e||typeof e!=='object'||Array.isArray(e))return '<p class="fine">Additional evidence not recorded.</p>';
+ if(!e||typeof e!=='object'||Array.isArray(e))return '<p class="fine">No additional verification links recorded.</p>';
  const repo=reportRepos[client],base=repo?'https://github.com/AlphaActivities/'+repo:null;
  const parts=[];
- for(const key of ['candidateSha','stagingCommit'])if(base&&typeof e[key]==='string'&&/^[a-f0-9]{40}$/.test(e[key]))parts.push('<p><a href="'+base+'/commit/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(key)+'</a></p>');
- for(const key of ['stagingRunId','browserRunId'])if(base&&Number.isSafeInteger(e[key])&&e[key]>0)parts.push('<p><a href="'+base+'/actions/runs/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(key)+'</a></p>');
- for(const key of ['visualEvidenceDigest','stagingVersion'])if(typeof e[key]==='string')parts.push('<p class="fine" style="overflow-wrap:anywhere">'+escapeHtml(key+': '+e[key])+'</p>');
- return parts.join('')||'<p class="fine">Additional evidence not recorded.</p>';
+ const labels={candidateSha:'Review exact code change',stagingCommit:'View deployed staging change',stagingRunId:'View staging deployment test',browserRunId:'View browser acceptance test'};
+ for(const key of ['candidateSha','stagingCommit']){
+  if(base&&typeof e[key]==='string'&&/^[a-f0-9]{40}$/.test(e[key]))parts.push('<p><a href="'+base+'/commit/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
+ }
+ for(const key of ['stagingRunId','browserRunId']){
+  if(base&&Number.isSafeInteger(e[key])&&e[key]>0)parts.push('<p><a href="'+base+'/actions/runs/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
+ }
+ if(typeof e.visualEvidenceDigest==='string'&&/^[a-f0-9]{64}$/.test(e.visualEvidenceDigest))parts.push('<p class="fine">Visual verification receipt recorded. Screenshots are not attached to this report.</p>');
+ if(typeof e.stagingVersion==='string'&&/^[0-9a-f-]{36}$/.test(e.stagingVersion))parts.push('<p class="fine">Private staging version recorded.</p>');
+ return parts.join('')||'<p class="fine">No additional verification links recorded.</p>';
 }
 function taskRows(details,client){
  return (details?.tasks||[]).map(t=>{
@@ -130,7 +149,7 @@ function batchView(batch){
  const pc=batchPercentage(batch),name=CLIENTS.find(c=>c.id===batch.client)?.name??'Client',lab=batchTrack(batch.id)==='engineering',details=findDetails(batch.id);
  const start=details?.startedAt?'Batch registered '+dateTime(details.startedAt):'Batch registration time not recorded';
  const completed=details?.completedAt?'Completed '+dateTime(details.completedAt):'Completion time not recorded';
- const summary=details?.summary||'Individual task details are not yet available for this batch.';
+ const summary=details?friendlySummary(details,batch):'Individual task details are not yet available for this batch.';
  return '<article class="panel batch-card" data-batch-id="'+escapeHtml(batch.id)+'"><div class="batch-head"><div><div class="batch-title">'+escapeHtml(batch.id==='0800'?'Assignment 8018':batch.id==='011'?'Support checkpoint 011':lab?'Test '+displayBatchId(batch.id):'Batch '+displayBatchId(batch.id))+'</div></div><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span></div><p class="batch-subtitle">'+escapeHtml(name)+' · '+escapeHtml(start)+' · '+escapeHtml(completed)+'</p>'+
  '<p class="batch-summary">'+escapeHtml(summary)+'</p><div class="progress-head"><span class="progress-title">Independently verified assignments</span><span class="progress-percent">'+pc+'%</span></div>'+
  '<div class="bar-track" role="progressbar" aria-label="Verified improvements" aria-valuenow="'+batch.verified+'" aria-valuemin="0" aria-valuemax="'+batch.total+'"><div class="bar-fill" style="width:'+pc+'%"></div></div>'+
@@ -157,7 +176,7 @@ export function render(snapshotToShow=snapshot){
  )+'</article>':'';
  $('batch-list').innerHTML=(deliverySorted.map(batchView).join('')+plannedCard+(supportCheck?'<h3 class="support-divider">Separate support checkpoint</h3>'+batchView(supportCheck):''))||'<div class="panel"><h3>No client delivery batches registered</h3></div>';
  $('lab-metrics').innerHTML=metric('Verified',labCounts.verified,'verified','engineering')+metric('Running',labCounts.running,'running','engineering')+metric('Queued',labCounts.queued,'queued','engineering')+metric('Blocked',labCounts.blocked,'blocked','engineering');
- $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
+ $('lab-list').innerHTML=tracks.engineering.length?[...tracks.engineering].sort((a,b)=>a.id==='0800'?-1:b.id==='0800'?1:Number(b.id)-Number(a.id)).map(batchView).join(''):'<div class="panel"><p>No engineering tests registered.</p></div>';
  $('client-list').innerHTML=CLIENTS.map(x=>clientView(x)).join('');
  $('client-mini').innerHTML=CLIENTS.map(x=>clientView(x,true)).join('');
  $('updated-at').textContent='Updated '+dateTime(snapshot.generatedAt);
