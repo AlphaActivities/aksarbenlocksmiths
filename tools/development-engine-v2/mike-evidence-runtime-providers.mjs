@@ -1,3 +1,4 @@
+import {matchesMikeEvidenceScope} from './mike-evidence-scope.mjs';
 import {makeMikeActiveWorker} from './mike-evidence-cloudflare-deployment.mjs';
 import {makeMikePrivateAccess} from './mike-evidence-private-access.mjs';
 import {makeMikePredecessorStorage} from './mike-evidence-predecessor-storage.mjs';
@@ -22,6 +23,6 @@ export function makeMikeRuntimeProviders({postgres, createClient, openBrowser, a
         }});
       } catch (error) {await session.close(); throw error;}
     }};
-    return {postgres, createClient, browser, authorizeEvidence, acceptedEngineeringSha, signerCommit, reviewed, fetcher, readActiveWorker, checkPrivateAccess, predecessorStorage};
+    return {postgres, createClient, browser, authorizeEvidence: async (plan, scope) => matchesMikeEvidenceScope(plan, scope) && (await authorizeEvidence(plan, scope)) === true, acceptedEngineeringSha, signerCommit, reviewed, fetcher, readActiveWorker, checkPrivateAccess, predecessorStorage};
   };
 }
