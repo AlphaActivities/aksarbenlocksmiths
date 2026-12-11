@@ -1,0 +1,36 @@
+name: Mike private deployment preflight
+on:
+  push:
+    branches: [review/alpha-v2-mike-reconciled-runtime]
+    paths: [.github/workflows/alpha-v2-mike-deployment-preflight.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha-v2-v4-private-review-only
+          run-id: 48751388205
+          github-token: ${{ github.token }}
+          path: bundle
+      - name: Verify immutable review artifact
+        run: |
+          set -eu
+          cd bundle
+          echo "66aa57946271ffd31e8d9c744d4d9f09ed9ca0077db2c9ddabc8a3d07625e123  alpha-v2-v4-private.mjs" | sha256sum -c -
+          node --check alpha-v2-v4-private.mjs
+      - name: Read-only private executor access check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -eu
+          test -n "$CF_TOKEN" || { echo "Repository token unavailable"; exit 1; }
+          test "$CF_ACCOUNT" = ea4a4dad50a39fabf0db657c6788f924 || { echo "Account missing or mismatched"; exit 1; }
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/alpha-v2-trusted-runner/settings")
+          echo "Private executor settings HTTP $code"
+          test "$code" = 200
