@@ -184,7 +184,11 @@ test('durable workflow resumes evidence after promotion without repeating prior 
     return {receipt: {verified: true}, visualEvidenceDigest: digest};
   }, {captureBefore: async () => calls.push('before')});
   const ports = {
-    step: {do: async (name, action) => {
+    step: {do: async (name, options, callback) => {
+      const action = typeof options === 'function' ? options : callback;
+      assert.equal(typeof action, 'function');
+      if (name.includes('load independently authorized plan')) assert.equal(options.retries.limit, 2);
+      if (name.includes('promote and verify private staging')) assert.equal(options.retries.limit, 0);
       if (!completed.has(name)) completed.set(name, await action());
       return completed.get(name);
     }},
