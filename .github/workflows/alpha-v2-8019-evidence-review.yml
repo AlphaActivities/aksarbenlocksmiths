@@ -4,6 +4,7 @@ on:
     paths:
       - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
       - tools/development-engine-v2/mike-candidate-browser-acceptance.mjs
+      - tools/development-engine-v2/mike-evidence-github-promotion.mjs
       - tools/development-engine-v2/mike-evidence-runtime.mjs
       - tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
       - tools/development-engine-v2/mike-evidence-storage-diagnostic.mjs
