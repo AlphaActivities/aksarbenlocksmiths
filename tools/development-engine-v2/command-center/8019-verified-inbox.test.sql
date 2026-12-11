@@ -20,7 +20,9 @@ DECLARE
 BEGIN
  IF has_table_privilege('anon','engine_v2.command_center_8019_completion','INSERT')
  OR has_table_privilege('authenticated','engine_v2.command_center_8019_completion','INSERT')
- OR has_function_privilege('authenticated','engine_v2.command_center_8019_completion_notice()','EXECUTE') THEN
+ OR has_function_privilege('authenticated','engine_v2.command_center_8019_completion_notice()','EXECUTE')
+ OR has_function_privilege('authenticated','engine_v2.command_center_finish_8019(text,text)','EXECUTE')
+ OR has_function_privilege('anon','engine_v2.command_center_finish_8019(text,text)','EXECUTE') THEN
   RAISE EXCEPTION 'Application roles must not publish receipts';
  END IF;
  BEGIN
@@ -36,9 +38,16 @@ BEGIN
  IF EXISTS (SELECT FROM engine_v2.command_center_notifications) THEN
   RAISE EXCEPTION 'Rejected receipts must not notify owners';
  END IF;
- INSERT INTO engine_v2.command_center_8019_completion VALUES ('8019',digest,key);
- INSERT INTO engine_v2.command_center_8019_completion VALUES ('8019',digest,key)
- ON CONFLICT (assignment_id) DO NOTHING;
+ IF engine_v2.command_center_finish_8019(digest,key)->>'visualEvidenceDigest' <> digest
+ OR engine_v2.command_center_finish_8019(digest,key)->>'status' <> 'verified' THEN
+  RAISE EXCEPTION 'Expected original receipt on retry';
+ END IF;
+ BEGIN
+  PERFORM engine_v2.command_center_finish_8019(repeat('b',64),key);
+  RAISE EXCEPTION 'Unexpected conflicting receipt accepted';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM <> 'Conflicting assignment 8019 receipt' THEN RAISE; END IF;
+ END;
  IF (SELECT count(*) FROM engine_v2.command_center_notifications
      WHERE event_key='alpha:8019:verified') <> 2 THEN
   RAISE EXCEPTION 'Expected exactly one completion notice per owner';

@@ -32,4 +32,32 @@ CREATE TRIGGER alpha_v2_8019_completion_notice
 AFTER INSERT ON engine_v2.command_center_8019_completion
 FOR EACH ROW EXECUTE FUNCTION engine_v2.command_center_8019_completion_notice();
 
+-- Grant EXECUTE only when a dedicated finisher identity and verified
+-- registration-to-completion binding are available.
+CREATE FUNCTION engine_v2.command_center_finish_8019(digest text, object_key text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $finish$
+DECLARE
+ saved engine_v2.command_center_8019_completion%ROWTYPE;
+BEGIN
+ INSERT INTO engine_v2.command_center_8019_completion
+  (assignment_id, visual_evidence_digest, receipt_key)
+ VALUES ('8019', digest, object_key)
+ ON CONFLICT (assignment_id) DO NOTHING;
+
+ SELECT * INTO STRICT saved
+ FROM engine_v2.command_center_8019_completion WHERE assignment_id = '8019';
+ IF saved.visual_evidence_digest IS DISTINCT FROM digest
+ OR saved.receipt_key IS DISTINCT FROM object_key THEN
+  RAISE EXCEPTION 'Conflicting assignment 8019 receipt';
+ END IF;
+ RETURN pg_catalog.jsonb_build_object(
+  'assignmentId', saved.assignment_id, 'status', 'verified',
+  'visualEvidenceDigest', saved.visual_evidence_digest, 'completedAt', saved.completed_at);
+END
+$finish$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_finish_8019(text, text)
+ FROM PUBLIC, anon, authenticated;
+
 COMMIT;

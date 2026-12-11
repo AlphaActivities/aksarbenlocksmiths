@@ -207,3 +207,32 @@ test('durable workflow resumes evidence after promotion without repeating prior 
   assert.equal((await run8019Workflow(ports)).status, 'verified');
   assert.deepEqual(calls, ['before', 'promote', 'evidence', 'evidence', 'complete']);
 });
+
+test('completion writer checks the retained receipt before writing to PostgreSQL', async () => {
+  const {make8019PostgresCompletion} = await import('./overnight-8019-completion-postgres.mjs');
+  const digest = 'a'.repeat(64);
+  const saved = {
+    assignmentId: '8019', verified: true, visualEvidenceDigest: digest,
+    before: request.before, after: request.after, candidateSha: request.candidateSha,
+    browserRunId: request.browserRunId, stagingRunId: request.stagingRunId, captures: Array(6)
+  };
+  let writes = 0;
+  const complete = make8019PostgresCompletion({
+    bucket: {get: async () => ({json: async () => saved})},
+    sql: async (_query, actualDigest, key) => {
+      writes++;
+      assert.equal(actualDigest, digest);
+      assert.equal(key, 'alpha-v2/private-evidence/8019/receipt.json');
+      return [{completion: {assignmentId: '8019', status: 'verified'}}];
+    }
+  });
+  const input = {
+    plan: {...request, assignmentId: '8019'},
+    after: {...request.after, stagingRunId: request.stagingRunId},
+    receipt: {verified: true}, visualEvidenceDigest: digest
+  };
+  await assert.rejects(complete({...input, after: request.before}), /differs/);
+  assert.equal(writes, 0);
+  assert.equal((await complete(input)).status, 'verified');
+  assert.equal(writes, 1);
+});

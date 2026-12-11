@@ -9,6 +9,7 @@ on:
       - tools/development-engine-v2/overnight-8019-private-retention.mjs
       - tools/development-engine-v2/overnight-8019-private-runner.mjs
       - tools/development-engine-v2/overnight-8019-workflow.mjs
+      - tools/development-engine-v2/overnight-8019-completion-postgres.mjs
       - tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
       - tools/development-engine-v2/command-center/8019-verified-inbox*.sql
       - tools/development-engine-v2/command-center/assignment-8019-proposal.review.json
