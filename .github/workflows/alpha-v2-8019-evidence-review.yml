@@ -4,6 +4,8 @@ on:
     paths:
       - tools/development-engine-v2/overnight-8019-evidence-capture.mjs
       - tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
+      - tools/development-engine-v2/overnight-8019-capture-orchestration.mjs
+      - tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
       - tools/development-engine-v2/command-center/assignment-8019-proposal.review.json
       - .github/workflows/alpha-v2-8019-evidence-review.yml
 permissions:
@@ -24,5 +26,5 @@ jobs:
         run: |
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
-          node --test tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
+          node --test tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
           node --input-type=module -e "import fs from 'node:fs'; const a=JSON.parse(fs.readFileSync('tools/development-engine-v2/command-center/assignment-8019-proposal.review.json')); if(a.assignmentId!=='8019'||a.launchAllowed!==false||a.signature!==null||a.grantId!==null||a.constraints.additionalSpendCents!==0||a.constraints.productionDeployment!==false)process.exit(1)"

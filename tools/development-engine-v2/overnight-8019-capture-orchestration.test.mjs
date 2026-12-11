@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {capture8019PrivateEvidence} from './overnight-8019-capture-orchestration.mjs';
+
+const revision = digit => ({commit: digit.repeat(40), version: `00000000-0000-0000-0000-00000000000${digit}`});
+const request = {before: revision('1'), after: revision('2'), candidateSha: '3'.repeat(40), browserRunId: 4, stagingRunId: 5};
+const png = width => {
+  const bytes = Buffer.alloc(100);
+  bytes.set([137,80,78,71,13,10,26,10]);
+  bytes.writeUInt32BE(width, 16);
+  return bytes;
+};
+
+test('authorizes the exact revisions, validates all six captures and retains one private bundle', async () => {
+  const actions = [];
+  const result = await capture8019PrivateEvidence(request, {
+    authorize: async scope => {actions.push('authorize'); assert.deepEqual(scope.before, request.before); return true;},
+    capture: async ({phase, viewport, commit, version}) => {
+      actions.push(`${phase}:${viewport}`);
+      return {commit, version, privateAccessVerified: true, bytes: png(viewport)};
+    },
+    retain: async ({manifest, images, receipt}) => {
+      actions.push('retain');
+      assert.equal(images.size, 6);
+      assert.equal(receipt.verified, true);
+      return {visualEvidenceDigest: manifest.visualEvidenceDigest, private: true};
+    }
+  });
+  assert.deepEqual(actions, ['authorize', 'before:390', 'before:820', 'before:1440', 'after:390', 'after:820', 'after:1440', 'retain']);
+  assert.equal(result.receipt.captures.length, 6);
+});
+
+test('denied authorization prevents browser access and retention', async () => {
+  await assert.rejects(capture8019PrivateEvidence(request, {
+    authorize: async () => false,
+    capture: assert.fail,
+    retain: assert.fail
+  }), /authorization denied/);
+});
+
+test('a stale staging revision or incorrect screenshot width prevents retention', async () => {
+  for (const staleRevision of [true, false]) {
+    await assert.rejects(capture8019PrivateEvidence(request, {
+      authorize: async () => true,
+      capture: async ({commit, version, viewport}) => ({
+        commit, version: staleRevision ? request.after.version : version,
+        privateAccessVerified: true, bytes: png(viewport + 1)
+      }),
+      retain: assert.fail
+    }), staleRevision ? /expected private staging revision/ : /viewport differs/);
+  }
+});
