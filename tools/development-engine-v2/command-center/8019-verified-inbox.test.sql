@@ -121,3 +121,20 @@ BEGIN
  END IF;
 END
 $test$;
+
+CREATE ROLE alpha_v2_mike_evidence_registrar NOLOGIN;
+\ir mike-evidence-registration-read.review.sql
+
+DO $readtest$
+DECLARE
+ registered jsonb := engine_v2.command_center_register_mike_evidence('8020',repeat('c',64),repeat('d',40));
+BEGIN
+ IF engine_v2.command_center_read_mike_evidence_registration('8020',repeat('c',64),(registered->>'lease')::uuid)->>'signerCommit'
+  IS DISTINCT FROM repeat('d',40)
+ OR engine_v2.command_center_read_mike_evidence_registration('8019',repeat('c',64),(registered->>'lease')::uuid) IS NOT NULL
+ OR has_function_privilege('authenticated','engine_v2.command_center_read_mike_evidence_registration(text,text,uuid)','EXECUTE')
+ OR NOT has_function_privilege('alpha_v2_mike_evidence_registrar','engine_v2.command_center_read_mike_evidence_registration(text,text,uuid)','EXECUTE') THEN
+  RAISE EXCEPTION 'Mike registration verification permissions or lease isolation failed';
+ END IF;
+END
+$readtest$;

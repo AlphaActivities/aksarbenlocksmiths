@@ -59,3 +59,22 @@ test('staging promotion reconciles an ambiguous write and replays the original r
   await assert.rejects(promote({...plan, productionAllowed: true}), /scope denied/);
   await assert.rejects(promote({...plan, candidateSha: 'e'.repeat(40)}), /receipt differs/);
 });
+
+test('signer provider blocks stale registrations before fetch and rejects an unpinned key', async () => {
+  const {makeMikeSignedPlanLoader} = await import('./mike-evidence-signer-provider.mjs');
+  const signerCommit = 'd'.repeat(40);
+  const registration = {assignmentId: '8020', manifestDigest: 'c'.repeat(64),
+    lease: '12345678-1234-4321-1234-123456789abc', signerCommit};
+  const load = makeMikeSignedPlanLoader({
+    signerCommit,
+    registerSql: async () => [{registration}],
+    fetcher: async (url, options) => {
+      assert.equal(url, 'https://raw.githubusercontent.com/AlphaActivities/alpha-v2-independent-signer/' +
+        signerCommit + '/policies/mike-staging-evidence-v1.signed.json');
+      assert.equal(options.redirect, 'manual');
+      return Response.json({publicKeySpki: 'YQ=='});
+    }
+  });
+  await assert.rejects(load({...registration, assignmentId: '8019'}), /registration was not verified/);
+  await assert.rejects(load(registration), /signer key mismatch/);
+});
