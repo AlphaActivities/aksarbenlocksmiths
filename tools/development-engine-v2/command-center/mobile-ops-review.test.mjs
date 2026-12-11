@@ -7,7 +7,7 @@ test('mobile report provides verified tasks and evidence without fabricated visu
  assert.match(app,/function reportSections\(batch,details\)/);
  assert.match(app,/const reportDate=value=>/);
  assert.match(app,/Visual evidence gallery/);
- assert.match(app,/No captured before and after images/);
+ assert.match(app,/synthetic browser acceptance captures/);
  assert.match(app,/Raw technical receipt/);
  assert.match(app,/function copyReportButton/);
  assert.match(css,/\.engineering-report/);
