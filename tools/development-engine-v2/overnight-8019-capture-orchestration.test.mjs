@@ -89,3 +89,34 @@ test('browser adapter admits only fixture and staged assets and rechecks identit
   }
   assert.deepEqual(actions, ['socket closed', 'version checked', 'closed', 'blocked', 'blocked', '/admin/index.html', 'fulfilled']);
 });
+
+test('private retention resumes after a partial write and rejects conflicting receipts', async () => {
+  const {make8019PrivateRetention} = await import('./overnight-8019-private-retention.mjs');
+  const objects = new Map();
+  let writes = 0;
+  let interrupt = true;
+  const retain = make8019PrivateRetention({
+    get: async key => objects.has(key) ? {text: async () => objects.get(key)} : null,
+    put: async (key, value, options) => {
+      assert.equal(options.onlyIf.etagDoesNotMatch, '*');
+      writes += 1;
+      if (interrupt && writes === 2) throw Error('interrupted upload');
+      if (objects.has(key)) return null;
+      objects.set(key, value);
+      return {};
+    }
+  });
+  const ports = {
+    authorize: async () => true,
+    capture: async ({viewport, commit, version}) => ({commit, version, privateAccessVerified: true, bytes: png(viewport)}),
+    retain
+  };
+  await assert.rejects(capture8019PrivateEvidence(request, ports), /interrupted upload/);
+  assert.equal([...objects.keys()].some(key => key.endsWith('receipt.json')), false);
+  interrupt = false;
+  const completed = await capture8019PrivateEvidence(request, ports);
+  const completedWrites = writes;
+  assert.deepEqual(await capture8019PrivateEvidence(request, ports), completed);
+  assert.equal(writes, completedWrites);
+  await assert.rejects(capture8019PrivateEvidence({...request, browserRunId: 9}, ports), /Conflicting private evidence receipt/);
+});
