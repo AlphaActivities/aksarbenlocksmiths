@@ -40,6 +40,8 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
  $('test-notifications').disabled=true;
+ $('confirm-push-observed').disabled=true;
+ $('push-test-status').textContent='Owner authorization required.';
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
  closeOwnerMenu();
  $('draft-feedback').textContent='Owner authorization required before you can save.';
@@ -66,19 +68,28 @@ function friendlySummary(details,batch){
 }
 
 const reportDate=value=>value?dateTime(value):'Not recorded';
+function syntheticEvidenceGallery(batch,items){
+ const verified=items.some(t=>t?.evidence?.visualEvidenceDigest==='cb4e0ce46a172f9a25fe70db38aa697c0fc8416ec5ab62c4ccf3cacffae77247');
+ if(batch.id!=='0800'||!verified)return '<p class="fine">No original screenshots are attached for this assignment.</p>';
+ const sizes=[390,820,1440];
+ return '<p class="fine">Three genuine synthetic browser acceptance captures from the original 8018 GitHub run. These are optimized previews, not final private staging screenshots or before and after comparisons.</p>'+
+ '<div class="evidence-gallery">'+sizes.map((width,i)=>'<details class="evidence-shot"><summary>'+['iPhone size','Tablet size','Desktop size'][i]+' · '+width+'px</summary>'+
+ '<img loading="lazy" decoding="async" src="/evidence/8018-'+width+'.webp" alt="Synthetic browser acceptance screenshot at '+width+' pixels, not live staging" width="210">'+
+ '<p class="fine">Synthetic acceptance screenshot, '+width+' pixel original viewport.</p></details>').join('')+'</div>'+
+ '<p><a class="evidence-action" href="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/48220789291" target="_blank" rel="noopener noreferrer">Open original full resolution GitHub evidence archive</a></p>';
+}
+
 function reportSections(batch,details){
  const name=CLIENTS.find(c=>c.id===batch.client)?.name||'Unassigned';
  const items=details?.tasks||[];
  const checks=items.map(t=>'<div class="report-check" data-kind="'+escapeHtml(t.status)+'"><span class="report-check-mark">'+escapeHtml(statusSymbols[t.status]||'•')+'</span><div><strong>'+escapeHtml(readableObjective(t,batch))+'</strong><p>'+escapeHtml(statusNames[t.status]||t.status)+' · '+escapeHtml(t.occurredAt?dateTime(t.occurredAt):'Timestamp not recorded')+'</p>'+(t.reason?'<p class="task-reason">'+escapeHtml(t.reason)+'</p>':'')+taskEvidence(t,batch.client)+'</div></div>').join('');
  return '<div class="engineering-report"><div class="report-header"><span class="chip" data-status="'+escapeHtml(batch.status)+'">'+escapeHtml(batch.status)+'</span><strong>'+escapeHtml(name)+'</strong></div>'+
  '<p class="report-summary">'+escapeHtml(friendlySummary(details,batch))+'</p>'+
- '<div class="report-facts"><div><span>Registered</span><strong>'+escapeHtml(reportDate(details?.startedAt))+'</strong></div><div><span>Completed</span><strong>'+escapeHtml(reportDate(details?.completedAt))+'</strong></div></div>'+
+ '<div class="report-facts"><div><span>Assignment registered</span><strong>'+escapeHtml(reportDate(details?.startedAt))+'</strong></div><div><span>Verified completion</span><strong>'+escapeHtml(reportDate(details?.completedAt))+'</strong></div>'+
+ (batch.id==='0800'?'<div><span>Candidate browser test started</span><strong>'+escapeHtml(reportDate('2026-12-09T03:25:40Z'))+'</strong></div><div><span>Staging deployment test started</span><strong>'+escapeHtml(reportDate('2026-12-09T05:33:57Z'))+'</strong></div>':'')+'</div>'+
  '<div class="report-subheading">Verification and task evidence</div>'+(checks||'<p class="fine">No individual evidence recorded.</p>')+
  '<div class="report-subheading">Visual evidence gallery</div>'+
- (items.some(t=>t?.evidence?.visualEvidenceDigest)?
-  '<p class="fine">Visual verification receipt is recorded, but no original before and after images are attached to this report.</p>'+
-  (batch.id==='0800'?'<p><a target="_blank" rel="noopener noreferrer" href="https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/48220789291">Open retained synthetic candidate artifact in GitHub</a></p>':'')
-  :'<p class="fine">No captured before and after images are registered for this assignment.</p>')+'</div>';
+ syntheticEvidenceGallery(batch,items)+'</div>';
 }
 
 const dateTime=value=>{try{return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(value))}catch{return 'Unknown'}};
@@ -120,12 +131,12 @@ function taskEvidence(task,client){
  const parts=[];
  const labels={candidateSha:'Review exact code change',stagingCommit:'View deployed staging change',stagingRunId:'View staging deployment test',browserRunId:'View browser acceptance test'};
  for(const key of ['candidateSha','stagingCommit']){
-  if(base&&typeof e[key]==='string'&&/^[a-f0-9]{40}$/.test(e[key]))parts.push('<p><a href="'+base+'/commit/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
+  if(base&&typeof e[key]==='string'&&/^[a-f0-9]{40}$/.test(e[key]))parts.push('<p><a class="evidence-action" href="'+base+'/commit/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
  }
  for(const key of ['stagingRunId','browserRunId']){
-  if(base&&Number.isSafeInteger(e[key])&&e[key]>0)parts.push('<p><a href="'+base+'/actions/runs/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
+  if(base&&Number.isSafeInteger(e[key])&&e[key]>0)parts.push('<p><a class="evidence-action" href="'+base+'/actions/runs/'+e[key]+'" target="_blank" rel="noopener noreferrer">'+labels[key]+'</a></p>');
  }
- if(typeof e.visualEvidenceDigest==='string'&&/^[a-f0-9]{64}$/.test(e.visualEvidenceDigest))parts.push('<p class="fine">Visual verification receipt recorded. Screenshots are not attached to this report.</p>');
+ if(typeof e.visualEvidenceDigest==='string'&&/^[a-f0-9]{64}$/.test(e.visualEvidenceDigest))parts.push('<p class="fine">Visual receipt recorded. Open the visual evidence gallery below when previews are available.</p>');
  if(typeof e.stagingVersion==='string'&&/^[0-9a-f-]{36}$/.test(e.stagingVersion))parts.push('<p class="fine">Private staging version recorded.</p>');
  return parts.join('')||'<p class="fine">No additional verification links recorded.</p>';
 }
@@ -166,6 +177,7 @@ function clientView(client,compact=false){
  (compact?'':'<a class="client-link" href="'+client.preview+'" target="_blank" rel="noopener noreferrer" aria-label="Open private preview for '+escapeHtml(client.name)+'">Preview ↗</a>')+'</article>';
 }
 export function render(snapshotToShow=snapshot){
+ const expanded=[...document.querySelectorAll('.batch-card[data-batch-id]')].filter(card=>card.querySelector('details.batch-details')?.open).map(card=>({id:card.dataset.batchId,technical:!!card.querySelector('details.report-technical[open]'),shots:[...card.querySelectorAll('.evidence-shot')].map((d,i)=>d.open?i:null).filter(i=>i!==null)}));
  snapshot=snapshotToShow;
  const tracks=splitBatchTracks(snapshot),counts=groupBatchTotals(tracks.delivery),labCounts=groupBatchTotals(tracks.engineering);
  $('metrics').innerHTML=metric('Verified',counts.verified,'verified')+metric('Running',counts.running,'running')+metric('Queued',counts.queued,'queued')+metric('Blocked',counts.blocked,'blocked','engineering');
@@ -189,7 +201,13 @@ export function render(snapshotToShow=snapshot){
  $('mode-banner').classList.toggle('live',snapshot.mode==='live');
  $('sync-state').textContent=snapshot.mode==='live'?'Authenticated status':'Read only demo';
  for(const [track,filter] of [...activeStatusFilters])focusAssignmentStatus(filter.kind,track,filter.selectedBatch,false);
-
+ for(const previous of expanded){
+  for(const card of document.querySelectorAll('.batch-card[data-batch-id="'+previous.id+'"]')){
+   const section=card.querySelector('details.batch-details');if(section)section.open=true;
+   const raw=card.querySelector('details.report-technical');if(raw)raw.open=previous.technical;
+   card.querySelectorAll('.evidence-shot').forEach((shot,i)=>shot.open=previous.shots.includes(i));
+  }
+ }
 }
 function closeOwnerMenu(){
  $('owner-menu').hidden=true;
@@ -304,6 +322,7 @@ async function refresh(animate=false){
   if((animate||initialReveal)&&startedEpoch===authEpoch)animateVisiblePanel();
   void loadEngineeringDiagnostics();
   void loadNotificationCenter();
+  void loadPushVerification();
   await loadDrafts();
   await loadApprovalReviews();
  }catch{
@@ -371,17 +390,42 @@ async function loadNotificationCenter(){
   const list=await loadNotifications();
   if(!ownerAllowed||epoch!==authEpoch)return;
   notifications=list;
+  const previouslyOpen=new Set([...document.querySelectorAll('.notification-row[data-notice-id]')].filter(row=>row.querySelector('details[open]')).map(row=>row.dataset.noticeId));
   const unread=list.filter(x=>!x.read).length;
   $('notification-count').hidden=!unread;
   $('notification-count').textContent=unread>99?'99+':String(unread);
   if('setAppBadge' in navigator){
    try{if(unread)await navigator.setAppBadge(unread);else await navigator.clearAppBadge()}catch{}
   }
-  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-read="'+x.read+'"><div class="notification-heading"><h3>'+escapeHtml(x.title)+'</h3><span class="notice-category" data-category="'+escapeHtml(x.category)+'">'+escapeHtml(x.category)+'</span></div><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p>'+notificationReport(x)+'</article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
+  $('notifications-list').innerHTML=list.length?list.map(x=>'<article class="notification-row" data-notice-id="'+escapeHtml(x.id)+'" data-read="'+x.read+'"><div class="notification-heading"><h3>'+escapeHtml(x.title)+'</h3><span class="notice-category" data-category="'+escapeHtml(x.category)+'">'+escapeHtml(x.category)+'</span></div><p>'+escapeHtml(x.message)+'</p><p class="fine">'+escapeHtml(dateTime(x.createdAt))+'</p>'+notificationReport(x)+'</article>').join(''):'<div class="panel"><p>No notifications yet.</p></div>';
+  for(const row of document.querySelectorAll('.notification-row[data-notice-id]'))if(previouslyOpen.has(row.dataset.noticeId)){const details=row.querySelector('details');if(details)details.open=true;}
  }catch{
   if(epoch!==authEpoch)return;
   $('notifications-list').textContent='Unable to retrieve private notifications.';
  }
+}
+async function loadPushVerification(){
+ if(!ownerAllowed||!authState().signedIn)return;
+ const field=$('push-test-status'),confirm=$('confirm-push-observed');
+ if(!field||!confirm)return;
+ const epoch=authEpoch;
+ try{
+  const result=await ownerAuthorizedRpc('alpha_v2_command_center_push_status');
+  if(epoch!==authEpoch||!ownerAllowed)return;
+  if(result?.version!==1||!Number.isSafeInteger(result.registeredDevices)||result.registeredDevices<0)throw Error('Invalid private push status');
+  const test=result.lastTestAt?Date.parse(result.lastTestAt):NaN;
+  const provider=result.lastProviderAcceptedAt?Date.parse(result.lastProviderAcceptedAt):NaN;
+  const observed=result.lastOwnerObservedAt?Date.parse(result.lastOwnerObservedAt):NaN;
+  const hasRecentTest=Number.isFinite(test)&&Date.now()-test<3600000&&Date.now()>=test;
+  const accepted=hasRecentTest&&Number.isFinite(provider)&&provider>=test;
+  const confirmed=accepted&&Number.isFinite(observed)&&observed>=test;
+  confirm.disabled=!accepted||confirmed;
+  field.textContent=confirmed?'Owner observed the iPhone notification on '+dateTime(result.lastOwnerObservedAt)+'.':
+   accepted?'Push provider accepted a recent test. Confirm only if iOS actually displayed it.':
+   hasRecentTest?'A recent push test was requested but provider acceptance is not recorded.':
+   result.registeredDevices?'Device registered. No recent accepted test or iPhone observation recorded.':
+   'No owner push device is registered.';
+ }catch{if(epoch===authEpoch){confirm.disabled=true;field.textContent='Private push verification status unavailable.'}}
 }
 async function loadEngineeringDiagnostics(){
  if(!ownerAllowed)return;
@@ -573,12 +617,26 @@ export function bootstrap(){
   finally{button.disabled=false}
  };
  $('enable-notifications').addEventListener('click',registerPushDevice);
+ $('confirm-push-observed').addEventListener('click',async()=>{
+  const button=$('confirm-push-observed');
+  if(button.disabled||!ownerAllowed||!authState().signedIn)return;
+  button.disabled=true;
+  $('push-test-status').textContent='Recording your iPhone observation...';
+  try{
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.getSubscription();
+   if(!subscription?.endpoint)throw Error('This device has no push subscription.');
+   const result=await ownerAuthorizedRpc('alpha_v2_command_center_confirm_push_observed',{p_endpoint:subscription.endpoint});
+   if(result?.confirmed!==true||result?.method!=='owner_manual_observation')throw Error('Owner observation could not be verified.');
+   await loadPushVerification();
+  }catch(error){$('push-test-status').textContent=error.message;}
+ });
  $('test-notifications').addEventListener('click',async()=>{
   const button=$('test-notifications');
   if(button.disabled||!ownerAllowed||!authState().signedIn)return;
   button.disabled=true;
   $('push-feedback').textContent='Requesting private test notification...';
-  try{$('push-feedback').textContent=await sendDeviceTest();}
+  try{$('push-feedback').textContent=await sendDeviceTest();await loadPushVerification();}
   catch(error){$('push-feedback').textContent=error.message;}
   finally{button.disabled=!ownerAllowed;}
  });

@@ -7,7 +7,7 @@ test('mobile report provides verified tasks and evidence without fabricated visu
  assert.match(app,/function reportSections\(batch,details\)/);
  assert.match(app,/const reportDate=value=>/);
  assert.match(app,/Visual evidence gallery/);
- assert.match(app,/No captured before and after images/);
+ assert.match(app,/synthetic browser acceptance captures/);
  assert.match(app,/Raw technical receipt/);
  assert.match(app,/function copyReportButton/);
  assert.match(css,/\.engineering-report/);
@@ -48,7 +48,7 @@ test('manual owner push test requires a registered device and explicit click',()
  assert.match(html,/Provider acceptance is not proof/);
 });
 test('mobile PWA shell refreshes to latest reviewed assets',()=>{
- assert.match(sw,/static-v29/);
+ assert.match(sw,/static-v30/);
  assert.match(sw,/Never cache authenticated API responses/);
  assert.match(css,/\.approval-choices/);
 });
