@@ -63,7 +63,7 @@ test('Worker image handler patch is narrowly scoped to private synthetic image r
  assert.equal(evidence.previews.reduce((s,x)=>s+x.optimizedPreviewBytes,0),5130);
 });
 test('Evidence assets remain noncached private URLs',()=>{
- assert.match(sw,/static-v30/);
+ assert.match(sw,/static-v31/);
  assert.doesNotMatch(sw,/evidence\/8018-390/);
  assert.match(sw,/Never cache authenticated API responses/);
 });
