@@ -39,6 +39,7 @@ function clearProtectedView(reason='Private status locked. Sign in again to view
  const overnight=$('overnight-owner-status');if(overnight){overnight.hidden=true;overnight.textContent='';}
  $('notifications-list').textContent='';notifications=[];
  $('notification-count').hidden=true;
+ $('test-notifications').disabled=true;
  if('clearAppBadge' in navigator)void navigator.clearAppBadge().catch(()=>{});
  closeOwnerMenu();
  $('draft-feedback').textContent='Owner authorization required before you can save.';
@@ -544,11 +545,22 @@ export function bootstrap(){
  });
  const updatePushPermission=()=>{const p=window.Notification?.permission||'unavailable';$('push-permission').textContent=p.charAt(0).toUpperCase()+p.slice(1);};
  const registerPushDevice=async()=>{const button=$('enable-notifications');if(button.disabled||!ownerAllowed)return;button.disabled=true;
-  try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
+  try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';
+   $('test-notifications').disabled=!registered;$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
   catch(e){$('push-feedback').textContent=e.message;updatePushPermission();button.textContent='Enable Notifications';}
   finally{button.disabled=false}
  };
  $('enable-notifications').addEventListener('click',registerPushDevice);
+ $('test-notifications').addEventListener('click',async()=>{
+  const button=$('test-notifications');
+  if(button.disabled||!ownerAllowed||!authState().signedIn)return;
+  button.disabled=true;
+  $('push-feedback').textContent='Requesting private test notification...';
+  try{$('push-feedback').textContent=await sendDeviceTest();}
+  catch(error){$('push-feedback').textContent=error.message;}
+  finally{button.disabled=!ownerAllowed;}
+ });
+
  updatePushPermission();
  wireTactileFeedback();
  render(snapshot);
