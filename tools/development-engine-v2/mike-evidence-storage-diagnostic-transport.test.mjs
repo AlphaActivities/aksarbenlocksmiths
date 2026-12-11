@@ -17,3 +17,11 @@ test('successful download preserves bytes', async () => {
   const result = await storage(new Response('fixture')).download(path);
   assert.equal(await result.data.text(),'fixture');
 });
+
+test('private download recognizes only the observed Storage 404 envelope over HTTP 400', async () => {
+  const envelope = {statusCode: '404', error: 'not_found', code: 'NoSuchKey'};
+  const response = payload => new Response(JSON.stringify(payload), {status: 400});
+  assert.equal((await storage(response(envelope)).download(path)).error.statusCode, 404);
+  assert.equal((await storage(response({...envelope, code: 'Other'})).download(path)).error.statusCode, undefined);
+  assert.equal((await storage(new Response(JSON.stringify(envelope), {status: 503})).download(path)).error.statusCode, undefined);
+});

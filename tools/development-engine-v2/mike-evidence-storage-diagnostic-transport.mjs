@@ -41,7 +41,10 @@ export function makeDiagnosticSupabaseClient(url, key, _options, fetcher = fetch
             const response = await storageRequest(path);
             if (response.ok) return {data: await response.blob()};
             const details = await response.json().catch(() => ({}));
-            return {error: {status: response.status, error: details?.error, message: details?.message}};
+            const wrappedNotFound = response.status === 400 && details?.statusCode === '404' &&
+              details?.error === 'not_found' && details?.code === 'NoSuchKey';
+            return {error: {status: response.status, statusCode: wrappedNotFound ? 404 : undefined,
+              error: details?.error, message: details?.message}};
           },
           async upload(path, body, options) {
             const response = await storageRequest(path, {
