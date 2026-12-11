@@ -1,7 +1,7 @@
 import {CLIENTS,SAMPLE,normalizeSnapshot,batchPercentage,featuredBatch,clientCounts,escapeHtml,batchTrack,displayBatchId,splitBatchTracks,groupBatchTotals} from './model.mjs';
 import {loginOwner,logoutOwner,fetchOwnerSnapshot,authState,restoreOwner,signupOwner,createOwnerDraft,listOwnerDrafts,getEngineeringFailureDetails,updateOwnerDraft,getOwnerBatchDetails,getOwnerApprovalReviews,recordOwnerApprovalReview,ownerAuthorizedRpc} from './auth.mjs';
 import {wireTactileFeedback} from './haptics.mjs';
-import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness} from './notifications.mjs';
+import {loadNotifications,markNotificationsRead,enableDeviceNotifications,sendDeviceTest,notificationReadiness,getDevicePushSubscription,getActivePushRegistration} from './notifications.mjs';
 const $=id=>document.getElementById(id);
 const demoSnapshot=()=>normalizeSnapshot(SAMPLE,{demo:true});
 function showAuthChecking(){
@@ -613,7 +613,7 @@ export function bootstrap(){
  const registerPushDevice=async()=>{const button=$('enable-notifications');if(button.disabled||!ownerAllowed)return;button.disabled=true;
   try{$('push-feedback').textContent='Registering…';const result=await enableDeviceNotifications();updatePushPermission();const registered=result==='Device registered successfully.';
    $('test-notifications').disabled=!registered;$('push-feedback').textContent=registered?'Registered':result;button.textContent=registered?'Refresh this device registration':'Enable Notifications';}
-  catch(e){$('push-feedback').textContent=e.message;updatePushPermission();button.textContent='Enable Notifications';}
+  catch(e){$('push-feedback').textContent=e.message;updatePushPermission();button.textContent='Enable Notifications';$('test-notifications').disabled=true;}
   finally{button.disabled=false}
  };
  $('enable-notifications').addEventListener('click',registerPushDevice);
@@ -623,8 +623,7 @@ export function bootstrap(){
   button.disabled=true;
   $('push-test-status').textContent='Recording your iPhone observation...';
   try{
-   const registration=await navigator.serviceWorker.ready;
-   const subscription=await registration.pushManager.getSubscription();
+   const {subscription}=await getDevicePushSubscription();
    if(!subscription?.endpoint)throw Error('This device has no push subscription.');
    const result=await ownerAuthorizedRpc('alpha_v2_command_center_confirm_push_observed',{p_endpoint:subscription.endpoint});
    if(result?.confirmed!==true||result?.method!=='owner_manual_observation')throw Error('Owner observation could not be verified.');
@@ -649,12 +648,15 @@ export function bootstrap(){
   if(!state.signedIn){showOwnerLogin();$('login-feedback').textContent='';return}
   authEpoch++;
   await refresh();
-  if(ownerAllowed&&window.Notification?.permission==='granted'&&navigator.serviceWorker){void navigator.serviceWorker.getRegistration().then(async registration=>{if(registration&&await registration.pushManager?.getSubscription())await registerPushDevice();}).catch(()=>{});}
+  if(ownerAllowed&&window.Notification?.permission==='granted'&&navigator.serviceWorker){
+   void getDevicePushSubscription().then(async ({subscription})=>{if(subscription)await registerPushDevice();else $('push-feedback').textContent='Permission granted. Tap Enable Notifications to reconnect this device.';})
+    .catch(error=>{$('test-notifications').disabled=true;$('push-feedback').textContent=error.message;});
+  }
   if(!ownerAllowed){showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.';}
  }).catch(()=>{showOwnerLogin();$('login-feedback').textContent='Please sign in to continue.'});
  // Never display saved private records without a fresh owner RPC authorization.
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&authState().signedIn)void refresh()});
  setInterval(()=>{if(!document.hidden&&authState().signedIn)void refresh()},30000);
- if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
+ if('serviceWorker' in navigator&&window.isSecureContext)void getActivePushRegistration().catch(error=>{if($('push-feedback'))$('push-feedback').textContent=error.message;});
 }
 if(typeof document!=='undefined')bootstrap();
