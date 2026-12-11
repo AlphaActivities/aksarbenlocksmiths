@@ -96,7 +96,7 @@ test('private retention resumes after a partial write and rejects conflicting re
   let writes = 0;
   let interrupt = true;
   const retain = make8019PrivateRetention({
-    get: async key => objects.has(key) ? {text: async () => objects.get(key)} : null,
+    get: async key => objects.has(key) ? {text: async () => objects.get(key), arrayBuffer: async () => Uint8Array.from(objects.get(key)).buffer} : null,
     put: async (key, value, options) => {
       assert.equal(options.onlyIf.etagDoesNotMatch, '*');
       writes += 1;
@@ -316,4 +316,63 @@ test('runner storage session pins the project, bucket and dedicated authenticate
   assert.equal(await storage.get('alpha-v2/private-evidence/8019/receipt.json'), null);
   await assert.rejects(open8019StorageSession({...input, userId: request.after.version}), /authentication failed/);
   await assert.rejects(open8019StorageSession({...input, publishableKey: 'sb_secret_fixture'}), /credentials unavailable/);
+});
+
+test('8019 and 8020 isolate physical storage and publish one immutable receipt each on concurrent retry', async () => {
+  const {captureAssignmentPrivateEvidence} = await import('./overnight-8019-capture-orchestration.mjs');
+  const {makeAssignmentPrivateRetention} = await import('./overnight-8019-private-retention.mjs');
+  const {makeAssignmentSupabaseStorage} = await import('./overnight-8019-supabase-storage.mjs');
+  const objects = new Map();
+  const storage = {
+    async download(path) {
+      return objects.has(path) ? {data: objects.get(path)} : {error: {statusCode: '404'}};
+    },
+    async upload(path, body, options) {
+      assert.equal(options.upsert, false);
+      if (objects.has(path)) return {error: {error: 'Duplicate'}};
+      objects.set(path, new Blob([body]));
+      return {data: {}};
+    }
+  };
+  const run = (id, input = request) => captureAssignmentPrivateEvidence(input, {
+    authorize: async scope => scope.assignmentId === id,
+    capture: async ({viewport, commit, version}) => ({commit, version, privateAccessVerified: true, bytes: png(viewport)}),
+    retain: makeAssignmentPrivateRetention(makeAssignmentSupabaseStorage(storage, id), id)
+  }, id);
+  const [first, replay, second] = await Promise.all([run('8019'), run('8019'), run('8020')]);
+  assert.deepEqual(first, replay);
+  assert.equal(first.receipt.assignmentId, '8019');
+  assert.equal(second.receipt.assignmentId, '8020');
+  assert.notEqual(first.visualEvidenceDigest, second.visualEvidenceDigest);
+  assert.equal(objects.size, 8);
+  assert.equal(JSON.parse(await objects.get('receipt.json').text()).assignmentId, '8019');
+  assert.equal(JSON.parse(await objects.get('8020/receipt.json').text()).assignmentId, '8020');
+  assert.ok([...objects.keys()].some(key => key.startsWith('images/')));
+  assert.ok([...objects.keys()].some(key => key.startsWith('8020/images/')));
+  await assert.rejects(run('8020', {...request, stagingRunId: 1234}), /Conflicting private evidence receipt/);
+  await assert.rejects(makeAssignmentSupabaseStorage(storage, '8020').get('alpha-v2/private-evidence/8019/receipt.json'), /path denied/);
+  assert.throws(() => run('8018'), /Unsupported evidence assignment/);
+  assert.equal(objects.size, 8);
+});
+
+test('retention refuses to publish a receipt over conflicting bytes at an existing image key', async () => {
+  const {makeAssignmentPrivateRetention} = await import('./overnight-8019-private-retention.mjs');
+  const {captureAssignmentPrivateEvidence} = await import('./overnight-8019-capture-orchestration.mjs');
+  let receiptWritten = false;
+  const retain = makeAssignmentPrivateRetention({
+    async get(key) {
+      if (key.endsWith('receipt.json')) return null;
+      return {arrayBuffer: async () => new Uint8Array(100).buffer};
+    },
+    async put(key) {
+      if (key.endsWith('receipt.json')) receiptWritten = true;
+      return null;
+    }
+  }, '8020');
+  await assert.rejects(captureAssignmentPrivateEvidence(request, {
+    authorize: async () => true,
+    capture: async ({viewport, commit, version}) => ({commit, version, privateAccessVerified: true, bytes: png(viewport)}),
+    retain
+  }, '8020'), /Conflicting private evidence image/);
+  assert.equal(receiptWritten, false);
 });

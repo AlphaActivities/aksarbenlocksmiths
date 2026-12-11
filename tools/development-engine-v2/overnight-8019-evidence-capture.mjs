@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,relative,dirname,sep} from 'node:path';
 
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
+
 export const ASSIGNMENT_ID='8019';
 export const VIEWPORTS=Object.freeze([390,820,1440]);
 export const EVIDENCE_KIND='PRIVATE_STAGING_BEFORE_AFTER';
@@ -16,9 +18,10 @@ function inside(root,path){
 }
 function object(value){return value!==null&&typeof value==='object'&&!Array.isArray(value)}
 const keys=Object.freeze(['assignmentId','kind','candidateSha','stagingCommit','stagingVersion','browserRunId','stagingRunId','visualEvidenceDigest','source','captures']);
-export function validate8019Manifest(raw){
+export function validateAssignmentEvidenceManifest(raw, assignmentId){
+ assignmentEvidencePrefix(assignmentId);
  if(!object(raw)||Object.keys(raw).some(key=>!keys.includes(key)))throw Error('Unknown evidence manifest property');
- if(raw.assignmentId!==ASSIGNMENT_ID||raw.kind!==EVIDENCE_KIND||raw.source!=='private_staging_access_verified')throw Error('Incorrect assignment or source');
+ if(raw.assignmentId!==assignmentId||raw.kind!==EVIDENCE_KIND||raw.source!=='private_staging_access_verified')throw Error('Incorrect assignment or source');
  if(!safeHex(raw.candidateSha,40)||!safeHex(raw.stagingCommit,40)||!safeHex(raw.visualEvidenceDigest))throw Error('Unverified candidate or visual digest');
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(raw.stagingVersion||''))throw Error('Invalid staging version');
  for(const id of [raw.browserRunId,raw.stagingRunId])if(!Number.isSafeInteger(id)||id<1)throw Error('Unverified GitHub run');
@@ -29,10 +32,13 @@ export function validate8019Manifest(raw){
   if(!VIEWPORTS.includes(item.viewport)||!['before','after'].includes(item.phase))throw Error('Unknown capture width or phase');
   const index=item.viewport+':'+item.phase;if(set.has(index))throw Error('Duplicate capture');
   set.add(index);
-  if(item.filename!=='8019-'+item.phase+'-'+item.viewport+'.png'||!safeHex(item.sha256)||!Number.isSafeInteger(item.bytes)||item.bytes<100||item.bytes>15_000_000||item.mime!=='image/png'||item.private!==true)throw Error('Capture metadata is unsafe');
+  if(item.filename!==assignmentId+'-'+item.phase+'-'+item.viewport+'.png'||!safeHex(item.sha256)||!Number.isSafeInteger(item.bytes)||item.bytes<100||item.bytes>15_000_000||item.mime!=='image/png'||item.private!==true)throw Error('Capture metadata is unsafe');
  }
  for(const width of VIEWPORTS)for(const phase of ['before','after'])if(!set.has(width+':'+phase))throw Error('Capture pair incomplete');
- return Object.freeze({assignmentId:ASSIGNMENT_ID,kind:EVIDENCE_KIND,source:raw.source,candidateSha:raw.candidateSha,stagingCommit:raw.stagingCommit,stagingVersion:raw.stagingVersion,browserRunId:raw.browserRunId,stagingRunId:raw.stagingRunId,visualEvidenceDigest:raw.visualEvidenceDigest,captures:raw.captures.map(c=>Object.freeze({...c}))});
+ return Object.freeze({assignmentId,kind:EVIDENCE_KIND,source:raw.source,candidateSha:raw.candidateSha,stagingCommit:raw.stagingCommit,stagingVersion:raw.stagingVersion,browserRunId:raw.browserRunId,stagingRunId:raw.stagingRunId,visualEvidenceDigest:raw.visualEvidenceDigest,captures:raw.captures.map(c=>Object.freeze({...c}))});
+}
+export function validate8019Manifest(raw){
+ return validateAssignmentEvidenceManifest(raw, ASSIGNMENT_ID);
 }
 export function verify8019ExecutionAuthorization(authorization,{now=new Date()}={}){
  // The review code is deliberately not the independent Ed25519 signer.
@@ -54,8 +60,8 @@ export function verify8019ExecutionAuthorization(authorization,{now=new Date()}=
  // workflow must verify Ed25519 signature, revocations and digest separately.
  return Object.freeze({requiresIndependentCryptographicVerification:true,assignmentId:ASSIGNMENT_ID,allowedFiles:expected});
 }
-export async function verify8019Captures(manifest,sourceDirectory,{read=readFile}={}){
- const accepted=validate8019Manifest(manifest);
+export async function verifyAssignmentEvidenceCaptures(manifest,sourceDirectory,assignmentId,{read=readFile}={}){
+ const accepted=validateAssignmentEvidenceManifest(manifest, assignmentId);
  const root=resolve(sourceDirectory);
  const verified=[];
  for(const item of accepted.captures){
@@ -71,7 +77,10 @@ export async function verify8019Captures(manifest,sourceDirectory,{read=readFile
   if(sha256!==item.sha256)throw Error('Capture hash mismatch');
   verified.push(Object.freeze({viewport:item.viewport,phase:item.phase,sha256,bytes:item.bytes,filename:item.filename,private:true}));
  }
- return Object.freeze({assignmentId:ASSIGNMENT_ID,kind:EVIDENCE_KIND,verified:true,productionAllowed:false,imagesPubliclyPublished:false,captures:verified});
+ return Object.freeze({assignmentId,kind:EVIDENCE_KIND,verified:true,productionAllowed:false,imagesPubliclyPublished:false,captures:verified});
+}
+export async function verify8019Captures(manifest, sourceDirectory, options){
+ return verifyAssignmentEvidenceCaptures(manifest, sourceDirectory, ASSIGNMENT_ID, options);
 }
 export async function create8019PrivateReceipt(manifest,sourceDirectory,outputFile){
  // Retain only allowlisted proof and no raw authenticated browser data.

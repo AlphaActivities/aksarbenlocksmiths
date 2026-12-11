@@ -1,19 +1,20 @@
 import {basename} from 'node:path';
-import {validate8019Manifest, verify8019Captures} from './overnight-8019-evidence-capture.mjs';
+import {validateAssignmentEvidenceManifest, verifyAssignmentEvidenceCaptures} from './overnight-8019-evidence-capture.mjs';
 
-const prefix = 'alpha-v2/private-evidence/8019';
-const receiptKey = prefix + '/receipt.json';
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
 const createOnly = {etagDoesNotMatch: '*'};
 
 // The bucket must be bound privately. A receipt is the publication marker:
 // a partial image upload is never visible as a completed evidence bundle.
-export function make8019PrivateRetention(bucket) {
+export function makeAssignmentPrivateRetention(bucket, assignmentId) {
+  const prefix = assignmentEvidencePrefix(assignmentId);
+  const receiptKey = prefix + '/receipt.json';
   if (typeof bucket?.put !== 'function' || typeof bucket?.get !== 'function') {
     throw Error('Private evidence bucket unavailable');
   }
   return async ({authorization, manifest, images}) => {
-    const accepted = validate8019Manifest(manifest);
-    const receipt = await verify8019Captures(accepted, '/private-evidence', {
+    const accepted = validateAssignmentEvidenceManifest(manifest, assignmentId);
+    const receipt = await verifyAssignmentEvidenceCaptures(accepted, '/private-evidence', assignmentId, {
       read: async path => images.get(basename(path))
     });
     const captures = receipt.captures.map(capture => ({
@@ -37,9 +38,15 @@ export function make8019PrivateRetention(bucket) {
 
     if (!(await readReceipt())) {
       for (const capture of captures) {
-        await bucket.put(capture.objectKey, images.get(capture.filename), {
+        const stored = await bucket.put(capture.objectKey, images.get(capture.filename), {
           onlyIf: createOnly, httpMetadata: {contentType: 'image/png'}
         });
+        if (!stored) {
+          const existing = await bucket.get(capture.objectKey);
+          if (!existing || !Buffer.from(await existing.arrayBuffer()).equals(images.get(capture.filename))) {
+            throw Error('Conflicting private evidence image');
+          }
+        }
       }
       await bucket.put(receiptKey, record, {
         onlyIf: createOnly, httpMetadata: {contentType: 'application/json'}
@@ -48,4 +55,8 @@ export function make8019PrivateRetention(bucket) {
     }
     return {visualEvidenceDigest: accepted.visualEvidenceDigest, private: true, receiptKey};
   };
+}
+
+export function make8019PrivateRetention(bucket) {
+  return makeAssignmentPrivateRetention(bucket, '8019');
 }

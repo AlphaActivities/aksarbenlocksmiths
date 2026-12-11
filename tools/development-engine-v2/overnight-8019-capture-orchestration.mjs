@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
-import {ASSIGNMENT_ID,EVIDENCE_KIND,VIEWPORTS,validate8019Manifest,verify8019Captures} from './overnight-8019-evidence-capture.mjs';
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
+import {ASSIGNMENT_ID,EVIDENCE_KIND,VIEWPORTS,validateAssignmentEvidenceManifest,verifyAssignmentEvidenceCaptures} from './overnight-8019-evidence-capture.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const commitPattern = /^[a-f0-9]{40}$/;
@@ -9,7 +10,8 @@ const versionPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 // the independent signature and revocation ledger against this exact request.
 // The storage port must atomically retain the images and receipt or replay the
 // identical receipt on a retry, rejecting a conflicting capture manifest.
-export async function capture8019PrivateEvidence(request, ports) {
+export async function captureAssignmentPrivateEvidence(request, ports, assignmentId) {
+  assignmentEvidencePrefix(assignmentId);
   for (const method of ['authorize', 'capture', 'retain']) {
     if (typeof ports?.[method] !== 'function') throw Error('Private evidence ports unavailable');
   }
@@ -23,7 +25,7 @@ export async function capture8019PrivateEvidence(request, ports) {
     throw Error('Before and after must identify distinct staging revisions');
   }
   const authorization = Object.freeze({
-    assignmentId: ASSIGNMENT_ID, client: 'mike', target: 'private_staging_only',
+    assignmentId, client: 'mike', target: 'private_staging_only',
     productionAllowed: false, customerDataAccess: false, additionalSpendCents: 0,
     before: Object.freeze({commit: before.commit, version: before.version}),
     after: Object.freeze({commit: after.commit, version: after.version}),
@@ -47,19 +49,19 @@ export async function capture8019PrivateEvidence(request, ports) {
         throw Error('Browser capture did not prove the expected private staging revision');
       }
       const bytes = Buffer.from(result.bytes);
-      const filename = `8019-${phase}-${viewport}.png`;
+      const filename = `${assignmentId}-${phase}-${viewport}.png`;
       images.set(filename, bytes);
       captures.push({phase, viewport, filename, sha256: digest(bytes), bytes: bytes.length, mime: 'image/png', private: true});
     }
   }
 
   const visualEvidenceDigest = digest(JSON.stringify({authorization, captures}));
-  const manifest = validate8019Manifest({
-    assignmentId: ASSIGNMENT_ID, kind: EVIDENCE_KIND, source: 'private_staging_access_verified',
+  const manifest = validateAssignmentEvidenceManifest({
+    assignmentId, kind: EVIDENCE_KIND, source: 'private_staging_access_verified',
     candidateSha, stagingCommit: after.commit, stagingVersion: after.version,
     browserRunId, stagingRunId, visualEvidenceDigest, captures
-  });
-  const receipt = await verify8019Captures(manifest, '/private-evidence', {
+  }, assignmentId);
+  const receipt = await verifyAssignmentEvidenceCaptures(manifest, '/private-evidence', assignmentId, {
     read: async path => images.get(path.split('/').at(-1))
   });
   const stored = await ports.retain({authorization, manifest, receipt, images});
@@ -67,4 +69,8 @@ export async function capture8019PrivateEvidence(request, ports) {
     throw Error('Private evidence retention was not confirmed');
   }
   return {receipt, visualEvidenceDigest};
+}
+
+export function capture8019PrivateEvidence(request, ports) {
+  return captureAssignmentPrivateEvidence(request, ports, ASSIGNMENT_ID);
 }

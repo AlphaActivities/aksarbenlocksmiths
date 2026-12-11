@@ -2,6 +2,7 @@ name: Alpha V2 assignment 8019 private evidence validator review
 on:
   pull_request:
     paths:
+      - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
       - tools/development-engine-v2/overnight-8019-evidence-capture.mjs
       - tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
       - tools/development-engine-v2/overnight-8019-capture-orchestration.mjs

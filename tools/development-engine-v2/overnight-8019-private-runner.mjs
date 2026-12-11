@@ -1,20 +1,22 @@
+import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
 import {createHash} from 'node:crypto';
 import {VIEWPORTS} from './overnight-8019-evidence-capture.mjs';
-import {capture8019PrivateEvidence} from './overnight-8019-capture-orchestration.mjs';
+import {captureAssignmentPrivateEvidence} from './overnight-8019-capture-orchestration.mjs';
 import {make8019PrivateBrowserCapture} from './overnight-8019-private-browser.mjs';
-import {make8019PrivateRetention} from './overnight-8019-private-retention.mjs';
+import {makeAssignmentPrivateRetention} from './overnight-8019-private-retention.mjs';
 
 // Bind this entry point in the private workflow, with the independent grant
 // verifier and version-pinned staging asset reader supplied by that workflow.
-export function make8019PrivateEvidenceRunner({authorize, browser, readDeployment, bucket}) {
+export function makeAssignmentPrivateEvidenceRunner({authorize, browser, readDeployment, bucket}, assignmentId) {
+  const prefix = assignmentEvidencePrefix(assignmentId);
   if (typeof authorize !== 'function' || typeof readDeployment !== 'function' ||
       typeof browser?.newContext !== 'function') {
     throw Error('Private evidence runner dependencies unavailable');
   }
   const capture = make8019PrivateBrowserCapture({browser, readDeployment});
-  const retain = make8019PrivateRetention(bucket);
+  const retain = makeAssignmentPrivateRetention(bucket, assignmentId);
   const checkpointKey = (commit, version, viewport) =>
-    `alpha-v2/private-evidence/8019/before/${commit}/${version}/${viewport}.png`;
+    `${prefix}/before/${commit}/${version}/${viewport}.png`;
   const readBefore = async ({commit, version, viewport}) => {
     const object = await bucket.get(checkpointKey(commit, version, viewport));
     if (!object) return null;
@@ -23,7 +25,7 @@ export function make8019PrivateEvidenceRunner({authorize, browser, readDeploymen
     if (sha !== object.customMetadata?.sha256) throw Error('Stored before screenshot failed integrity check');
     return {commit, version, privateAccessVerified: true, bytes};
   };
-  const run = request => capture8019PrivateEvidence(request, {
+  const run = request => captureAssignmentPrivateEvidence(request, {
     authorize,
     capture: async input => {
       if (input.phase === 'after') return capture(input);
@@ -32,13 +34,13 @@ export function make8019PrivateEvidenceRunner({authorize, browser, readDeploymen
       return saved;
     },
     retain
-  });
+  }, assignmentId);
   run.captureBefore = async ({commit, version}) => {
     if (!/^[a-f0-9]{40}$/.test(commit ?? '') ||
         !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(version ?? '')) {
       throw Error('Immutable before revision required');
     }
-    const scope = {assignmentId: '8019', client: 'mike', target: 'private_staging_only',
+    const scope = {assignmentId, client: 'mike', target: 'private_staging_only',
       phase: 'before', before: {commit, version}, productionAllowed: false,
       customerDataAccess: false, additionalSpendCents: 0};
     if (await authorize(scope) !== true) throw Error('8019 before capture authorization denied');
@@ -60,4 +62,8 @@ export function make8019PrivateEvidenceRunner({authorize, browser, readDeploymen
     }
   };
   return run;
+}
+
+export function make8019PrivateEvidenceRunner(options) {
+  return makeAssignmentPrivateEvidenceRunner(options, '8019');
 }
