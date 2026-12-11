@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "assignmentId": "8019",
+  "state": "proposal_only_pending_independent_signed_authorization",
+  "client": "Mike",
+  "target": "private_staging_only",
+  "goal": "Prove real private staging screenshot capture and retained before and after evidence at mobile, tablet and desktop widths, without interacting with customer data",
+  "constraints": {
+    "productionDeployment": false,
+    "customerDataAccess": false,
+    "additionalSpendCents": 0,
+    "legacyAuthorizationReusable": false,
+    "executionGatesRemainOff": true,
+    "manualOwnerScopeApprovalRequired": true,
+    "independentSignerRequired": true,
+    "independentBrowserAcceptanceRequired": true
+  },
+  "proposedEvidenceWidths": [
+    390,
+    820,
+    1440
+  ],
+  "sourceRepository": "AlphaActivities/aksarbenlocksmiths",
+  "proposedFileScope": [
+    "tools/development-engine-v2/overnight-8019-evidence-capture.mjs",
+    "tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs"
+  ],
+  "launchAllowed": false,
+  "signature": null,
+  "grantId": null
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "intent": "Serve synthetic browser evidence preview images only through the same Cloudflare Access protected private Command Center hostname",
+  "typeFrom": ";const TYPES={",
+  "typeTo": ";const TYPES={'.webp':'image/webp',",
+  "bodyFrom": "return new Response(request.method==='HEAD'?null:ASSETS[p],{headers:{...H,'Content-Type':TYPES[p==='/'?'.html':p.slice(p.lastIndexOf('.'))]||'text/plain','Cache-Control':'no-store'}})",
+  "bodyTo": "const image=['/evidence/8018-390.webp','/evidence/8018-820.webp','/evidence/8018-1440.webp'].includes(p);const content=image?Uint8Array.from(atob(ASSETS[p]),c=>c.charCodeAt(0)):ASSETS[p];return new Response(request.method==='HEAD'?null:content,{headers:{...H,'Content-Type':TYPES[p==='/'?'.html':p.slice(p.lastIndexOf('.'))]||'text/plain','Cache-Control':'no-store'}})",
+  "allowedPaths": [
+    "/evidence/8018-390.webp",
+    "/evidence/8018-820.webp",
+    "/evidence/8018-1440.webp"
+  ],
+  "productionAllowed": false,
+  "otherWorkerBindingsMayChange": false,
+  "githubContainsImageBytes": false
+}

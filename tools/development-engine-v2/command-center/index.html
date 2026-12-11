@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1425">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alpha Systems">
+<meta name="description" content="Alpha V2 Development Command Center for authenticated batch monitoring.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./styles.css">
+<title>Alpha Systems Agency | Command Center</title>
+<script type="module" src="./app.mjs"></script>
+</head>
+<body class="auth-locked">
+<div id="auth-screen" class="auth-checking" aria-label="Private owner sign in">
+  <div class="auth-glow" aria-hidden="true"></div>
+  <div id="auth-loading" class="auth-loading" role="status" aria-live="polite">
+    <div class="auth-brand-mark" aria-hidden="true">A<span class="mark-dot"></span></div>
+    <span class="auth-eyebrow">ALPHA SYSTEMS AGENCY</span>
+    <h1>Command Center</h1>
+    <div class="auth-loading-spinner" aria-hidden="true"></div>
+    <p>Restoring secure session…</p>
+  </div>
+  <section id="owner-login" class="auth-card" aria-label="Owner sign in">
+    <div class="auth-brand">
+      <div class="auth-brand-mark" aria-hidden="true">A<span class="mark-dot"></span></div>
+      <span class="auth-eyebrow">ALPHA SYSTEMS AGENCY</span>
+      <h1>Command Center</h1>
+      <p>Private owner access</p>
+    </div>
+    <form id="login-form" autocomplete="on">
+      <label>Email<input id="login-email" type="email" autocomplete="username" inputmode="email" required value="yourcustomerflowguy@gmail.com"></label>
+      <label>Password<input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter your password"></label>
+      <button type="submit" id="login-submit">Unlock Command Center</button>
+      <span id="login-feedback" role="status" aria-live="polite"></span>
+    </form>
+  </section>
+</div>
+<div id="protected-app" hidden>
+<a href="#main" class="skip-link">Skip to dashboard</a>
+  <header class="topbar">
+    <div class="identity">
+      <div class="mark" aria-hidden="true">A<span class="mark-dot"></span></div>
+      <div><span class="eyebrow">ALPHA SYSTEMS AGENCY</span><div class="brand-title">Command Center</div></div>
+    </div>
+    <button type="button" id="refresh" class="icon-button" aria-label="Refresh status" title="Refresh status">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.35 5.65M20 4v7h-7"/></svg>
+    </button>
+  <button type="button" id="notification-toggle" class="icon-button" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="notification-count" hidden></span></button>
+    <button type="button" id="menu-toggle" class="icon-button thumb-menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="owner-menu" aria-haspopup="true">☰</button>
+  </header>
+<div class="shell">
+  <main id="main">
+    <div id="mode-banner" hidden role="status">Authenticated owner status.</div>
+    
+    <section class="hero">
+      <p class="eyebrow">DEVELOPMENT OPERATIONS</p>
+      <h1>Every improvement.<br><span>Accounted for.</span></h1>
+      <p class="hero-copy">Follow your assignments from intake to independent verification, private preview, and final receipt.</p>
+      <div class="hero-foot"><span class="pulse-dot" aria-hidden="true"></span><span id="sync-state">Read only status</span><span class="separator" aria-hidden="true">·</span><span id="updated-at">No live data yet</span></div>
+    </section>
+    <div id="menu-backdrop" class="menu-backdrop" hidden aria-hidden="true"></div><nav id="owner-menu" class="tabs owner-menu" hidden aria-label="Command Center views"><div class="menu-owner">Signed in as Josh<br><small>Agency Owner</small></div>
+      <button type="button" data-tab="overview" aria-current="page">Overview</button>
+      <button type="button" data-tab="batches">Delivery</button>
+      <button type="button" data-tab="lab">Engineering Lab</button>
+      <button type="button" data-tab="assignments">Assignments</button>
+      <button type="button" data-tab="clients">Clients</button>
+      <button type="button" data-tab="notifications">Notifications</button>
+      <button type="button" data-tab="settings">Settings</button>
+      <div id="owner-controls" class="menu-signout" hidden><button id="logout" type="button" class="logout-button">Sign out</button></div>
+    </nav>
+    <section id="overview" data-panel aria-labelledby="overview-label">
+      <div class="section-heading"><div><span class="eyebrow">LIVE OPERATIONS</span><h2 id="overview-label">Client delivery overview</h2></div><span id="overview-mode" class="chip">Preview</span></div>
+      <div class="metrics" id="metrics" aria-label="Total assignment counts"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">CLIENT DEVELOPMENT</span><h2>Delivery progression</h2></div><span class="quiet">Independent verification</span></div>
+      <div id="featured-batch"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">CLIENT NETWORK</span><h2>Four connected workspaces</h2></div></div>
+      <div id="client-mini" class="client-mini"></div>
+    </section>
+    <section id="batches" data-panel hidden aria-label="Client delivery history">
+      <div class="section-heading"><div><span class="eyebrow">CLIENT DEVELOPMENT</span><h2>Delivery batches</h2></div></div>
+      <p class="description">Client delivery follows Batch 001, 002, 003 and onward. The original Batch 001 remains in the legacy verified registry and is not silently counted as part of the newer dynamic execution feed.</p>
+      <div id="batches-filter-feedback" class="filter-feedback" role="status" hidden><span></span><button type="button" data-reset-status="delivery">Show all</button></div><div id="batch-list" class="stack"></div>
+    </section>
+    <section id="lab" data-panel hidden aria-label="Engineering test history">
+      <div class="section-heading"><div><span class="eyebrow">ENGINEERING LABORATORY</span><h2>System Verification Vault</h2></div><span class="chip">8000 series</span></div>
+      <p class="description">Engineering tests use the 8000 series. Historic technical receipt IDs remain preserved so the signed evidence and failure records stay traceable.</p>
+      <div id="lab-metrics" class="metrics" aria-label="Engineering verification counts"></div><div id="overnight-owner-status" class="panel section-gap" role="status" hidden></div>
+      <div id="lab-filter-feedback" class="filter-feedback" role="status" hidden><span></span><button type="button" data-reset-status="engineering">Show all</button></div><div id="lab-list" class="stack section-gap"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">ACCEPTANCE DIAGNOSTICS</span><h2>Why tests were blocked</h2></div><span class="chip">Read only</span></div>
+      <p class="description">Reasons are taken from owner restricted execution evidence. Failed candidates were never counted as completed.</p>
+      <div id="lab-diagnostics" class="stack" aria-live="polite"></div>
+    </section>
+    <section id="assignments" data-panel hidden aria-label="Private mobile assignment drafts">
+      <div class="section-heading"><div><span class="eyebrow">OWNER INTAKE</span><h2>Mobile assignment drafts</h2></div><span class="chip">Draft only</span></div>
+      <p class="description">Write instructions from your iPhone. Saving only creates a private draft. Nothing is signed, executed, deployed or released to a client.</p>
+      <form id="draft-form" class="panel draft-form">
+        <label>Client workspace<select id="draft-client" required><option value="mike">Mike, Aksarben Locksmiths</option><option value="missy">Missy, Real Estate CRM</option><option value="juan">Juan, Rodents Extermination</option><option value="darcy">Darcy, Pulse of Divinity</option></select></label>
+        <label>Assignment title<input id="draft-title" required minlength="3" maxlength="120" placeholder="What should Alpha V2 improve?"></label>
+        <label>Instructions<textarea id="draft-instructions" required minlength="10" maxlength="4000" rows="6" placeholder="Describe what to change and how you will verify the result."></textarea></label>
+        <label>Screenshot reference or evidence link <input id="draft-evidence-link" type="url" inputmode="url" maxlength="600" placeholder="https://github.com/... or private screenshot link" autocomplete="off"></label>
+        <p class="fine">Optional reference only. Screenshots are not uploaded or publicly shared by this form. Paste a link you already control, or describe the screenshot in the instructions.</p>
+        <button id="draft-submit" type="submit" disabled>Save private assignment draft</button>
+        <button id="draft-cancel-edit" type="button" class="secondary-button" hidden>Cancel editing</button>
+        <span id="draft-feedback" role="status">Owner authorization required before you can save.</span>
+      </form>
+      <div class="section-heading section-gap"><div><span class="eyebrow">PRIVATE INBOX</span><h2>Saved drafts</h2></div><button type="button" id="draft-refresh" class="secondary-button" disabled>Refresh</button></div>
+      <div id="draft-list" class="stack" aria-live="polite"></div>
+      <div class="section-heading section-gap"><div><span class="eyebrow">OWNER APPROVALS</span><h2>Review and approval preparation</h2></div><span class="chip">No execution authority</span></div>
+      <p class="description">Choose a saved draft to record your review decision. Approval preparation is not an execution signature. Only the existing independently signed, protected execution process can launch an assignment.</p>
+      <div id="approval-list" class="stack" aria-live="polite"></div>
+      <span id="approval-feedback" role="status" class="fine">Owner authorization required.</span>
+    </section>
+    <section id="clients" data-panel hidden aria-label="Client workspaces">
+      <div class="section-heading"><div><span class="eyebrow">CLIENT NETWORK</span><h2>All four client workspaces</h2></div></div>
+      <div id="client-list" class="stack"></div>
+    </section>
+    <section id="notifications" data-panel hidden aria-label="Notification Center">
+      <div class="section-heading"><div><span class="eyebrow">ALPHA INTELLIGENCE</span><h2>Notification Center</h2></div><button type="button" class="secondary-button" id="notification-mark-read">Mark all read</button></div>
+      <p class="description">Updates from verified development activity. Unread activity controls the notification badge.</p>
+      <div id="notifications-list" class="stack" aria-live="polite"><p class="fine">Sign in to load private notifications.</p></div>
+    </section>
+    <section id="settings" data-panel hidden aria-label="Settings and installation">
+      <div class="section-heading"><div><span class="eyebrow">YOUR DEVICES</span><h2>Command Center settings</h2></div></div>
+      <div class="panel">
+        <h3>Install to your iPhone</h3>
+        <p>Open the protected Command Center website in Safari, tap Share, then choose Add to Home Screen. The app will open with its own home screen icon.</p>
+        <p class="fine">Normal ChatGPT links may still open in ChatGPT's in-app browser. iOS does not promise automatic switching into an installed PWA.</p>
+      </div>
+      <div class="panel"><h3>Push notifications</h3><p>Receive alerts for completed assignments, blocked tests, approvals and completed batches when your installed iPhone app is closed.</p><p>Browser permission: <strong id="push-permission">Checking</strong></p><p>Current device: <strong id="push-feedback" role="status">Not yet verified</strong></p><button type="button" id="enable-notifications" class="secondary-button">Enable Notifications</button><button type="button" id="test-notifications" class="secondary-button" disabled>Send test notification</button><p class="fine">Testing requires your registered iPhone. Provider acceptance is not proof that iOS displayed the alert.</p><p id="push-test-status" class="fine" role="status">Push test status not yet checked.</p><button type="button" id="confirm-push-observed" class="secondary-button" disabled>Confirm I saw the iPhone alert</button><p class="fine">Only confirm after seeing the actual alert on your iPhone. This records your manual observation, not an automatic delivery receipt.</p></div>
+      <div class="panel"><h3>Remembered owner session</h3><p>Your device can securely renew your session after reopening. Signing out clears the saved session.</p></div>
+      <div class="panel"><h3>Open client applications</h3><p>Open a client preview directly from the Clients screen. Apple Shortcuts can be configured to open the same approved addresses from your iPhone home screen.</p></div>
+      <div class="panel"><h3>Security and accuracy</h3><p>Only a protected, authenticated status API may serve live batch information. This app never stores database passwords or production credentials. No execution actions are exposed here.</p><p class="fine">Private business data is not displayed. Installed app files can work offline, but actual status requires a connection.</p></div>
+
+    </section>
+  </main>
+  <footer class="footer"><div><strong>ALPHA SYSTEMS AGENCY</strong><p>Command Center V2</p><p>Private owner workspace · Four independent client environments</p></div><div><strong>SECURE STAGING</strong><p>Verified data from protected owner records</p><p>Counts represent assignments, not whole batches</p><p>Production websites remain separate</p></div><div class="footer-copyright">© 2026 Alpha Systems Agency</div></footer>
+</div>
+</div>
+</body>
+</html>

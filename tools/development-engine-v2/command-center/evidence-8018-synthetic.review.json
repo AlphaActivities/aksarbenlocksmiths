@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "assignmentId": "8018",
+  "source": "GitHub Actions artifact 16245571846 from successful browser acceptance run 48220789291",
+  "kind": "SYNTHETIC_REHEARSAL_ONLY",
+  "privacy": "Original screenshot previews are deployed only in Cloudflare Access protected assets, never in this public repository",
+  "productionAllowed": false,
+  "sourceGitHubUrl": "https://github.com/AlphaActivities/aksarbenlocksmiths/actions/runs/48220789291",
+  "previewType": "image/webp",
+  "previews": [
+    {
+      "viewport": 390,
+      "route": "/evidence/8018-390.webp",
+      "originalPngSha256": "6326f3334c89ae7cce32b08a6a75e9518312af37c4731783aac47687d6457891",
+      "sourceWidth": 390,
+      "sourceHeight": 1584,
+      "optimizedPreviewSha256": "f4410fbacecf5bddc109767558e8ad5005419d20531dc2c1cb3e25ac59e2c696",
+      "optimizedPreviewBytes": 2300,
+      "optimizedPreviewResizedToMax": "210 x 450 pixels",
+      "previewHosting": "Cloudflare Access protected worker only"
+    },
+    {
+      "viewport": 820,
+      "route": "/evidence/8018-820.webp",
+      "originalPngSha256": "b07d51e08aa99cd19da2e182d6b076869df88257e76e882bb18f9a087ea08e61",
+      "sourceWidth": 820,
+      "sourceHeight": 1406,
+      "optimizedPreviewSha256": "af3ef1e5a0dcdec5f4da2f09999b8e8c10a39931465c348b98d5b4747ffe49d8",
+      "optimizedPreviewBytes": 1906,
+      "optimizedPreviewResizedToMax": "210 x 450 pixels",
+      "previewHosting": "Cloudflare Access protected worker only"
+    },
+    {
+      "viewport": 1440,
+      "route": "/evidence/8018-1440.webp",
+      "originalPngSha256": "db3ea90c27cc97d6e3921175a41dd5c781bd4bf132119fe2d4e3cd727478e71d",
+      "sourceWidth": 1440,
+      "sourceHeight": 1319,
+      "optimizedPreviewSha256": "ee9f7ef18aed533c40bfed472e086ac6b921bdb52f0fd5a5e20f3f01bd2a7194",
+      "optimizedPreviewBytes": 924,
+      "optimizedPreviewResizedToMax": "210 x 450 pixels",
+      "previewHosting": "Cloudflare Access protected worker only"
+    }
+  ]
+}
