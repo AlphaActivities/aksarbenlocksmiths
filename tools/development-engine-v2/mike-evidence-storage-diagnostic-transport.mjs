@@ -39,7 +39,9 @@ export function makeDiagnosticSupabaseClient(url, key, _options, fetcher = fetch
         return {
           async download(path) {
             const response = await storageRequest(path);
-            return response.ok ? {data: await response.blob()} : {error: {status: response.status}};
+            if (response.ok) return {data: await response.blob()};
+            const details = await response.json().catch(() => ({}));
+            return {error: {status: response.status, error: details?.error, message: details?.message}};
           },
           async upload(path, body, options) {
             const response = await storageRequest(path, {
