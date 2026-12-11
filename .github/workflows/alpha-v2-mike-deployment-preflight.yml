@@ -8,6 +8,7 @@ permissions:
   actions: read
 jobs:
   preflight:
+    environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,7 +30,7 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -eu
-          test -n "$CF_TOKEN" || { echo "Repository token unavailable"; exit 1; }
+          test -n "$CF_TOKEN" || { echo "Staging environment token unavailable"; exit 1; }
           test "$CF_ACCOUNT" = ea4a4dad50a39fabf0db657c6788f924 || { echo "Account missing or mismatched"; exit 1; }
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/scripts/alpha-v2-trusted-runner/settings")
           echo "Private executor settings HTTP $code"
