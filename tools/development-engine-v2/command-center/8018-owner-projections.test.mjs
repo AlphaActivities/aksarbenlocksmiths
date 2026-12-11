@@ -31,7 +31,7 @@ test('private UI labels 8018 as an assignment and validates evidence links befor
 
 test('iPhone PWA invalidates prior static cache so the corrected app is visible after refresh',()=>{
  const sw=readFileSync(new URL('./sw.js',import.meta.url),'utf8');
- assert.match(sw,/alpha-v2-command-center-static-v30/);
+ assert.match(sw,/alpha-v2-command-center-static-v31/);
  assert.match(sw,/caches\.delete\(k\)/);
  assert.match(sw,/Never cache authenticated API responses/);
 });
