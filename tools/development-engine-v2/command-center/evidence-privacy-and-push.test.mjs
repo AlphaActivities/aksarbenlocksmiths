@@ -50,6 +50,18 @@ test('8019 only a proposed new protected assignment with no replay',()=>{
  assert.equal(proposal.signature,null);
  assert.equal(proposal.grantId,null);
 });
+test('Worker image handler patch is narrowly scoped to private synthetic image routes',()=>{
+ const patch=JSON.parse(source('private-gallery-worker-patch.review.json'));
+ assert.deepEqual(patch.allowedPaths,evidence.previews.map(p=>p.route));
+ assert(patch.allowedPaths.every(path=>patch.bodyTo.includes(path)));
+ assert.match(patch.typeTo,/image\/webp/);
+ assert.match(patch.bodyTo,/Uint8Array\.from\(atob\(ASSETS\[p\]\)/);
+ assert.match(patch.bodyTo,/Cache-Control/);
+ assert.equal(patch.productionAllowed,false);
+ assert.equal(patch.githubContainsImageBytes,false);
+ assert(evidence.previews.every(x=>/^[a-f0-9]{64}$/.test(x.optimizedPreviewSha256)));
+ assert.equal(evidence.previews.reduce((s,x)=>s+x.optimizedPreviewBytes,0),5130);
+});
 test('Evidence assets remain noncached private URLs',()=>{
  assert.match(sw,/static-v30/);
  assert.doesNotMatch(sw,/evidence\/8018-390/);
