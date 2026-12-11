@@ -4,6 +4,8 @@ on:
     paths:
       - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
       - tools/development-engine-v2/mike-evidence-runtime.mjs
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic.mjs
+      - tools/development-engine-v2/command-center/mike-evidence-storage-diagnostic.review.sql
       - tools/development-engine-v2/overnight-8019-evidence-capture.mjs
       - tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
       - tools/development-engine-v2/overnight-8019-capture-orchestration.mjs

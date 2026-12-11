@@ -391,3 +391,43 @@ test('private runtime denies disabled execution and mismatched 8020 workflow ide
   }), /identity differs/);
   await assert.rejects(runRegisteredMikeEvidence({env, event, ports}), /plan does not match/);
 });
+
+test('private storage diagnostic verifies both namespaces and fails closed before credential access when disabled', async () => {
+  const {verifyMikeEvidenceStorage} = await import('./mike-evidence-storage-diagnostic.mjs');
+  const userId = request.before.version;
+  const env = {
+    ALPHA_V2_MIKE_STORAGE_DIAGNOSTIC_ENABLED: '1',
+    MIKE_EVIDENCE_SUPABASE_KEY: 'sb_publishable_fixture',
+    MIKE_EVIDENCE_SUPABASE_USER_ID: userId
+  };
+  await assert.rejects(verifyMikeEvidenceStorage({
+    env: {...env, ALPHA_V2_MIKE_EVIDENCE_ENABLED: '1'}, createClient: assert.fail, probeId: userId
+  }), /disabled/);
+  const objects = new Map();
+  const createClient = () => {
+    let signedIn = false;
+    return {
+      auth: {signInWithPassword: async () => {
+        signedIn = true;
+        return {data: {user: {id: userId}, session: {access_token: 'fixture'}}};
+      }},
+      storage: {from: () => ({
+        upload: async (path, body, {upsert}) => {
+          if (!signedIn || upsert || path.endsWith('/8018.json')) return {error: {statusCode: '403'}};
+          if (objects.has(path)) return {error: {error: 'Duplicate'}};
+          objects.set(path, body);
+          return {data: {}};
+        },
+        download: async path => signedIn ? {data: objects.get(path)} : {error: {statusCode: '404'}}
+      })}
+    };
+  };
+  const options = {env, createClient, probeId: userId};
+  const result = await verifyMikeEvidenceStorage(options);
+  assert.deepEqual(result, {authenticated: true, upload: true, download: true,
+    anonymousDenied: true, overwriteDenied: true, outOfScopeDenied: true});
+  assert.deepEqual(await verifyMikeEvidenceStorage(options), result);
+  assert.deepEqual([...objects.keys()].sort(), [
+    `diagnostics/${userId}/8019.json`, `diagnostics/${userId}/8020.json`
+  ]);
+});
