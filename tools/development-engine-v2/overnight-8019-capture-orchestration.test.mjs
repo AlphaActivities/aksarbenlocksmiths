@@ -171,3 +171,39 @@ test('private runner captures both revisions and stores the validated receipt us
   assert.equal(receipt.captures.length, 6);
   for (const capture of receipt.captures) assert.ok(objects.has(capture.objectKey));
 });
+
+test('durable workflow resumes evidence after promotion without repeating prior steps', async () => {
+  const {run8019Workflow} = await import('./overnight-8019-workflow.mjs');
+  const completed = new Map();
+  const calls = [];
+  let interrupt = true;
+  const digest = 'a'.repeat(64);
+  const evidence = Object.assign(async () => {
+    calls.push('evidence');
+    if (interrupt) throw Error('browser interrupted');
+    return {receipt: {verified: true}, visualEvidenceDigest: digest};
+  }, {captureBefore: async () => calls.push('before')});
+  const ports = {
+    step: {do: async (name, action) => {
+      if (!completed.has(name)) completed.set(name, await action());
+      return completed.get(name);
+    }},
+    loadAuthorizedPlan: async () => ({
+      assignmentId: '8019', client: 'mike', productionAllowed: false, customerDataAccess: false,
+      additionalSpendCents: 0, before: request.before, candidateSha: request.candidateSha, browserRunId: 4
+    }),
+    evidence,
+    promote: async () => {
+      calls.push('promote');
+      return {...request.after, verified: true, candidateSha: request.candidateSha, stagingRunId: 5};
+    },
+    complete: async input => {
+      calls.push('complete');
+      return {assignmentId: '8019', status: 'verified', visualEvidenceDigest: input.visualEvidenceDigest};
+    }
+  };
+  await assert.rejects(run8019Workflow(ports), /browser interrupted/);
+  interrupt = false;
+  assert.equal((await run8019Workflow(ports)).status, 'verified');
+  assert.deepEqual(calls, ['before', 'promote', 'evidence', 'evidence', 'complete']);
+});
