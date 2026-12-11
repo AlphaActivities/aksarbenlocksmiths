@@ -225,7 +225,7 @@ dd {
 .c1-queue-group {
   --queue-accent: #b9cce8;
   padding: clamp(12px, 2.5vw, 20px);
-  margin: 20px 0;
+  margin: 28px 0;
   border: 1px solid #374663;
   border-inline-start: 5px solid var(--queue-accent);
   border-radius: 12px;
