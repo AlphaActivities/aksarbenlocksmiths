@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeMikeRuntimeProviders} from './mike-evidence-runtime-providers.mjs';
-const env={ALPHA_V2_MIKE_EVIDENCE_ENABLED:'1',ALPHA_CLOUDFLARE_ACCOUNT:'ea4a4dad50a39fabf0db657c6788f924',CLOUDFLARE_API_TOKEN:'fixture',ALPHA_VISUAL_BROWSER:{}};
+const env={ALPHA_V2_MIKE_EVIDENCE_ENABLED:'1',ALPHA_CLOUDFLARE_ACCOUNT:'ea4a4dad50a39fabf0db657c6788f924',CLOUDFLARE_API_TOKEN:'fixture',WORKERS_FREE_CONFIRMED:'1',ALPHA_VISUAL_BROWSER:{}};
 const deps={postgres:()=>{},createClient:()=>{},authorizeEvidence:()=>{},acceptedEngineeringSha:'a'.repeat(40),signerCommit:'b'.repeat(40)};
 test('disabled runtime never opens browser',async()=>{
  const create=makeMikeRuntimeProviders({...deps,openBrowser:()=>{throw Error('unexpected')}});
