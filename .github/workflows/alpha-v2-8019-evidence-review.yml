@@ -4,6 +4,7 @@ on:
     paths:
       - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
       - tools/development-engine-v2/mike-evidence-runtime.mjs
+      - tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
       - tools/development-engine-v2/mike-evidence-storage-diagnostic.mjs
       - tools/development-engine-v2/mike-evidence-storage-diagnostic-worker.mjs
       - tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.mjs
@@ -41,6 +42,7 @@ jobs:
           node-version: '22'
       - name: Validate 8019 review code without touching private runner
         run: |
+          node --test tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
           node --test tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.test.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
