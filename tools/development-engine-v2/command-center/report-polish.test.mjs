@@ -25,5 +25,5 @@ test('Sensitive technical IDs only in copyable raw engineering receipt',()=>{
 test('Pin 8018 visibly first in Engineering Lab, never change true internal task ordering',()=>{
  assert.match(app,/sort\(\(a,b\)=>a\.id==='0800'\?-1:b\.id==='0800'\?1:/);
  assert.match(app,/\$\('lab-list'\)\.innerHTML/);
- assert.match(sw,/static-v30/);
+ assert.match(sw,/static-v31/);
 });
