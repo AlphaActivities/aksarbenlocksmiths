@@ -34,6 +34,26 @@ export function validate8019Manifest(raw){
  for(const width of VIEWPORTS)for(const phase of ['before','after'])if(!set.has(width+':'+phase))throw Error('Capture pair incomplete');
  return Object.freeze({assignmentId:ASSIGNMENT_ID,kind:EVIDENCE_KIND,source:raw.source,candidateSha:raw.candidateSha,stagingCommit:raw.stagingCommit,stagingVersion:raw.stagingVersion,browserRunId:raw.browserRunId,stagingRunId:raw.stagingRunId,visualEvidenceDigest:raw.visualEvidenceDigest,captures:raw.captures.map(c=>Object.freeze({...c}))});
 }
+export function verify8019ExecutionAuthorization(authorization,{now=new Date()}={}){
+ // The review code is deliberately not the independent Ed25519 signer.
+ // Require fresh offline proof from that signer before any runner may consume evidence.
+ if(!object(authorization)||authorization.assignmentId!==ASSIGNMENT_ID||authorization.approved!==true||
+     authorization.productionAllowed!==false||authorization.customerDataAccess!==false||
+     authorization.additionalSpendCents!==0||!safeHex(authorization.manifestDigest)||
+     !safeHex(authorization.grantId)||!safeHex(authorization.signature,128)||
+     authorization.issuer!=='alpha-v2-independent-signer'||
+     typeof authorization.expiresAt!=='string'||!Number.isFinite(Date.parse(authorization.expiresAt))||
+     new Date(authorization.expiresAt)<=now||!Array.isArray(authorization.allowedFiles)||
+     authorization.allowedFiles.length!==2)throw Error('8019 independent authorization missing or invalid');
+ const expected=[
+  'tools/development-engine-v2/overnight-8019-evidence-capture.mjs',
+  'tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs'
+ ];
+ if(expected.some(path=>!authorization.allowedFiles.includes(path))||authorization.allowedFiles.some(path=>!expected.includes(path)))throw Error('8019 file scope outside proposal');
+ // Shape checking is NOT cryptographic verification. The independent signing
+ // workflow must verify Ed25519 signature, revocations and digest separately.
+ return Object.freeze({requiresIndependentCryptographicVerification:true,assignmentId:ASSIGNMENT_ID,allowedFiles:expected});
+}
 export async function verify8019Captures(manifest,sourceDirectory,{read=readFile}={}){
  const accepted=validate8019Manifest(manifest);
  const root=resolve(sourceDirectory);
