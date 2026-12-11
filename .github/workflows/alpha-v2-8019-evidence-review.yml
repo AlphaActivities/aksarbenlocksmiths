@@ -10,6 +10,7 @@ on:
       - tools/development-engine-v2/overnight-8019-private-runner.mjs
       - tools/development-engine-v2/overnight-8019-workflow.mjs
       - tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
+      - tools/development-engine-v2/command-center/8019-verified-inbox*.sql
       - tools/development-engine-v2/command-center/assignment-8019-proposal.review.json
       - .github/workflows/alpha-v2-8019-evidence-review.yml
 permissions:
@@ -32,3 +33,28 @@ jobs:
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
           node --test tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
           node --input-type=module -e "import fs from 'node:fs'; const a=JSON.parse(fs.readFileSync('tools/development-engine-v2/command-center/assignment-8019-proposal.review.json')); if(a.assignmentId!=='8019'||a.launchAllowed!==false||a.signature!==null||a.grantId!==null||a.constraints.additionalSpendCents!==0||a.constraints.productionDeployment!==false)process.exit(1)"
+
+  verify-inbox:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify receipt and inbox in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/8019-verified-inbox.test.sql
