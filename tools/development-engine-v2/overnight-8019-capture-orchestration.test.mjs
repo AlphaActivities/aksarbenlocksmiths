@@ -125,9 +125,10 @@ test('private runner captures both revisions and stores the validated receipt us
   const {make8019PrivateEvidenceRunner} = await import('./overnight-8019-private-runner.mjs');
   const objects = new Map();
   const revisions = [];
+  let activeVersion = request.before.version;
   const run = make8019PrivateEvidenceRunner({
     authorize: async scope => scope.assignmentId === '8019',
-    readDeployment: async (commit, version) => ({
+    readDeployment: async (commit, version) => version !== activeVersion ? null : ({
       receipt: {state: 'verified', sha: commit, version},
       readAsset: async () => {throw Error('Unused by the fixture browser');},
       verifyVersion: async () => revisions.push(version)
@@ -144,19 +145,28 @@ test('private runner captures both revisions and stores the validated receipt us
       })
     })},
     bucket: {
-      get: async key => objects.has(key) ? {text: async () => objects.get(key)} : null,
-      put: async (key, value) => {
+      get: async key => {
+        if (!objects.has(key)) return null;
+        const {value, options} = objects.get(key);
+        return {text: async () => value, arrayBuffer: async () => Uint8Array.from(value).buffer,
+          customMetadata: options.customMetadata};
+      },
+      put: async (key, value, options) => {
         if (objects.has(key)) return null;
-        objects.set(key, value);
+        objects.set(key, {value, options});
         return {};
       }
     }
   });
+  await assert.rejects(run(request), /checkpoint missing/);
+  await run.captureBefore(request.before);
+  activeVersion = request.after.version;
+  await run.captureBefore(request.before);
   const result = await run(request);
   assert.deepEqual(revisions, [
     ...Array(3).fill(request.before.version), ...Array(3).fill(request.after.version)
   ]);
-  const receipt = JSON.parse(objects.get('alpha-v2/private-evidence/8019/receipt.json'));
+  const receipt = JSON.parse(objects.get('alpha-v2/private-evidence/8019/receipt.json').value);
   assert.equal(receipt.visualEvidenceDigest, result.visualEvidenceDigest);
   assert.equal(receipt.captures.length, 6);
   for (const capture of receipt.captures) assert.ok(objects.has(capture.objectKey));
