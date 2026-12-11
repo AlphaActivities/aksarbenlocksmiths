@@ -263,3 +263,31 @@ test('intake retries dispatch against the same registration without exposing the
   assert.deepEqual(await submit8019(input), {assignmentId: '8019', instanceId, status: 'submitted'});
   await assert.rejects(submit8019({...input, authorize: async () => null, sql: assert.fail}), /authorization denied/);
 });
+
+test('Supabase private storage preserves baseline metadata with create only uploads', async () => {
+  const {createHash} = await import('node:crypto');
+  const {make8019SupabaseStorage} = await import('./overnight-8019-supabase-storage.mjs');
+  const bytes = png(390);
+  let stored;
+  const bucket = make8019SupabaseStorage({
+    async upload(_path, body, options) {
+      assert.equal(options.upsert, false);
+      if (stored) return {error: {error: 'Duplicate'}};
+      stored = new Blob([body]);
+      return {data: {}};
+    },
+    async download() {
+      return stored ? {data: stored} : {error: {statusCode: '404'}};
+    }
+  });
+  const key = `alpha-v2/private-evidence/8019/before/${request.before.commit}/${request.before.version}/390.png`;
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const options = {onlyIf: {etagDoesNotMatch: '*'}, customMetadata: {sha256}};
+  assert.equal(await bucket.get(key), null);
+  await bucket.put(key, bytes, options);
+  assert.equal(await bucket.put(key, bytes, options), null);
+  const saved = await bucket.get(key);
+  assert.equal(saved.customMetadata.sha256, sha256);
+  assert.deepEqual(Buffer.from(await saved.arrayBuffer()), bytes);
+  await assert.rejects(bucket.get('another-client/receipt.json'), /path denied/);
+});
