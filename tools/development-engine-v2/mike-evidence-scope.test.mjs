@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchesMikeEvidenceScope as match} from './mike-evidence-scope.mjs';
+const flags={client:'mike',productionAllowed:false,customerDataAccess:false,additionalSpendCents:0};
+const before={commit:'a'.repeat(40),version:'11111111-1111-1111-1111-111111111111'};
+const plan={...flags,assignmentId:'8019',before,candidateSha:'b'.repeat(40),browserRunId:12};
+const scope={...flags,assignmentId:'8019',target:'private_staging_only',before};
+const after={...scope,after:{commit:plan.candidateSha,version:'22222222-2222-2222-2222-222222222222'},candidateSha:plan.candidateSha,browserRunId:12,stagingRunId:13};
+test('matches exact before and after scopes',()=>{assert.equal(match(plan,{...scope,phase:'before'}),true);assert.equal(match(plan,after),true);});
+test('rejects cross assignment and unsafe scopes',()=>{for(const patch of [{assignmentId:'8020'},{productionAllowed:true},{customerDataAccess:true},{additionalSpendCents:1},{target:'production'},{client:'juan'}])assert.equal(match(plan,{...after,...patch}),false);});
+test('rejects mismatched revisions and evidence',()=>{for(const patch of [{before:{...before,commit:'c'.repeat(40)}},{after:before},{candidateSha:'c'.repeat(40)},{browserRunId:99},{stagingRunId:0},{phase:'before'}])assert.equal(match(plan,{...after,...patch}),false);});
+test('rejects missing plan and incomplete scope',()=>{assert.equal(match(null,after),false);assert.equal(match(plan,scope),false);});
