@@ -1,3 +1,5 @@
+import {makeMikeActiveWorker} from './mike-evidence-cloudflare-deployment.mjs';
+import {makeMikePrivateAccess} from './mike-evidence-private-access.mjs';
 import {makeMikePredecessorStorage} from './mike-evidence-predecessor-storage.mjs';
 import {makeMikeGitHubProviders} from './mike-evidence-github-providers.mjs';
 import {makeMikeVersionAssets} from './mike-evidence-service-assets.mjs';
@@ -10,6 +12,8 @@ export function makeMikeEvidenceProviderFactory(createRuntimeProviders) {
     const github = makeMikeGitHubProviders(env,{reviewed:runtime.reviewed,fetcher:runtime.fetcher});
     const openVersionAssets = makeMikeVersionAssets(env.ALPHA_VISUAL_ASSETS);
     const predecessorStorage = makeMikePredecessorStorage(env, runtime.createClient);
-    return {...runtime,...github,openVersionAssets,predecessorStorage};
+    const readActiveWorker = makeMikeActiveWorker(env, runtime.fetcher);
+    const checkPrivateAccess = makeMikePrivateAccess(env, runtime.fetcher);
+    return {...runtime,...github,openVersionAssets,predecessorStorage,readActiveWorker,checkPrivateAccess};
   };
 }
