@@ -1,3 +1,4 @@
+import {makeMikePredecessorStorage} from './mike-evidence-predecessor-storage.mjs';
 import {makeMikeGitHubProviders} from './mike-evidence-github-providers.mjs';
 import {makeMikeVersionAssets} from './mike-evidence-service-assets.mjs';
 
@@ -8,6 +9,7 @@ export function makeMikeEvidenceProviderFactory(createRuntimeProviders) {
     const runtime = await createRuntimeProviders(env);
     const github = makeMikeGitHubProviders(env,{reviewed:runtime.reviewed,fetcher:runtime.fetcher});
     const openVersionAssets = makeMikeVersionAssets(env.ALPHA_VISUAL_ASSETS);
-    return {...runtime,...github,openVersionAssets};
+    const predecessorStorage = makeMikePredecessorStorage(env, runtime.createClient);
+    return {...runtime,...github,openVersionAssets,predecessorStorage};
   };
 }
