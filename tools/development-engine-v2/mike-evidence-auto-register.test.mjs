@@ -49,7 +49,7 @@ test('lease-less kickoff checkpoints registration before loading the registered 
     registerAuthorizedIntent:async x=>{assert.deepEqual(x,input);log.push('register');return lease;},
     loadAuthorizedPlan:async x=>{assert.deepEqual(x,{assignmentId,manifestDigest,lease});log.push('load');throw Error('stop before touching storage');}
   };
-  const step={do:async (label,opts,run)=>{assert.match(label,/verify and register signed intent/);assert.equal(opts.retries.limit,0);return run();}};
+  const step={do:async (label,opts,run)=>{assert.match(label,/verify and register signed intent/);assert.deepEqual(opts.retries,{limit:0,delay:'1 second'});assert.equal(opts.timeout,'30 seconds');return run();}};
   await assert.rejects(runRegisteredMikeEvidence({event,step,env,ports}),/stop before touching storage/);
   assert.deepEqual(log,['register','load']);
   log.length=0;

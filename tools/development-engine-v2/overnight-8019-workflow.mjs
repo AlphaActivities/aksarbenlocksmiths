@@ -10,7 +10,7 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
     throw Error('Private 8019 workflow dependencies unavailable');
   }
   const retryOptions = {retries: {limit: 2, delay: '10 seconds', backoff: 'exponential'}};
-  const promotionOptions = {retries: {limit: 0}};
+  const promotionOptions = {retries: {limit: 0, delay: '1 second'}, timeout: '1 minute'};
   const plan = await step.do(`${assignmentId} load independently authorized plan`, retryOptions, async () => {
     const authorized = await loadAuthorizedPlan(assignmentId);
     if (authorized?.assignmentId !== assignmentId || authorized.client !== 'mike' ||

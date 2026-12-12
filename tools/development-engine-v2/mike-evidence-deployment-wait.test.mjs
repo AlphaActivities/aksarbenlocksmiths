@@ -11,7 +11,7 @@ const promotion={operationKey:`${assignmentId}:${manifestDigest}`,baseCommit:bef
 const digest='d'.repeat(64);
 function inputs({alwaysPending=false,writeError=false}={}) {
   const trace=[];
-  const step={do:async (_name,opts,cb)=>(cb??opts)(),sleep:async (_name,duration)=>{assert.equal(duration,'20 seconds');trace.push('wait');}};
+  const step={do:async (_name,opts,cb)=>{if(cb) assert.ok(opts.retries.delay); return (cb??opts)();},sleep:async (_name,duration)=>{assert.equal(duration,'20 seconds');trace.push('wait');}};
   const ports={step,loadAuthorizedPlan:async()=>plan,evidence:Object.assign(async a=>{
     trace.push('after');assert.equal(a.after.version,version);return {receipt:{verified:true},visualEvidenceDigest:digest};
   },{captureBefore:async()=>trace.push('before')}),

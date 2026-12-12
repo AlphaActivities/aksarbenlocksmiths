@@ -19,7 +19,7 @@ export async function runRegisteredMikeEvidence({event, step, env, ports}) {
       throw Error('Authorized private registration is unavailable');
     }
     lease = await step.do(assignmentId + ' verify and register signed intent',
-      {retries:{limit:0}}, () => ports.registerAuthorizedIntent({assignmentId, manifestDigest, instanceId:event.instanceId}));
+      {retries:{limit:0,delay:'1 second'},timeout:'30 seconds'}, () => ports.registerAuthorizedIntent({assignmentId, manifestDigest, instanceId:event.instanceId}));
   }
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lease ?? '')) {
     throw Error('Private Mike workflow identity differs from registration (lease)');
