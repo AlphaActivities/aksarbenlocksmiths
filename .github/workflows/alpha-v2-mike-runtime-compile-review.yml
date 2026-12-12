@@ -18,11 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve review dependencies and compile isolated entry
+      - name: Install locked dependencies and compile isolated entry
         working-directory: tools/development-engine-v2/trusted-runtime
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm install --save-exact --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2 @cloudflare/playwright@1
           ./node_modules/.bin/esbuild mike-evidence-dependency-entry.mjs --bundle --platform=node --format=esm --external:cloudflare:* --outfile=mike-evidence-review-bundle.mjs
           node --check mike-evidence-review-bundle.mjs
       - uses: actions/upload-artifact@v4
