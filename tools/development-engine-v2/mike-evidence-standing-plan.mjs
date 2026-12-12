@@ -7,8 +7,8 @@ const encoder = new TextEncoder();
 
 // The pinned public key and signer commit come from trusted configuration.
 // Signature covers the exact manifest bytes, including both eligible plans.
-export async function verifyMikeStandingPlan({manifestBytes, signature, publicKey, signerCommit,
-  readRevocations, readVerifiedPredecessor, registration, now = Date.now()}) {
+export async function verifyMikeStandingIntent({manifestBytes, signature, publicKey, signerCommit,
+  readRevocations, readVerifiedPredecessor, intent, now = Date.now()}) {
   if (!(manifestBytes instanceof Uint8Array) || manifestBytes.length > 32768 ||
       !(signature instanceof Uint8Array) || signature.length !== 64 ||
       publicKey?.type !== 'public' || publicKey.algorithm?.name !== 'Ed25519' ||
@@ -33,10 +33,10 @@ export async function verifyMikeStandingPlan({manifestBytes, signature, publicKe
   if (!Array.isArray(revocations) || revocations.some(id => typeof id !== 'string') ||
       revocations.includes(grant.grantId)) throw Error('Mike standing grant revoked or revocations unavailable');
 
-  const {assignmentId, manifestDigest, lease} = registration ?? {};
+  const {assignmentId, manifestDigest} = intent ?? {};
   assignmentEvidencePrefix(assignmentId);
-  if (!digest.test(manifestDigest ?? '') || !uuid.test(lease ?? '') ||
-      registration.signerCommit !== signerCommit) throw Error('Mike standing registration differs');
+  if (!digest.test(manifestDigest ?? '') ||
+      intent.signerCommit !== signerCommit) throw Error('Mike standing registration differs');
   const plan = grant.plans.find(item => item.assignmentId === assignmentId);
   const planBytes = encoder.encode(JSON.stringify([grant.grantId, plan]));
   const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', planBytes)),
@@ -61,9 +61,17 @@ export async function verifyMikeStandingPlan({manifestBytes, signature, publicKe
   }
   if (!uuid.test(before.version ?? '')) throw Error('Mike staging baseline version invalid');
   return Object.freeze({
-    assignmentId, manifestDigest, lease, client: 'mike', productionAllowed: false,
+    assignmentId, manifestDigest, client: 'mike', productionAllowed: false,
     customerDataAccess: false, additionalSpendCents: 0, signerCommit,
     before: Object.freeze({commit: before.commit, version: before.version}),
     candidateSha: plan.candidateSha, browserRunId: plan.browserRunId
   });
+}
+
+// A registered plan additionally requires the exact durable lease. A verified
+// intent on its own never authorizes browser work or a staging promotion.
+export async function verifyMikeStandingPlan({registration, ...options}) {
+  if (!uuid.test(registration?.lease ?? '')) throw Error('Mike standing registration differs');
+  const intent = await verifyMikeStandingIntent({...options, intent: registration});
+  return Object.freeze({...intent, lease: registration.lease});
 }

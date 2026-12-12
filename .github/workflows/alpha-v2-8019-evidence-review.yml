@@ -88,6 +88,7 @@ jobs:
           node --test tools/development-engine-v2/mike-evidence-compose.test.mjs
           node --test tools/development-engine-v2/mike-evidence-deployment-bridge.test.mjs
           node --test tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-auto-register.test.mjs
           node --test tools/development-engine-v2/mike-evidence-standing-plan.test.mjs
           node --test tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.test.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.mjs

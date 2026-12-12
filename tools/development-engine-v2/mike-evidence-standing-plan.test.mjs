@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {verifyMikeStandingPlan} from './mike-evidence-standing-plan.mjs';
+import {verifyMikeStandingIntent, verifyMikeStandingPlan} from './mike-evidence-standing-plan.mjs';
 
 test('standing plan accepts both registered assignments and rejects tampering, revocation and lease mismatch', async () => {
   const keys = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
@@ -23,6 +23,16 @@ test('standing plan accepts both registered assignments and rejects tampering, r
   for (const plan of grant.plans) {
     const manifestDigest = createHash('sha256').update(JSON.stringify([grant.grantId, plan])).digest('hex');
     const registration = {assignmentId: plan.assignmentId, manifestDigest, lease: uuid, signerCommit};
+    const intent = {assignmentId: plan.assignmentId, manifestDigest, signerCommit};
+    const unregistered = await verifyMikeStandingIntent({...inputs, intent});
+    assert.equal(unregistered.assignmentId, plan.assignmentId);
+    assert.equal(Object.hasOwn(unregistered, 'lease'), false);
+    await assert.rejects(verifyMikeStandingIntent({...inputs, intent,
+      readRevocations: async () => [uuid]}), /revoked/);
+    if (plan.assignmentId === '8020') {
+      await assert.rejects(verifyMikeStandingIntent({...inputs, intent,
+        readVerifiedPredecessor: async () => null}), /predecessor receipt differs/);
+    }
     const result = await verifyMikeStandingPlan({...inputs, registration});
     assert.equal(result.assignmentId, plan.assignmentId);
     assert.equal(result.candidateSha, plan.candidateSha);

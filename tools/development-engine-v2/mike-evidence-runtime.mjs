@@ -6,12 +6,23 @@ import {runMikeEvidenceWorkflow} from './overnight-8019-workflow.mjs';
 
 export async function runRegisteredMikeEvidence({event, step, env, ports}) {
   if (env?.ALPHA_V2_MIKE_EVIDENCE_ENABLED !== '1') throw Error('Mike evidence execution disabled');
-  const {assignmentId, manifestDigest, lease} = event?.payload ?? {};
+  const {assignmentId, manifestDigest} = event?.payload ?? {};
+  let lease = event?.payload?.lease;
   assignmentEvidencePrefix(assignmentId);
   if (!/^[a-f0-9]{64}$/.test(manifestDigest ?? '') ||
-      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lease ?? '') ||
       event.instanceId !== `alpha-v2-${assignmentId}-${manifestDigest}`) {
     throw Error('Private Mike workflow identity differs from registration');
+  }
+  if (lease === undefined) {
+    if (Object.keys(event.payload).sort().join(',') !== 'assignmentId,manifestDigest' ||
+        typeof ports.registerAuthorizedIntent !== 'function' || typeof step?.do !== 'function') {
+      throw Error('Authorized private registration is unavailable');
+    }
+    lease = await step.do(assignmentId + ' verify and register signed intent',
+      {retries:{limit:0}}, () => ports.registerAuthorizedIntent({assignmentId, manifestDigest, instanceId:event.instanceId}));
+  }
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(lease ?? '')) {
+    throw Error('Private Mike workflow identity differs from registration (lease)');
   }
   const plan = await ports.loadAuthorizedPlan({assignmentId, manifestDigest, lease});
   if (plan?.assignmentId !== assignmentId || plan.manifestDigest !== manifestDigest ||
