@@ -3,11 +3,11 @@ const worker = 'aksarben-admin-review';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function makeMikeActiveWorker(env, fetcher = fetch) {
   if (env?.ALPHA_V2_MIKE_EVIDENCE_ENABLED !== '1') throw Error('Mike evidence execution disabled');
-  if (env.ALPHA_CLOUDFLARE_ACCOUNT !== account || !env.CLOUDFLARE_API_TOKEN) throw Error('Cloudflare identity unavailable');
+  if (env.ALPHA_CLOUDFLARE_ACCOUNT !== account || !env.MIKE_EVIDENCE_DEPLOYMENT_READ_TOKEN) throw Error('Cloudflare identity unavailable');
   return async function readActiveWorker(name) {
     if (name !== worker) throw Error('Worker outside Mike private staging scope');
     const response = await fetcher('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/'+worker+'/deployments', {
-      method: 'GET', redirect: 'error', headers: {Authorization: 'Bearer '+env.CLOUDFLARE_API_TOKEN}
+      method: 'GET', redirect: 'error', headers: {Authorization: 'Bearer '+env.MIKE_EVIDENCE_DEPLOYMENT_READ_TOKEN}
     });
     if (!response.ok) throw Error('Cloudflare deployment read failed: '+response.status);
     const body = await response.json();
