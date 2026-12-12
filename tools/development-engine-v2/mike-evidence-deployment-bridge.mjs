@@ -26,9 +26,11 @@ export function makeMikeDeploymentBridge({ readVerifiedDeployment, openVersionAs
     return {
       receipt: { state: 'verified', sha: commit, version },
       async readAsset(path) {
-        await verifyVersion();
+        // The actual service asset reader checks its pinned version before and
+        // after each response. Full provider/CI checks still bracket the capture.
+        if (assets.versionPinned !== true) await verifyVersion();
         const asset = await assets.readAsset(path);
-        await verifyVersion();
+        if (assets.versionPinned !== true) await verifyVersion();
         return asset;
       },
       verifyVersion

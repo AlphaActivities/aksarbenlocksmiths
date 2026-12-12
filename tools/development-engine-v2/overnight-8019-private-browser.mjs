@@ -40,7 +40,7 @@ export function make8019PrivateBrowserCapture({browser, readDeployment}) {
       const page = await context.newPage();
       const response = await page.goto(queueUrl, {waitUntil: 'domcontentloaded', timeout: 20000});
       if (response?.status() !== 200 || page.url() !== queueUrl) throw Error('Private queue failed to load');
-      await page.locator('.c1-queue-group').waitFor({state: 'visible', timeout: 10000});
+      await page.locator('.c1-queue-group').first().waitFor({state: 'visible', timeout: 10000});
       const bytes = await page.screenshot({type: 'png', animations: 'disabled', timeout: 10000});
       await deployment.verifyVersion();
       return {commit, version, privateAccessVerified: true, bytes};

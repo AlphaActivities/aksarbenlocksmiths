@@ -62,7 +62,7 @@ test('browser adapter admits only fixture and staged assets and rechecks identit
     newPage: async () => ({
       goto: async () => ({status: () => 200}),
       url: () => 'https://alpha-v2-visual-fixture.invalid/admin/queue',
-      locator: () => ({waitFor: async () => {}}),
+      locator: () => ({first: () => ({waitFor: async () => {}})}),
       screenshot: async () => png(390)
     }),
     close: async () => actions.push('closed')
@@ -140,7 +140,7 @@ test('private runner captures both revisions and stores the validated receipt us
       newPage: async () => ({
         goto: async () => ({status: () => 200}),
         url: () => 'https://alpha-v2-visual-fixture.invalid/admin/queue',
-        locator: () => ({waitFor: async () => {}}),
+        locator: () => ({first: () => ({waitFor: async () => {}})}),
         screenshot: async () => png(viewport.width)
       })
     })},

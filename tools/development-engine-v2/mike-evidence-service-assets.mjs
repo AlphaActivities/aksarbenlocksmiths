@@ -7,7 +7,7 @@ export function makeMikeVersionAssets(binding) {
       if (identity?.scope !== 'private-admin-visual-assets' || identity.version !== version) throw Error('Private asset version mismatch');
     }
     await verify();
-    return {commit,version,async readAsset(path) {
+    return {commit,version,versionPinned:true,async readAsset(path) {
       if (typeof path !== 'string' || (path !== '/admin/index.html' && !/^\/assets\/[A-Za-z0-9_-]{1,120}\.(css|js)$/.test(path))) throw Error('Private asset path rejected');
       await verify();
       const response = await binding.readAsset({path,version});

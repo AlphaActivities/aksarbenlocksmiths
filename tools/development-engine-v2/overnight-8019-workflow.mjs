@@ -1,4 +1,5 @@
 import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
+import {VIEWPORTS} from './overnight-8019-evidence-capture.mjs';
 
 // Durable step coordinator for the private Workflow. Ports are supplied by
 // the Worker, never by a request. Promotion and completion must be idempotent
@@ -18,7 +19,20 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
         authorized.additionalSpendCents !== 0) throw Error('8019 private staging plan denied');
     return authorized;
   });
-  await step.do(`${assignmentId} retain baseline before promotion`, async () => {
+  // Browser and asset calls are budgeted per viewport. Durable pauses also
+  // keep the account below its free-tier browser launch rate.
+  const perViewport = typeof evidence.captureBeforeViewport === 'function' &&
+    typeof evidence.captureAfterViewport === 'function';
+  if (perViewport) {
+    if (typeof step.sleep !== 'function') throw Error('Durable browser pacing unavailable');
+    for (const [i,viewport] of VIEWPORTS.entries()) {
+      if (i > 0) await step.sleep(`${assignmentId} wait for before browser ${viewport}`, '20 seconds');
+      await step.do(`${assignmentId} retain before viewport ${viewport}`, promotionOptions, async () => {
+        await evidence.captureBeforeViewport(plan.before,viewport);
+        return true;
+      });
+    }
+  } else await step.do(`${assignmentId} retain baseline before promotion`, async () => {
     await evidence.captureBefore(plan.before);
     return true;
   });
@@ -45,11 +59,21 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
     throw Error('Independent staging promotion evidence missing');
   }
   const after = {commit: result.commit, version: result.version, stagingRunId: result.stagingRunId};
+  const request = {
+    before: plan.before, after: {commit: after.commit, version: after.version},
+    candidateSha: plan.candidateSha, browserRunId: plan.browserRunId, stagingRunId: after.stagingRunId
+  };
+  if (perViewport) {
+    request.afterCheckpoints = [];
+    for (const viewport of VIEWPORTS) {
+      await step.sleep(`${assignmentId} wait for after browser ${viewport}`, '20 seconds');
+      const checkpoint = await step.do(`${assignmentId} retain after viewport ${viewport}`, promotionOptions,
+        () => evidence.captureAfterViewport(request,viewport));
+      request.afterCheckpoints.push(checkpoint);
+    }
+  }
   const verified = await step.do(`${assignmentId} retain and verify six screenshots`, async () => {
-    const result = await evidence({
-      before: plan.before, after: {commit: after.commit, version: after.version},
-      candidateSha: plan.candidateSha, browserRunId: plan.browserRunId, stagingRunId: after.stagingRunId
-    });
+    const result = await evidence(request);
     if (result?.receipt?.verified !== true ||
         !/^[a-f0-9]{64}$/.test(result.visualEvidenceDigest ?? '')) {
       throw Error('8019 visual receipt missing');
