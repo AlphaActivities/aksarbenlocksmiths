@@ -25,7 +25,22 @@ test('rejects response type mismatch',async()=>{
 test('rejects version change during read',async()=>{
  const binding=fixture();
  let count=0;
- binding.readIdentity=async()=>({scope:'private-admin-visual-assets',version:++count<3?'v1':'v2'});
+ binding.readIdentity=async()=>({scope:'private-admin-visual-assets',version:++count<2?'v1':'v2'});
  const assets=await makeMikeVersionAssets(binding)(identity);
  await assert.rejects(assets.readAsset('/admin/index.html'),/version mismatch/);
+});
+
+test('three pinned assets use four identity reads rather than seven',async()=>{
+ const binding=fixture(); let identities=0, reads=0;
+ binding.readIdentity=async()=>{identities++;return {scope:'private-admin-visual-assets',version:'v1'};};
+ binding.readAsset=async({path,version})=>{reads++;return new Response('body',{headers:{'content-type':path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':'text/html','x-alpha-visual-version':version}});};
+ const assets=await makeMikeVersionAssets(binding)(identity);
+ for(const path of ['/admin/index.html','/assets/main.css','/assets/main.js']) await assets.readAsset(path);
+ assert.equal(identities,4); assert.equal(reads,3);
+});
+test('rejects incorrect asset response version even when identity is correct',async()=>{
+ const binding=fixture();
+ binding.readAsset=async()=>new Response('body',{headers:{'content-type':'text/html','x-alpha-visual-version':'v2'}});
+ const assets=await makeMikeVersionAssets(binding)(identity);
+ await assert.rejects(assets.readAsset('/admin/index.html'),/response mismatch/);
 });
