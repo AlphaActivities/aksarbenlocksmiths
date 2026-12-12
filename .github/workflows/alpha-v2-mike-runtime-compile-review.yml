@@ -1,0 +1,40 @@
+name: Alpha V2 Mike runtime compilation review
+on:
+  pull_request:
+    paths:
+      - 'tools/development-engine-v2/**'
+      - '.github/workflows/alpha-v2-mike-runtime-compile-review.yml'
+permissions:
+  contents: read
+jobs:
+  compile:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies and compile isolated entry
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/esbuild mike-evidence-dependency-entry.mjs --bundle --platform=node --format=esm --external:cloudflare:* --outfile=mike-evidence-review-bundle.mjs
+          node --check mike-evidence-review-bundle.mjs
+      - name: Verify dormant live adapter and compile its private-review module
+        working-directory: tools/development-engine-v2/trusted-runtime
+        run: |
+          node --test mike-evidence-live-config.test.mjs
+          ./node_modules/.bin/esbuild mike-evidence-live-entry.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile="$RUNNER_TEMP/mike-evidence-live.mjs"
+          node --check "$RUNNER_TEMP/mike-evidence-live.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mike-runtime-compile-review-only
+          path: |
+            tools/development-engine-v2/trusted-runtime/package.json
+            tools/development-engine-v2/trusted-runtime/package-lock.json
+            tools/development-engine-v2/trusted-runtime/mike-evidence-review-bundle.mjs
+          retention-days: 3

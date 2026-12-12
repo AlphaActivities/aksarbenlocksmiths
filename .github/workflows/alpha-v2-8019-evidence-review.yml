@@ -2,8 +2,54 @@ name: Alpha V2 assignment 8019 private evidence validator review
 on:
   pull_request:
     paths:
+      - tools/development-engine-v2/mike-evidence-browser-runtime*.mjs
+      - tools/development-engine-v2/mike-evidence-scope*.mjs
+      - tools/development-engine-v2/mike-evidence-runtime-providers*.mjs
+      - tools/development-engine-v2/mike-evidence-active-worker*.mjs
+      - tools/development-engine-v2/mike-evidence-private-access*.mjs
+      - tools/development-engine-v2/mike-evidence-cloudflare-deployment*.mjs
+      - tools/development-engine-v2/assignment-evidence-storage-keys.mjs
+      - tools/development-engine-v2/mike-candidate-browser-acceptance.mjs
+      - tools/development-engine-v2/mike-evidence-github-promotion.mjs
+      - tools/development-engine-v2/mike-evidence-predecessor-storage*.mjs
+      - tools/development-engine-v2/mike-evidence-runtime-export*.mjs
+      - tools/development-engine-v2/mike-evidence-provider-factory*.mjs
+      - tools/development-engine-v2/mike-evidence-service-assets*.mjs
+      - tools/development-engine-v2/mike-evidence-github-providers*.mjs
+      - tools/development-engine-v2/mike-evidence-installation*.mjs
+      - tools/development-engine-v2/mike-evidence-read-permissions*.mjs
+      - tools/development-engine-v2/mike-evidence-read-only*.mjs
+      - tools/development-engine-v2/mike-evidence-authenticated-github*.mjs
+      - tools/development-engine-v2/mike-evidence-github-transport*.mjs
+      - tools/development-engine-v2/mike-evidence-worker-export*.mjs
+      - tools/development-engine-v2/mike-evidence-compose*.mjs
+      - tools/development-engine-v2/mike-evidence-deployment-bridge*.mjs
+      - tools/development-engine-v2/mike-evidence-runtime.mjs
+      - tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic.mjs
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic-worker.mjs
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.mjs
+      - tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.test.mjs
+      - tools/development-engine-v2/command-center/mike-evidence-storage-diagnostic.review.sql
       - tools/development-engine-v2/overnight-8019-evidence-capture.mjs
       - tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
+      - tools/development-engine-v2/overnight-8019-capture-orchestration.mjs
+      - tools/development-engine-v2/overnight-8019-private-browser.mjs
+      - tools/development-engine-v2/overnight-8019-private-retention.mjs
+      - tools/development-engine-v2/overnight-8019-private-runner.mjs
+      - tools/development-engine-v2/overnight-8019-workflow.mjs
+      - tools/development-engine-v2/overnight-8019-completion-postgres.mjs
+      - tools/development-engine-v2/overnight-8019-intake.mjs
+      - tools/development-engine-v2/overnight-8019-supabase-storage.mjs
+      - tools/development-engine-v2/overnight-8019-storage-session.mjs
+      - tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
+      - tools/development-engine-v2/command-center/8019-verified-inbox*.sql
+      - tools/development-engine-v2/command-center/mike-evidence-runtime.review.sql
+      - tools/development-engine-v2/command-center/mike-evidence-registration-read.review.sql
+      - tools/development-engine-v2/mike-evidence-signer-provider.mjs
+      - tools/development-engine-v2/mike-evidence-predecessor.mjs
+      - tools/development-engine-v2/command-center/mike-evidence-predecessor.review.sql
+      - tools/development-engine-v2/mike-evidence-standing-plan*.mjs
       - tools/development-engine-v2/command-center/assignment-8019-proposal.review.json
       - .github/workflows/alpha-v2-8019-evidence-review.yml
 permissions:
@@ -22,7 +68,93 @@ jobs:
           node-version: '22'
       - name: Validate 8019 review code without touching private runner
         run: |
+          node --test tools/development-engine-v2/mike-evidence-browser-runtime.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-scope.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-active-worker.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-private-access.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-runtime-providers.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-cloudflare-deployment.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-predecessor-storage.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-runtime-export.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-provider-factory.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-service-assets.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-github-providers.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-installation.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-read-permissions.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-read-only.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-authenticated-github.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-github-transport.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-worker-export.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-compose.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-deployment-bridge.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-runtime-identity.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-auto-register.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-deployment-wait.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-standing-plan.test.mjs
+          node --test tools/development-engine-v2/mike-evidence-storage-diagnostic-transport.test.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.mjs
           node --check tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
-          node --test tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs
+          node --test tools/development-engine-v2/overnight-8019-evidence-capture.test.mjs tools/development-engine-v2/overnight-8019-capture-orchestration.test.mjs
           node --input-type=module -e "import fs from 'node:fs'; const a=JSON.parse(fs.readFileSync('tools/development-engine-v2/command-center/assignment-8019-proposal.review.json')); if(a.assignmentId!=='8019'||a.launchAllowed!==false||a.signature!==null||a.grantId!==null||a.constraints.additionalSpendCents!==0||a.constraints.productionDeployment!==false)process.exit(1)"
+
+  verify-inbox:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify receipt and inbox in disposable PostgreSQL
+        env:
+          PGPASSWORD: fixture
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/8019-verified-inbox.test.sql
+
+  verify-mike-candidates:
+    if: github.repository == 'AlphaActivities/aksarbenlocksmiths'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - assignment: '8019'
+            sha: d39a24009d420f00e1d9bc6b0715f4a326a32069
+          - assignment: '8020'
+            sha: 241564f990cfaf22e3fc618830895aa76114dc46
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: engineering
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          path: candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independently verify immutable Mike queue candidate in Chromium
+        working-directory: candidate
+        env:
+          ASSIGNMENT: ${{ matrix.assignment }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build:dev
+          cp ../engineering/tools/development-engine-v2/mike-candidate-browser-acceptance.mjs .candidate-browser-acceptance.mjs
+          node .candidate-browser-acceptance.mjs "$ASSIGNMENT"
