@@ -45,6 +45,7 @@ export async function runRegisteredMikeEvidence({event, step, env, ports}) {
     readDeployment: ports.readDeployment
   }, assignmentId);
   return runMikeEvidenceWorkflow({
-    step, loadAuthorizedPlan: async () => plan, evidence, promote: ports.promote, complete
+    step, loadAuthorizedPlan: async () => plan, evidence, promote: ports.promote,
+    confirmDeployment: ports.confirmDeployment, complete
   }, assignmentId);
 }

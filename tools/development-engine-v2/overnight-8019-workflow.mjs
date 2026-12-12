@@ -3,7 +3,7 @@ import {assignmentEvidencePrefix} from './assignment-evidence-storage-keys.mjs';
 // Durable step coordinator for the private Workflow. Ports are supplied by
 // the Worker, never by a request. Promotion and completion must be idempotent
 // on assignment ID and immutable plan identity, including on step retries.
-export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidence, promote, complete}, assignmentId) {
+export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidence, promote, confirmDeployment, complete}, assignmentId) {
   assignmentEvidencePrefix(assignmentId);
   if (typeof step?.do !== 'function' || typeof evidence?.captureBefore !== 'function' ||
       [loadAuthorizedPlan, evidence, promote, complete].some(port => typeof port !== 'function')) {
@@ -22,17 +22,29 @@ export async function runMikeEvidenceWorkflow({step, loadAuthorizedPlan, evidenc
     await evidence.captureBefore(plan.before);
     return true;
   });
-  const after = await step.do(`${assignmentId} promote and verify private staging`, promotionOptions, async () => {
-    const result = await promote(plan);
-    if (result?.verified !== true || result.candidateSha !== plan.candidateSha ||
-        result.commit === plan.before.commit || result.version === plan.before.version ||
-        !/^[a-f0-9]{40}$/.test(result.commit ?? '') ||
-        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(result.version ?? '') ||
-        !Number.isSafeInteger(result.stagingRunId) || result.stagingRunId < 1) {
-      throw Error('Independent staging promotion evidence missing');
+  // Commit the staging ref at most once. Builds may take minutes; all later
+  // attempts read status only and use durable sleeps, never another promotion.
+  const split = typeof confirmDeployment === 'function';
+  if (split && typeof step.sleep !== 'function') throw Error('Durable private staging wait unavailable');
+  const promotion = await step.do(split ? `${assignmentId} promote private staging once` :
+    `${assignmentId} promote and verify private staging`, promotionOptions, () => promote(plan));
+  let result = promotion;
+  if (split) {
+    for (let attempt=1;attempt<=13;attempt++) {
+      result = await step.do(`${assignmentId} read private staging receipt ${attempt}`, promotionOptions,
+        () => confirmDeployment(plan,promotion));
+      if (result != null) break;
+      if (attempt<13) await step.sleep(`${assignmentId} wait for staging build ${attempt}`, '20 seconds');
     }
-    return {commit: result.commit, version: result.version, stagingRunId: result.stagingRunId};
-  });
+  }
+  if (result?.verified !== true || result.candidateSha !== plan.candidateSha ||
+      result.commit === plan.before.commit || result.version === plan.before.version ||
+      !/^[a-f0-9]{40}$/.test(result.commit ?? '') ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(result.version ?? '') ||
+      !Number.isSafeInteger(result.stagingRunId) || result.stagingRunId < 1) {
+    throw Error('Independent staging promotion evidence missing');
+  }
+  const after = {commit: result.commit, version: result.version, stagingRunId: result.stagingRunId};
   const verified = await step.do(`${assignmentId} retain and verify six screenshots`, async () => {
     const result = await evidence({
       before: plan.before, after: {commit: after.commit, version: after.version},

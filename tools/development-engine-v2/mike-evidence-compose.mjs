@@ -3,7 +3,7 @@ import {makeMikeGitHubPromotion, makeMikeDeploymentEvidence} from './mike-eviden
 import {makeMikeDeploymentBridge} from './mike-evidence-deployment-bridge.mjs';
 import {makeMikeVerifiedPredecessor} from './mike-evidence-predecessor.mjs';
 import {makeMikeSignedIntentLoader, makeMikeSignedPlanLoader} from './mike-evidence-signer-provider.mjs';
-import {makeMikeStagingPromotion} from './mike-evidence-staging-promotion.mjs';
+import {makeMikeStagingConfirmation, makeMikeStagingPromotion} from './mike-evidence-staging-promotion.mjs';
 
 import {makeMikeCaptureAuthorization} from './mike-evidence-capture-authorization.mjs';
 import {makeMikeAuthorizedRegistrar} from './mike-evidence-auto-register.mjs';
@@ -30,5 +30,6 @@ export function composeMikeEvidencePorts(env, providers) {
   const loadSignedIntent = makeMikeSignedIntentLoader({signerCommit, readVerifiedPredecessor, fetcher});
   const registerAuthorizedIntent = makeMikeAuthorizedRegistrar({loadSignedIntent, registerSql, readDeployment});
   return {registerAuthorizedIntent, loadAuthorizedPlan, createClient, finishSql, authorizeEvidence, browser, readDeployment,
-    promote: makeMikeStagingPromotion({...promotion, ...deployment})};
+    promote: makeMikeStagingPromotion({...promotion, ...deployment, deferDeployment:true}),
+    confirmDeployment: makeMikeStagingConfirmation({readDeployment:deployment.readDeployment})};
 }
