@@ -9,7 +9,8 @@ export function makeMikeVersionAssets(binding) {
     await verify();
     return {commit,version,versionPinned:true,async readAsset(path) {
       if (typeof path !== 'string' || (path !== '/admin/index.html' && !/^\/assets\/[A-Za-z0-9_-]{1,120}\.(css|js)$/.test(path))) throw Error('Private asset path rejected');
-      await verify();
+      // Opening identity and each completed asset read are verified; the
+      // response itself must also carry the exact pinned version.
       const response = await binding.readAsset({path,version});
       const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'application/javascript';
       if (response?.status !== 200 || response.headers.get('x-alpha-visual-version') !== version || response.headers.get('content-type')?.split(';')[0].trim() !== type) throw Error('Private asset response mismatch');
