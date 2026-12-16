@@ -1,7 +1,7 @@
 // Review only: deployment requires reviewed capability grants and signed recovery authorization.
 import {makeMikeEvidenceDatabasePorts} from './mike-evidence-hyperdrive.mjs';
 export function makeMikeRecoveryDatabasePorts(env, postgres) {
-  const {registerSql} = makeMikeEvidenceDatabasePorts(env, postgres);
+  const {registerSql, finishSql} = makeMikeEvidenceDatabasePorts(env, postgres);
   async function claim({assignmentId, originalInstance, originalManifest, grantDigest}) {
     const [row] = await registerSql`select engine_v2.command_center_claim_mike_recovery(${assignmentId}::text,${originalInstance}::text,${originalManifest}::text,${grantDigest}::text) as result`;
     if (!row?.result) throw Error('Recovery claim not returned');
@@ -12,5 +12,16 @@ export function makeMikeRecoveryDatabasePorts(env, postgres) {
     if (!row?.result) throw Error('Recovery confirmation not returned');
     return row.result;
   }
-  return {claim, confirm};
+  async function finish({assignmentId, instanceId, grantDigest, lease, digest, objectKey}) {
+    if (assignmentId !== '8019' || instanceId !== 'alpha-v2-recovery-8019-' + grantDigest ||
+        !/^[a-f0-9]{64}$/.test(grantDigest ?? '') ||
+        !/^[a-f0-9]{64}$/.test(digest ?? '') ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(lease ?? '') ||
+        objectKey !== 'alpha-v2/private-evidence/8019/receipt.json') throw Error('Invalid recovery completion identity');
+    const [row] = await finishSql`select engine_v2.command_center_finish_mike_recovery(${assignmentId}::text,${instanceId}::text,${grantDigest}::text,${lease}::uuid,${digest}::text,${objectKey}::text) as result`;
+    if (row?.result?.assignmentId !== assignmentId || row.result.status !== 'verified' ||
+        row.result.visualEvidenceDigest !== digest) throw Error('Recovery completion not verified');
+    return row.result;
+  }
+  return {claim, confirm, finish};
 }
