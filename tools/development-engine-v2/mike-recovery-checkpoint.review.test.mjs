@@ -27,3 +27,15 @@ test('reject wrong phase',async()=>{const f=fixture();f.checkpoint.phase='after'
 test('reject authenticated wrong viewport PNG',async()=>{const f=fixture();const wrong=png(820);f.checkpoint.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',wrong)).toString('hex');f.readObject=async()=>wrong;await assert.rejects(restoreMikeCheckpoint(f),/dimensions/);});
 
 for(const viewport of [390,820,1440]) test('restore authenticated viewport '+viewport,async()=>{const f=fixture();const image=png(viewport);f.identity.viewport=viewport;f.checkpoint.viewport=viewport;f.checkpoint.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',image)).toString('hex');f.readObject=async()=>image;assert.equal((await restoreMikeCheckpoint(f)).identity.viewport,viewport);});
+
+for(const [name,mutate,expected] of [
+ ['bad CRC',b=>{b[b.length-1]^=1;return b;},/CRC/],
+ ['missing IEND',b=>b.subarray(0,b.length-12),/ending/],
+ ['trailing bytes',b=>Buffer.concat([b,Buffer.from([0])]),/ending/],
+ ['truncated chunk',b=>b.subarray(0,b.length-1),/chunk/]
+]) test('reject authenticated '+name,async()=>{
+ const f=fixture(), image=mutate(Buffer.from(bytes));
+ f.checkpoint.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',image)).toString('hex');
+ f.readObject=async()=>image;
+ await assert.rejects(restoreMikeCheckpoint(f),expected);
+});
