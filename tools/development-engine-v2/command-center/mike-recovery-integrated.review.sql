@@ -62,6 +62,7 @@ AS $finish$
 DECLARE
  saved engine_v2.command_center_8019_completion%ROWTYPE;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'Read committed required'; END IF;
  PERFORM 1 FROM engine_v2.command_center_8019_execution
  WHERE assignment_id = target_assignment AND manifest_digest = expected_manifest AND lease = expected_lease
  FOR UPDATE;
@@ -105,6 +106,7 @@ BEGIN
  SELECT * INTO STRICT saved FROM engine_v2.mike_evidence_recovery_claims WHERE assignment_id = target_assignment FOR UPDATE;
  IF saved.replacement_instance_id IS DISTINCT FROM replacement_instance OR saved.recovery_grant_digest IS DISTINCT FROM expected_grant THEN
  RAISE EXCEPTION 'Conflicting launch identity'; END IF;
+ IF saved.launch_intent_at IS NULL THEN RAISE EXCEPTION 'Launch permit missing'; END IF;
  IF saved.state = 'claimed' THEN
  UPDATE engine_v2.mike_evidence_recovery_claims SET state = 'launched' WHERE assignment_id = target_assignment RETURNING * INTO saved;
  END IF;
@@ -124,6 +126,7 @@ AS $finish$
 DECLARE claim engine_v2.mike_evidence_recovery_claims%ROWTYPE;
 DECLARE saved engine_v2.command_center_8019_completion%ROWTYPE;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'Read committed required'; END IF;
  IF target_assignment IS DISTINCT FROM '8019' OR digest IS NULL OR digest !~ '^[a-f0-9]{64}$' OR object_key IS DISTINCT FROM 'alpha-v2/private-evidence/8019/receipt.json' THEN
  RAISE EXCEPTION 'Invalid recovery receipt'; END IF;
  PERFORM 1 FROM engine_v2.command_center_8019_execution WHERE assignment_id = target_assignment FOR UPDATE;
