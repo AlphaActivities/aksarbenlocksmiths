@@ -13,9 +13,12 @@ export async function reconcileRecoveryLaunch(input, deps) {
   let observed = await deps.lookup(instanceId);
   if (observed.status === 'not_found' && claim.state === 'claimed') {
     await deps.verifyAuthorization(input);
-    // Provider must enforce uniqueness of this exact instance ID.
-    try { await deps.createUnique(instanceId, input); }
-    catch { /* Ambiguous create: reconcile, never blindly retry. */ }
+    const permit = await deps.consumeIntent({instanceId, grantDigest});
+    if (permit?.instanceId !== instanceId || permit.grantDigest !== grantDigest || typeof permit.acquired !== 'boolean') throw Error('Invalid launch permit');
+    if (permit.acquired) {
+      await deps.verifyAuthorization(input);
+      try { await deps.createUnique(instanceId, input); } catch { /* Reconcile ambiguous creation. */ }
+    }
     observed = await deps.lookup(instanceId);
   }
   if (observed.status !== 'found' || observed.instanceId !== instanceId ||
