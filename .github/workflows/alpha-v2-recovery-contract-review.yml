@@ -49,3 +49,13 @@ jobs:
           test "$(cat /tmp/a /tmp/b | grep -c '^t$')" = 1
           test "$(cat /tmp/a /tmp/b | grep -c '^f$')" = 1
           test "$(psql -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM engine_v2.mike_capacity_reservation')" = 1
+          winner=$(psql -At -c 'SELECT request_id FROM engine_v2.mike_capacity_reservation')
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.settle_mike_capacity('$winner')")" = f
+          psql -v ON_ERROR_STOP=1 -c "INSERT INTO engine_v2.mike_capacity_terminal_accounting VALUES ('$winner',repeat('c',64),clock_timestamp(),clock_timestamp())"
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.settle_mike_capacity('$winner')")" = f
+          psql -v ON_ERROR_STOP=1 -c "UPDATE engine_v2.mike_capacity_snapshot SET observed_at=clock_timestamp(),used=CASE WHEN resource='databaseBytes' THEN 100000000 ELSE 1 END"
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.settle_mike_capacity('$winner')")" = t
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.settle_mike_capacity('$winner')")" = t
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('$winner','$estimate')")" = f
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('mike-' || repeat('d',64),'$estimate')")" = t
+          test "$(psql -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM engine_v2.mike_capacity_reservation WHERE settled_at IS NOT NULL')" = 1
