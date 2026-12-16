@@ -4,9 +4,9 @@ import {reconcileRecoveryLaunch as run} from './mike-recovery-launch-adapter.rev
 const input={assignmentId:'8019',originalInstance:'original',originalManifest:'a'.repeat(64),grantDigest:'b'.repeat(64)};
 const instanceId='alpha-v2-recovery-8019-'+input.grantDigest;
 function fixture(){
- let found=false, creates=0;
+ let found=false, creates=0, used=false;
  const claim={assignmentId:'8019',instanceId,state:'claimed'};
- const deps={verifyAuthorization:async()=>{},claim:async()=>claim,lookup:async()=>found?{status:'found',instanceId,grantDigest:input.grantDigest,assignmentId:'8019'}:{status:'not_found'},createUnique:async()=>{creates++;found=true},confirm:async x=>x};
+ const deps={consumeIntent:async()=>({acquired:!used&&(used=true),instanceId,grantDigest:input.grantDigest}),verifyAuthorization:async()=>{},claim:async()=>claim,lookup:async()=>found?{status:'found',instanceId,grantDigest:input.grantDigest,assignmentId:'8019'}:{status:'not_found'},createUnique:async()=>{creates++;found=true},confirm:async x=>x};
  return {deps,claim,count:()=>creates,found:()=>{found=true}};
 }
 test('new launch',async()=>{const f=fixture();assert.equal((await run(input,f.deps)).instanceId,instanceId);assert.equal(f.count(),1)});
