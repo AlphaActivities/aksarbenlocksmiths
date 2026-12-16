@@ -14,5 +14,8 @@ BEGIN
  IF engine_v2.reserve_mike_capacity(id,e) THEN RAISE EXCEPTION 'replay admitted'; END IF;
  IF engine_v2.settle_mike_capacity(id,terminal+interval '1 day') THEN RAISE EXCEPTION 'future terminal accepted'; END IF;
  IF engine_v2.settle_mike_capacity('missing',terminal) THEN RAISE EXCEPTION 'unknown reservation accepted'; END IF;
-END $$;
+ UPDATE engine_v2.mike_capacity_snapshot SET used=799999999 WHERE resource='storageBytes';
+ IF NOT engine_v2.reserve_mike_capacity('mike-'||repeat('b',64),e) THEN RAISE EXCEPTION 'settled capacity not released'; END IF;
+ IF engine_v2.reserve_mike_capacity('mike-'||repeat('c',64),e) THEN RAISE EXCEPTION 'active reservation ignored'; END IF;
+END $;
 ROLLBACK;
