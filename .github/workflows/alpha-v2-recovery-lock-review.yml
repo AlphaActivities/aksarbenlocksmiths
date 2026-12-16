@@ -1,0 +1,38 @@
+name: Alpha V2 recovery lock review
+on:
+  pull_request:
+    paths:
+      - 'tools/development-engine-v2/mike-evidence-recovery*'
+      - '.github/workflows/alpha-v2-recovery-lock-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: recovery_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/development-engine-v2/mike-evidence-recovery-lock-review.test.mjs
+      - name: Install isolated test dependency
+        run: npm install --prefix /tmp/recovery-test --no-audit --no-fund pg@8.16.3
+      - name: Run database concurrency tests
+        env:
+          RECOVERY_TEST_DATABASE: postgresql://postgres:disposable_test_only@127.0.0.1:5432/recovery_test
+          NODE_PATH: /tmp/recovery-test/node_modules
+        run: node --test tools/development-engine-v2/mike-evidence-recovery-postgres.test.mjs
