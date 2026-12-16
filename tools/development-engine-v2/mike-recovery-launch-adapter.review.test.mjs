@@ -17,3 +17,7 @@ test('invalid assignment',async()=>{const f=fixture();await assert.rejects(run({
 test('expired authorization',async()=>{const f=fixture();f.deps.verifyAuthorization=async()=>{throw Error('expired')};await assert.rejects(run(input,f.deps),/expired/);assert.equal(f.count(),0)});
 test('sequential retry avoids duplicate',async()=>{const f=fixture();await run(input,f.deps);await run(input,f.deps);assert.equal(f.count(),1)});
 test('conflicting claim',async()=>{const f=fixture();f.claim.instanceId='other';await assert.rejects(run(input,f.deps),/Conflicting recovery claim/);assert.equal(f.count(),0)});
+
+test('missing provider after ambiguous launch never creates again',async()=>{const f=fixture();let calls=0;f.deps.createUnique=async()=>{calls++;throw Error('timeout')};await assert.rejects(run(input,f.deps));await assert.rejects(run(input,f.deps));assert.equal(calls,1)});
+test('concurrent orchestration creates at most once',async()=>{const f=fixture();await Promise.allSettled([run(input,f.deps),run(input,f.deps)]);assert.equal(f.count(),1)});
+test('invalid permit fails closed',async()=>{const f=fixture();f.deps.consumeIntent=async()=>({acquired:true,instanceId:'wrong',grantDigest:input.grantDigest});await assert.rejects(run(input,f.deps),/Invalid launch permit/);assert.equal(f.count(),0)});
