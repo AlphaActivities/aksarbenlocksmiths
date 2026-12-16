@@ -145,4 +145,21 @@ $finish$;
 REVOKE ALL ON FUNCTION engine_v2.command_center_finish_mike_recovery(text,text,text,uuid,text,text) FROM PUBLIC, anon, authenticated;
 -- No execution grants until authorization, evidence and launch adapters pass review.
 
+
+-- Consume exactly one launch permit before any external creation request.
+ALTER TABLE engine_v2.mike_evidence_recovery_claims ADD COLUMN launch_intent_at timestamptz;
+CREATE FUNCTION engine_v2.command_center_consume_mike_launch_intent(target_instance text, expected_grant text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $intent$
+DECLARE acquired boolean;
+BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'Read committed required'; END IF;
+ IF expected_grant IS NULL OR expected_grant !~ '^[a-f0-9]{64}$' OR target_instance IS DISTINCT FROM 'alpha-v2-recovery-8019-' || expected_grant THEN RAISE EXCEPTION 'Invalid launch identity'; END IF;
+ UPDATE engine_v2.mike_evidence_recovery_claims SET launch_intent_at=clock_timestamp()
+ WHERE assignment_id='8019' AND replacement_instance_id=target_instance AND recovery_grant_digest=expected_grant AND state='claimed' AND launch_intent_at IS NULL;
+ acquired := FOUND;
+ RETURN jsonb_build_object('acquired',acquired,'instanceId',target_instance,'grantDigest',expected_grant);
+END
+$intent$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_consume_mike_launch_intent(text,text) FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
+
 COMMIT;
