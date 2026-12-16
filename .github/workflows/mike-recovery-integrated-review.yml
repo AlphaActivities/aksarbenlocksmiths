@@ -51,6 +51,16 @@ jobs:
           EXCEPTION WHEN raise_exception THEN
             IF SQLERRM <> 'Recovery owns completion' THEN RAISE; END IF;
           END;
+          BEGIN
+            PERFORM engine_v2.command_center_confirm_mike_recovery_launch('8019',c->>'instanceId',repeat('b',64));
+            RAISE EXCEPTION 'unexpected launch without permit';
+          EXCEPTION WHEN raise_exception THEN
+            IF SQLERRM <> 'Launch permit missing' THEN RAISE; END IF;
+          END;
+          r := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+          IF r->>'acquired' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'launch permit not acquired'; END IF;
+          r := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+          IF r->>'acquired' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'duplicate launch permit'; END IF;
           PERFORM engine_v2.command_center_confirm_mike_recovery_launch('8019',c->>'instanceId',repeat('b',64));
           r := engine_v2.command_center_finish_mike_recovery('8019',c->>'instanceId',repeat('b',64),(c->>'lease')::uuid,repeat('c',64),k);
           IF r->>'status' IS DISTINCT FROM 'verified' THEN RAISE EXCEPTION 'completion failed'; END IF;
