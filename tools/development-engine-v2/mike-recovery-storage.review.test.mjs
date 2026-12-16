@@ -2,7 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeMikeRecoveryStorage} from './mike-recovery-storage.review.mjs';
 const identity={assignmentId:'8019',manifestDigest:'a'.repeat(64),commit:'b'.repeat(40),version:'12345678-1234-1234-1234-123456789abc',viewport:390};
-const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,...Array(16).fill(0)]);
+import {deflateSync} from 'node:zlib';
+function chunk(type,data){
+ const body=Buffer.concat([Buffer.from(type),data]);
+ let crc=0xffffffff;
+ for(const byte of body){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+ const len=Buffer.alloc(4),tail=Buffer.alloc(4);len.writeUInt32BE(data.length);tail.writeUInt32BE((crc^0xffffffff)>>>0);
+ return Buffer.concat([len,body,tail]);
+}
+const h=Buffer.alloc(13);h.writeUInt32BE(390,0);h.writeUInt32BE(1,4);h[8]=8;h[9]=2;
+const bytes=Uint8Array.from(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',deflateSync(Buffer.alloc(390*3+1))),chunk('IEND',Buffer.alloc(0))]));
 const sha256=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
 const checkpoint={...identity,phase:'before',sha256,objectKey:'alpha-v2/private-evidence/8019/before/'+identity.commit+'/'+identity.version+'/390.png'};
 function fixture({verify=true,missing=false}={}) {
