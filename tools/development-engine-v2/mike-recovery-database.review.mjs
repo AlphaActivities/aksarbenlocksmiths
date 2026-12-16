@@ -23,5 +23,10 @@ export function makeMikeRecoveryDatabasePorts(env, postgres) {
         row.result.visualEvidenceDigest !== digest) throw Error('Recovery completion not verified');
     return row.result;
   }
-  return {claim, confirm, finish};
+  async function consumeIntent({instanceId, grantDigest}) {
+    const [row] = await registerSql`select engine_v2.command_center_consume_mike_launch_intent(${instanceId}::text,${grantDigest}::text) as result`;
+    if (typeof row?.result?.acquired !== 'boolean' || row.result.instanceId !== instanceId || row.result.grantDigest !== grantDigest) throw Error('Invalid launch permit response');
+    return row.result;
+  }
+  return {claim, confirm, finish, consumeIntent};
 }
