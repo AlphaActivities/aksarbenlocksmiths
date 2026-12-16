@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {restoreMikeCheckpoint} from './mike-recovery-checkpoint.review.mjs';
+const identity={assignmentId:'8019',manifestDigest:'a'.repeat(64),commit:'b'.repeat(40),version:'12345678-1234-1234-1234-123456789012',viewport:390};
+const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,...Array(16).fill(0)]);
+const sha256=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+const fixture=()=>({identity:{...identity},checkpoint:{...identity,phase:'before',sha256,objectKey:'test-only'},readObject:async()=>bytes,verifyMetadata:async()=>true});
+test('matching authenticated checkpoint',async()=>assert.equal((await restoreMikeCheckpoint(fixture())).sha256,sha256));
+test('reject unauthenticated metadata',async()=>assert.rejects(restoreMikeCheckpoint({...fixture(),verifyMetadata:async()=>false}),/Unauthenticated/));
+for(const key of Object.keys(identity)) test('reject changed '+key,async()=>{const f=fixture();f.checkpoint[key]='wrong';await assert.rejects(restoreMikeCheckpoint(f),/identity mismatch/);});
+test('reject changed bytes',async()=>{const changed=bytes.slice();changed[23]=1;await assert.rejects(restoreMikeCheckpoint({...fixture(),readObject:async()=>changed}),/digest mismatch/);});
+test('reject missing object',async()=>assert.rejects(restoreMikeCheckpoint({...fixture(),readObject:async()=>null}),/Invalid checkpoint PNG/));
+test('reject wrong phase',async()=>{const f=fixture();f.checkpoint.phase='after';await assert.rejects(restoreMikeCheckpoint(f),/Invalid checkpoint metadata/);});
