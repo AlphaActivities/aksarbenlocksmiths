@@ -51,7 +51,7 @@ BEGIN
  'instanceId',saved.replacement_instance_id,'state',saved.state,'lease',saved.replacement_lease);
 END
 $claim$;
-REVOKE ALL ON FUNCTION engine_v2.command_center_claim_mike_recovery(text,text,text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION engine_v2.command_center_claim_mike_recovery(text,text,text,text) FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
 -- Deliberately no EXECUTE grant until the original finisher guard,
 -- verified authorization adapter and replacement completion are reviewed.
 
@@ -99,6 +99,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
 AS $launch$
 DECLARE saved engine_v2.mike_evidence_recovery_claims%ROWTYPE;
 BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'Read committed required'; END IF;
  IF target_assignment IS DISTINCT FROM '8019' OR replacement_instance IS NULL OR expected_grant IS NULL THEN
  RAISE EXCEPTION 'Invalid launch identity'; END IF;
  PERFORM 1 FROM engine_v2.command_center_8019_execution WHERE assignment_id = target_assignment FOR UPDATE;
@@ -113,7 +114,7 @@ BEGIN
  RETURN pg_catalog.jsonb_build_object('assignmentId',saved.assignment_id,'instanceId',saved.replacement_instance_id,'state',saved.state);
 END
 $launch$;
-REVOKE ALL ON FUNCTION engine_v2.command_center_confirm_mike_recovery_launch(text,text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION engine_v2.command_center_confirm_mike_recovery_launch(text,text,text) FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
 -- No execution grants before independent review and provider reconciliation integration.
 
 -- Review only. Requires recovery capabilities and original finisher guard.
@@ -145,7 +146,7 @@ BEGIN
  RETURN pg_catalog.jsonb_build_object('assignmentId',saved.assignment_id,'status','verified','visualEvidenceDigest',saved.visual_evidence_digest,'completedAt',saved.completed_at);
 END
 $finish$;
-REVOKE ALL ON FUNCTION engine_v2.command_center_finish_mike_recovery(text,text,text,uuid,text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION engine_v2.command_center_finish_mike_recovery(text,text,text,uuid,text,text) FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
 -- No execution grants until authorization, evidence and launch adapters pass review.
 
 
