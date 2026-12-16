@@ -5,11 +5,12 @@ const grantDigest='a'.repeat(64), instanceId='alpha-v2-recovery-8019-'+grantDige
 const input={assignmentId:'8019',originalInstance:'original',originalManifest:'b'.repeat(64),grantDigest};
 const env={ALPHA_V2_MIKE_EVIDENCE_ENABLED:'1',MIKE_EVIDENCE_REGISTRAR_DB:{connectionString:'registrar'},MIKE_EVIDENCE_FINISHER_DB:{connectionString:'finisher'}};
 function fixture({deny=false,lose=false}={}) {
- let created=0, confirmed=0, claimed=0, found=false;
+ let created=0, confirmed=0, claimed=0, found=false, used=false;
  const postgres=()=>{const sql=async(strings)=>{
  const q=strings.join('');
  if(q.includes('current_user'))return [{login:'alpha_v2_mike_registrar_hd',can_register:true,can_finish:false,can_mutate_tables:false}];
  if(q.includes('claim_mike_recovery')){claimed++;return [{result:{assignmentId:'8019',instanceId,state:'claimed'}}];}
+ if(q.includes('consume_mike_launch_intent'))return [{result:{acquired:!used&&(used=true),instanceId,grantDigest}}];
  if(q.includes('confirm_mike_recovery')){confirmed++;return [{result:{assignmentId:'8019',instanceId,state:'launched'}}];}
  throw Error('Unexpected query');
  };sql.end=async()=>{};return sql;};
