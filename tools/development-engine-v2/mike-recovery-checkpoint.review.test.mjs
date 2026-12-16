@@ -25,3 +25,5 @@ test('reject missing object',async()=>assert.rejects(restoreMikeCheckpoint({...f
 test('reject wrong phase',async()=>{const f=fixture();f.checkpoint.phase='after';await assert.rejects(restoreMikeCheckpoint(f),/Invalid checkpoint metadata/);});
 
 test('reject authenticated wrong viewport PNG',async()=>{const f=fixture();const wrong=png(820);f.checkpoint.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',wrong)).toString('hex');f.readObject=async()=>wrong;await assert.rejects(restoreMikeCheckpoint(f),/dimensions/);});
+
+for(const viewport of [390,820,1440]) test('restore authenticated viewport '+viewport,async()=>{const f=fixture();const image=png(viewport);f.identity.viewport=viewport;f.checkpoint.viewport=viewport;f.checkpoint.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',image)).toString('hex');f.readObject=async()=>image;assert.equal((await restoreMikeCheckpoint(f)).identity.viewport,viewport);});
