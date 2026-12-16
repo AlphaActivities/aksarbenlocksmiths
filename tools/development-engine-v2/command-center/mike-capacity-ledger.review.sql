@@ -51,7 +51,7 @@ CREATE TABLE engine_v2.mike_capacity_terminal_accounting (
 ALTER TABLE engine_v2.mike_capacity_terminal_accounting ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON engine_v2.mike_capacity_terminal_accounting FROM PUBLIC;
 CREATE FUNCTION engine_v2.settle_mike_capacity(p_id text) RETURNS boolean
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,engine_v2 AS $
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,engine_v2 AS $settlement$
 DECLARE a engine_v2.mike_capacity_terminal_accounting%ROWTYPE; r engine_v2.mike_capacity_reservation%ROWTYPE;
 BEGIN
  IF current_setting('transaction_isolation') <> 'read committed' THEN RAISE EXCEPTION 'read committed required'; END IF;
@@ -67,6 +67,6 @@ BEGIN
  IF (SELECT count(*) FROM engine_v2.mike_capacity_snapshot WHERE observed_at>=a.covered_through AND observed_at BETWEEN clock_timestamp()-interval '60 seconds' AND clock_timestamp())<>5 THEN RETURN false; END IF;
  UPDATE engine_v2.mike_capacity_reservation SET settled_at=clock_timestamp(),terminal_digest=a.terminal_digest WHERE request_id=p_id;
  RETURN true;
-END $;
+END $settlement$;
 REVOKE ALL ON FUNCTION engine_v2.settle_mike_capacity(text) FROM PUBLIC;
 COMMIT;
