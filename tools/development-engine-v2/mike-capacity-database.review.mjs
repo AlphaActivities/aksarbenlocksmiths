@@ -8,3 +8,16 @@ export function makeMikeCapacityReservation(sql){
   return rows[0].allowed;
  };
 }
+
+export function makeMikeCapacityLookup(sql){
+ if(typeof sql!=='function') throw Error('missing capacity database');
+ return async function lookup(id){
+  if(!/^mike-[a-f0-9]{64}$/.test(id)) throw Error('invalid reservation identity');
+  const rows=await sql`select request_id,estimate,settled_at from engine_v2.mike_capacity_reservation where request_id=${id}::text`;
+  if(!Array.isArray(rows)||rows.length>1) throw Error('invalid lookup result');
+  if(rows.length===0) return {requestId:id,authoritative:true,state:'absent'};
+  const row=rows[0];
+  if(row.request_id!==id||!row.estimate||row.settled_at===undefined) throw Error('invalid ledger row');
+  return {requestId:id,authoritative:true,state:row.settled_at===null?'held':'settled',estimate:row.estimate};
+ };
+}
