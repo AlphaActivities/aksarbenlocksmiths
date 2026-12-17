@@ -32,6 +32,7 @@ BEGIN
  LOOP
   IF jsonb_typeof(p_estimate->k) IS DISTINCT FROM 'number' OR (p_estimate->>k) !~ '^[0-9]{1,12}$' THEN RETURN false; END IF;
   wanted := (p_estimate->>k)::numeric;
+  IF wanted<=0 OR wanted>cap THEN RETURN false; END IF;
   SELECT used,observed_at INTO u,t FROM engine_v2.mike_capacity_snapshot WHERE resource=k;
   IF NOT FOUND OR t>clock_timestamp() OR t<clock_timestamp()-interval '60 seconds' THEN RETURN false; END IF;
   SELECT coalesce(sum((estimate->>k)::numeric),0) INTO held FROM engine_v2.mike_capacity_reservation WHERE settled_at IS NULL;
