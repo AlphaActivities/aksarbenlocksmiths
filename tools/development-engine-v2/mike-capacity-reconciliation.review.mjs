@@ -9,9 +9,9 @@ export async function reconcileMikeCapacity({grantDigest,estimate},{lookup,verif
  await verifyAuthorization();
  const row=await lookup(id);
  if(!row||row.requestId!==id||row.authoritative!==true) throw Error('unverified reservation');
+ await verifyAuthorization();
  if(row.state==='absent') return Object.freeze({requestId:id,state:'absent',mayLaunch:false});
  if(!row.estimate||Object.keys(row.estimate).length!==Object.keys(limits).length||Object.keys(limits).some(k=>row.estimate[k]!==budget[k])) throw Error('reservation mismatch');
  if(!['held','settled'].includes(row.state)) throw Error('unknown reservation state');
- await verifyAuthorization();
  return Object.freeze({requestId:id,state:row.state,mayLaunch:false});
 }
