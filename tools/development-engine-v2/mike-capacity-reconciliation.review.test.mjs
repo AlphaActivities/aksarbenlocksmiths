@@ -10,3 +10,5 @@ const run=(r,auth=async()=>{})=>reconcileMikeCapacity(input,{lookup:async()=>r,v
 for(const state of ['held','settled','absent']) test(state+' never launches',async()=>assert.deepEqual(await run({...row,state}),{requestId,state,mayLaunch:false}));
 for(const [name,r] of [['missing',null],['wrong identity',{...row,requestId:'other'}],['untrusted',{...row,authoritative:false}],['unknown',{...row,state:'unknown'}],['budget mismatch',{...row,estimate:{...estimate,databaseBytes:2}}]]) test(name,async()=>assert.rejects(run(r)));
 test('authorization revoked during lookup',async()=>{let n=0;await assert.rejects(run(row,async()=>{if(++n===2)throw Error('revoked')}),/revoked/)});
+
+test('authorization revoked during absent lookup',async()=>{let n=0;await assert.rejects(run({...row,state:'absent'},async()=>{if(++n===2)throw Error('revoked')}),/revoked/)});
