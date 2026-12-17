@@ -39,6 +39,7 @@ jobs:
           set -eu
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql
           psql -v ON_ERROR_STOP=1 -c "INSERT INTO engine_v2.mike_capacity_snapshot SELECT unnest(ARRAY['databaseBytes','storageBytes','requests','workflowSteps','browserMs']),0,clock_timestamp()"
+          test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('mike-' || repeat('e',64),'{\"databaseBytes\":0,\"storageBytes\":1,\"requests\":1,\"workflowSteps\":1,\"browserMs\":1}')")" = f
           estimate='{"databaseBytes":300000000,"storageBytes":1,"requests":1,"workflowSteps":1,"browserMs":1}'
           psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('mike-' || repeat('a',64),'$estimate')" > /tmp/a &
           a=$!
