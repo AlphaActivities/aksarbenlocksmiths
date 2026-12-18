@@ -78,3 +78,49 @@ jobs:
           END
           $test$;
           SQL
+
+      - name: Verify recovery grant launch and held reservation in one database
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SETUP'
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE alpha_v2_mike_registrar_hd NOLOGIN;
+          CREATE ROLE alpha_v2_mike_finisher_hd NOLOGIN;
+          CREATE TABLE engine_v2.command_center_8019_execution (
+            assignment_id text PRIMARY KEY, manifest_digest text, lease uuid,
+            signer_commit text, instance_id text
+          );
+          CREATE TABLE engine_v2.command_center_8019_completion (
+            assignment_id text PRIMARY KEY, visual_evidence_digest text,
+            receipt_key text, completed_at timestamptz DEFAULT now()
+          );
+          INSERT INTO engine_v2.command_center_8019_execution
+            VALUES ('8019',repeat('a',64),gen_random_uuid(),'fixture','original');
+          UPDATE engine_v2.mike_capacity_snapshot SET used=0,observed_at=clock_timestamp();
+          SETUP
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-recovery-integrated.review.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $joint$
+          DECLARE
+            id text := 'mike-'||repeat('b',64);
+            amount jsonb := '{"databaseBytes":1,"storageBytes":1,"requests":1,"workflowSteps":1,"browserMs":1}';
+            c jsonb; intent jsonb; receipt jsonb;
+          BEGIN
+            IF engine_v2.reserve_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'reserve failed'; END IF;
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'held resume failed'; END IF;
+            c := engine_v2.command_center_claim_mike_recovery('8019','original',repeat('a',64),repeat('b',64));
+            IF c->>'state' <> 'claimed' THEN RAISE EXCEPTION 'claim failed'; END IF;
+            intent := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+            IF intent->>'acquired' <> 'true' THEN RAISE EXCEPTION 'first permit denied'; END IF;
+            intent := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+            IF intent->>'acquired' <> 'false' THEN RAISE EXCEPTION 'duplicate permit granted'; END IF;
+            PERFORM engine_v2.command_center_confirm_mike_recovery_launch('8019',c->>'instanceId',repeat('b',64));
+            receipt := engine_v2.command_center_finish_mike_recovery('8019',c->>'instanceId',repeat('b',64),(c->>'lease')::uuid,repeat('c',64),'alpha-v2/private-evidence/8019/receipt.json');
+            IF receipt->>'status' <> 'verified' THEN RAISE EXCEPTION 'receipt missing'; END IF;
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'hold reused after receipt'; END IF;
+            IF (SELECT count(*) FROM engine_v2.mike_capacity_reservation WHERE request_id=id AND settled_at IS NULL) <> 1 THEN RAISE EXCEPTION 'duplicate reservation'; END IF;
+            IF (SELECT count(*) FROM engine_v2.command_center_8019_completion) <> 1 THEN RAISE EXCEPTION 'duplicate receipt'; END IF;
+          END
+          $joint$;
+          SQL
