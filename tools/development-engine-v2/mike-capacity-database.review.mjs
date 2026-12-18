@@ -21,3 +21,16 @@ export function makeMikeCapacityLookup(sql){
   return {requestId:id,authoritative:true,state:row.settled_at===null?'held':'settled',estimate:row.estimate};
  };
 }
+
+
+// Review only. This RPC validates the existing hold, it does not allocate
+// another reservation or grant permission to start a provider workflow.
+export function makeMikeCapacityResume(sql){
+ if(typeof sql!=='function') throw Error('missing capacity database');
+ return async function resume(id,estimate){
+  if(!/^mike-[a-f0-9]{64}$/.test(id)) throw Error('invalid reservation identity');
+  const rows=await sql`select engine_v2.resume_mike_capacity(${id}::text,${JSON.stringify(estimate)}::jsonb) as allowed`;
+  if(!Array.isArray(rows)||rows.length!==1||typeof rows[0]?.allowed!=='boolean') throw Error('invalid resume result');
+  return rows[0].allowed;
+ };
+}
