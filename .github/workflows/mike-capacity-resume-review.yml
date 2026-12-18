@@ -1,0 +1,80 @@
+name: Mike capacity resume and launch review
+on:
+  push:
+    branches: [review/alpha-v2-durable-recovery-contract]
+    paths:
+      - 'tools/development-engine-v2/mike-capacity-*.review.mjs'
+      - 'tools/development-engine-v2/mike-capacity-*.review.test.mjs'
+      - 'tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql'
+      - '.github/workflows/mike-capacity-resume-review.yml'
+  pull_request:
+    paths:
+      - 'tools/development-engine-v2/mike-capacity-*.review.mjs'
+      - 'tools/development-engine-v2/mike-capacity-*.review.test.mjs'
+      - 'tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql'
+      - '.github/workflows/mike-capacity-resume-review.yml'
+permissions:
+  contents: read
+jobs:
+  integrated-launch-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify guarded recovery reuses hold and launches once
+        run: node --test tools/development-engine-v2/mike-capacity-integrated-resume.review.test.mjs
+  direct-postgresql-resume:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated ledger and unprivileged role
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql
+      - name: Directly verify resume SQL, safety rejection and one hold
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO engine_v2.mike_capacity_snapshot(resource,used,observed_at)
+            SELECT resource,0,clock_timestamp()
+            FROM unnest(ARRAY['databaseBytes','storageBytes','requests','workflowSteps','browserMs']) resource;
+          DO $test$
+          DECLARE
+            id text := 'mike-'||repeat('a',64);
+            amount jsonb := '{"databaseBytes":1,"storageBytes":1,"requests":1,"workflowSteps":1,"browserMs":1}';
+          BEGIN
+            IF engine_v2.reserve_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'initial reserve failed'; END IF;
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'first resume rejected'; END IF;
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM true THEN RAISE EXCEPTION 'second resume rejected'; END IF;
+            IF (SELECT count(*) FROM engine_v2.mike_capacity_reservation) <> 1 THEN RAISE EXCEPTION 'duplicate capacity reservation'; END IF;
+            IF engine_v2.resume_mike_capacity('mike-'||repeat('b',64),amount) IS DISTINCT FROM false THEN RAISE EXCEPTION 'missing hold accepted'; END IF;
+            IF engine_v2.resume_mike_capacity(id,jsonb_set(amount,'{requests}','2'::jsonb)) IS DISTINCT FROM false THEN RAISE EXCEPTION 'changed estimate accepted'; END IF;
+            UPDATE engine_v2.mike_capacity_snapshot SET observed_at=clock_timestamp()-interval '61 seconds';
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM false THEN RAISE EXCEPTION 'stale telemetry accepted'; END IF;
+            UPDATE engine_v2.mike_capacity_snapshot SET used=0,observed_at=clock_timestamp();
+            UPDATE engine_v2.mike_capacity_snapshot SET used=80000 WHERE resource='requests';
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM false THEN RAISE EXCEPTION 'over capacity accepted'; END IF;
+            UPDATE engine_v2.mike_capacity_snapshot SET used=0;
+            UPDATE engine_v2.mike_capacity_reservation SET settled_at=clock_timestamp(),terminal_digest=repeat('c',64) WHERE request_id=id;
+            IF engine_v2.resume_mike_capacity(id,amount) IS DISTINCT FROM false THEN RAISE EXCEPTION 'settled hold accepted'; END IF;
+            IF has_function_privilege('anon','engine_v2.resume_mike_capacity(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'anonymous resume execute granted'; END IF;
+          END
+          $test$;
+          SQL
