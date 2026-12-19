@@ -85,12 +85,14 @@ async function inflateZlib(compressed,expected){
 }
 async function reconstruct(raw,width,height,channels){
  const stride=width*channels;
+ const canonicalStride=width*4;
  let pos=0;
  let previous=new Uint8Array(stride);
  let current=new Uint8Array(stride);
- // Hash reconstructed pixel bytes in bounded row aligned blocks. This
- // ignores metadata, PNG compression settings and ancillary chunks.
- const batchBytes=Math.max(stride,Math.floor(1048576/stride)*stride);
+ // Hash canonical RGBA pixels, including an opaque alpha byte for RGB.
+ // PNG metadata, compression and RGB versus opaque RGBA encoding must not
+ // make a visually unchanged screenshot look different.
+ const batchBytes=Math.max(canonicalStride,Math.floor(1048576/canonicalStride)*canonicalStride);
  const batch=new Uint8Array(batchBytes),blockHashes=[];
  let used=0;
  const hashBlock=async end=>{
@@ -116,12 +118,23 @@ async function reconstruct(raw,width,height,channels){
    }
    current[x]=(original+predict)&255;
   }
-  batch.set(current,used);used+=stride;
+  if(channels===4){
+   batch.set(current,used);
+  }else{
+   for(let x=0;x<width;x++){
+    const base=x*3,dest=used+x*4;
+    batch[dest]=current[base];
+    batch[dest+1]=current[base+1];
+    batch[dest+2]=current[base+2];
+    batch[dest+3]=255;
+   }
+  }
+  used+=canonicalStride;
   if(used===batch.length){await hashBlock(used);used=0;}
   const t=previous;previous=current;current=t;
  }
  if(used>0)await hashBlock(used);
- const scope=new TextEncoder().encode(width+':'+height+':'+channels+':'+blockHashes.join(':'));
+ const scope=new TextEncoder().encode(width+':'+height+':rgba:'+blockHashes.join(':'));
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',scope));
  const pixelDigest=Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('');
  // This is an identity of decoded pixel bytes, not an assessment of UI intent.
