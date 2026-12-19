@@ -115,3 +115,48 @@ jobs:
           SQL
           )"
           test "$(printf '%s\n' "$missing" | tail -n 1)" = "t"
+
+      - name: Verify original 8019 identity reader is registrar only
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          UPDATE engine_v2.command_center_8019_execution
+           SET instance_id='alpha-v2-8019-' || repeat('a',64),
+               signer_commit='e944d70f9fdf835989c062e1c8df6a97dc15fe15'
+           WHERE assignment_id='8019';
+          DO $guard$
+          BEGIN
+           IF has_table_privilege('alpha_v2_mike_registrar_hd',
+              'engine_v2.command_center_8019_execution','SELECT') THEN
+             RAISE EXCEPTION 'registrar can directly read original ledger';
+           END IF;
+           IF NOT has_function_privilege('alpha_v2_mike_registrar_hd',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE') THEN
+             RAISE EXCEPTION 'missing registrar original read capability';
+           END IF;
+           IF has_function_privilege('anon',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE')
+             OR has_function_privilege('authenticated',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE')
+             OR has_function_privilege('alpha_v2_mike_finisher_hd',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE') THEN
+             RAISE EXCEPTION 'original read exposed outside registrar';
+           END IF;
+          END
+          $guard$;
+          SQL
+          actual="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_registrar_hd;
+          SELECT coalesce(
+           engine_v2.command_center_read_mike_original('8019')->>'instance_id'
+           ='alpha-v2-8019-' || repeat('a',64),false);
+          SQL
+          )"
+          test "$(printf '%s\n' "$actual" | tail -n 1)" = "t"
+          invalid="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_registrar_hd;
+          SELECT engine_v2.command_center_read_mike_original('8019') IS NOT NULL;
+          SQL
+          )"
+          test "$(printf '%s\n' "$invalid" | tail -n 1)" = "t"
