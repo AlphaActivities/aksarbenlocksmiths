@@ -101,3 +101,27 @@ test('pixel SHA is independent of PNG text metadata while actual pixel changes a
  const c=await decodeMikePngPixels(png({decoded:raw,metadata:'first'}));
  assert.notEqual(a.pixelDigest,c.pixelDigest);
 });
+
+test('opaque RGB and RGBA images with identical displayed pixels have identical fingerprints',async()=>{
+ const width=390,height=3;
+ const rgb=Buffer.alloc(height*(width*3+1));
+ const rgba=Buffer.alloc(height*(width*4+1));
+ for(let y=0;y<height;y++){
+  for(let x=0;x<width;x++){
+   const rgbOffset=y*(width*3+1)+1+x*3;
+   const rgbaOffset=y*(width*4+1)+1+x*4;
+   const red=(x+y)&255,green=(x*3)&255,blue=(y*17)&255;
+   rgb[rgbOffset]=red;rgb[rgbOffset+1]=green;rgb[rgbOffset+2]=blue;
+   rgba[rgbaOffset]=red;rgba[rgbaOffset+1]=green;
+   rgba[rgbaOffset+2]=blue;rgba[rgbaOffset+3]=255;
+  }
+ }
+ const before=await decodeMikePngPixels(png({width,height,channels:3,decoded:rgb}));
+ const after=await decodeMikePngPixels(png({width,height,channels:4,decoded:rgba,metadata:'different'}));
+ assert.equal(before.colorChannels,3);
+ assert.equal(after.colorChannels,4);
+ assert.equal(before.pixelDigest,after.pixelDigest);
+ rgba[4]=128;
+ const visiblyDifferent=await decodeMikePngPixels(png({width,height,channels:4,decoded:rgba}));
+ assert.notEqual(visiblyDifferent.pixelDigest,before.pixelDigest);
+});
