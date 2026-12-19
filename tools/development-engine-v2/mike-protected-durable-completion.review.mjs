@@ -5,13 +5,15 @@ import {makeMikeRecoveryDatabasePorts} from './mike-recovery-database.review.mjs
 import {makeMikeProtectedSignerReaders} from './mike-protected-signer-source.review.mjs';
 import {makeProtectedMikePlanPorts} from './mike-protected-plan-ports.review.mjs';
 import {makeMikeDurableRecoveryFinisher} from './mike-durable-recovery-finish.review.mjs';
+import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
 export function composeProtectedMikeDurableCompletion(env,deps){
  if(env?.ALPHA_V2_MIKE_EVIDENCE_ENABLED!=='1')throw Error('Mike private completion disabled');
  for(const key of ['postgres','fetchGitHubAuthenticated','estimate','authenticateCapture',
                    'putReceiptIfAbsent','readReceipt'])
   if(typeof deps?.[key]!=='function')throw Error('Missing verified private completion port '+key);
  if(typeof deps?.storage?.get!=='function')throw Error('Missing private screenshot storage');
- if(typeof deps?.decodePng!=='function')throw Error('Missing independent PNG decoder');
+ // The reviewed decoder is bound internally. Caller supplied decoder callbacks
+ // are never authoritative and cannot mark corrupt PNG bytes as valid.
  const database=makeMikeRecoveryDatabasePorts(env,deps.postgres);
  const signer=makeMikeProtectedSignerReaders({fetchAuthenticated:deps.fetchGitHubAuthenticated});
  const verified=makeProtectedMikePlanPorts({
@@ -23,7 +25,7 @@ export function composeProtectedMikeDurableCompletion(env,deps){
   const finisher=makeMikeDurableRecoveryFinisher({
    storage:deps.storage,
    authenticateCapture:deps.authenticateCapture,
-   decodePng:deps.decodePng,
+   decodePng:decodeMikePngPixels,
    putReceiptIfAbsent:deps.putReceiptIfAbsent,
    readReceipt:deps.readReceipt,
    // Internal restricted database identities only, caller provided
