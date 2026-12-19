@@ -11,6 +11,7 @@ export function composeProtectedMikeDurableCompletion(env,deps){
                    'putReceiptIfAbsent','readReceipt'])
   if(typeof deps?.[key]!=='function')throw Error('Missing verified private completion port '+key);
  if(typeof deps?.storage?.get!=='function')throw Error('Missing private screenshot storage');
+ if(typeof deps?.decodePng!=='function')throw Error('Missing independent PNG decoder');
  const database=makeMikeRecoveryDatabasePorts(env,deps.postgres);
  const signer=makeMikeProtectedSignerReaders({fetchAuthenticated:deps.fetchGitHubAuthenticated});
  const verified=makeProtectedMikePlanPorts({
@@ -22,6 +23,7 @@ export function composeProtectedMikeDurableCompletion(env,deps){
   const finisher=makeMikeDurableRecoveryFinisher({
    storage:deps.storage,
    authenticateCapture:deps.authenticateCapture,
+   decodePng:deps.decodePng,
    putReceiptIfAbsent:deps.putReceiptIfAbsent,
    readReceipt:deps.readReceipt,
    // Internal restricted database identities only, caller provided
