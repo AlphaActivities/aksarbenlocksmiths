@@ -43,7 +43,8 @@ function fixture(){
   attestations.push(scope);
   return capture.sha256===sha(files.get(scope.objectKey)??Buffer.from(''));
  };
- const verifier=makeMikeSixScreenshotVerifier({storage,authenticateCapture});
+ const decodePng=async (bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:4});
+ const verifier=makeMikeSixScreenshotVerifier({storage,authenticateCapture,decodePng});
  return {files,captures,reads,attestations,verifier};
 }
 test('six authenticated private screenshots return one deterministic digest in viewport order',async()=>{
@@ -87,7 +88,8 @@ test('rejects untrusted browser metadata before touching storage',async()=>{
  const f=fixture();
  const guarded=makeMikeSixScreenshotVerifier({
   storage:{get:async()=>assert.fail('untrusted screenshot read')},
-  authenticateCapture:async()=>false
+  authenticateCapture:async()=>false,
+  decodePng:async()=>({decoded:true,complete:true,width:390,height:4})
  });
  await assert.rejects(guarded({...id,captures:f.captures}),/attestation/);
 });
@@ -100,7 +102,8 @@ test('rejects missing object and incorrect PNG byte digest',async()=>{
  second.captures[1]={...change,sha256:'f'.repeat(64)};
  const trusted=makeMikeSixScreenshotVerifier({
   storage:{get:async key=>({arrayBuffer:async()=>second.files.get(key)})},
-  authenticateCapture:async()=>true
+  authenticateCapture:async()=>true,
+  decodePng:async (bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:4})
  });
  await assert.rejects(trusted({...id,captures:second.captures}),/digest mismatch/);
 });
@@ -119,6 +122,7 @@ test('rejects PNG with mismatched viewport even when checksum matches',async()=>
 test('rejects missing provider capabilities at construction',()=>{
  assert.throws(()=>makeMikeSixScreenshotVerifier({storage:{}}),/attestation/);
  assert.throws(()=>makeMikeSixScreenshotVerifier({authenticateCapture:async()=>true}),/storage/);
+ assert.throws(()=>makeMikeSixScreenshotVerifier({storage:{get:async()=>null},authenticateCapture:async()=>true}),/decoder/);
 });
 
 test('reject before and after images that have identical bytes at a viewport',async()=>{
@@ -127,4 +131,32 @@ test('reject before and after images that have identical bytes at a viewport',as
  f.files.set(after.objectKey,Buffer.from(f.files.get(original.objectKey)));
  f.captures[3]={...after,sha256:original.sha256};
  await assert.rejects(f.verifier({...id,captures:f.captures}),/Unchanged before and after screenshot/);
+});
+
+test('rejected PNG pixel decode blocks synthetic image with valid chunk CRC and SHA',async()=>{
+ const f=fixture(),calls=[];
+ const verifier=makeMikeSixScreenshotVerifier({
+   storage:{get:async key=>({arrayBuffer:async()=>f.files.get(key)})},
+   authenticateCapture:async()=>true,
+   decodePng:async (bytes,scope)=>{calls.push(scope);return {width:scope.viewport,height:4,decoded:false,complete:false};}
+ });
+ await assert.rejects(verifier({...id,captures:f.captures}),/Screenshot pixel decode required/);
+ assert.equal(calls.length,1);
+});
+test('PNG decoder must verify exact image dimensions and complete pixel decoding',async()=>{
+ const f=fixture();
+ for(const wrong of [
+   {width:390,height:5,decoded:true,complete:true},
+   {width:820,height:4,decoded:true,complete:true},
+   {width:390,height:4,decoded:true,complete:false},
+   {width:390,height:4,decoded:false,complete:true},
+   null
+ ]){
+  const verifier=makeMikeSixScreenshotVerifier({
+   storage:{get:async key=>({arrayBuffer:async()=>f.files.get(key)})},
+   authenticateCapture:async()=>true,
+   decodePng:async()=>wrong
+  });
+  await assert.rejects(verifier({...id,captures:f.captures}),/Screenshot pixel decode required/);
+ }
 });
