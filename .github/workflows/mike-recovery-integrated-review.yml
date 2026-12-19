@@ -70,3 +70,48 @@ jobs:
           END
           $test$;
           SQL
+
+      - name: Verify restricted receipt reader role without direct table access
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $guard$
+          BEGIN
+            IF has_table_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.mike_evidence_recovery_claims','SELECT') THEN
+               RAISE EXCEPTION 'finisher has direct claims SELECT';
+            END IF;
+            IF has_table_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.command_center_8019_completion','SELECT') THEN
+               RAISE EXCEPTION 'finisher has direct completion SELECT';
+            END IF;
+            IF NOT has_function_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE') THEN
+               RAISE EXCEPTION 'scoped receipt read permission missing';
+            END IF;
+            IF has_function_privilege('alpha_v2_mike_registrar_hd',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+             OR has_function_privilege('anon',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+             OR has_function_privilege('authenticated',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+            THEN RAISE EXCEPTION 'receipt reader exposed to another role'; END IF;
+          END
+          $guard$;
+          SQL
+          actual="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_finisher_hd;
+          SELECT coalesce((engine_v2.command_center_read_mike_recovery_completion(
+            '8019','alpha-v2-recovery-8019-' || repeat('b',64),repeat('b',64))
+            ->>'visualEvidenceDigest') = repeat('c',64),false);
+          SQL
+          )"
+          test "$(printf '%s\n' "$actual" | tail -n 1)" = "t"
+          missing="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_finisher_hd;
+          SELECT engine_v2.command_center_read_mike_recovery_completion(
+            '8019','alpha-v2-recovery-8019-' || repeat('a',64),repeat('a',64)) IS NULL;
+          SQL
+          )"
+          test "$(printf '%s\n' "$missing" | tail -n 1)" = "t"
