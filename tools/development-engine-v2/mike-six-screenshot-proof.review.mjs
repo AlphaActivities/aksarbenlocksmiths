@@ -80,6 +80,14 @@ export function makeMikeSixScreenshotVerifier({storage,authenticateCapture}){
       objectKey:key,sha256:digest,height}));
    }
   }
+  // A real UI change must affect the screenshot for each viewport. Browser
+  // attestation must independently verify the actual expected style change;
+  // this check only rejects byte-identical before and after captures.
+  for(const viewport of sizes){
+   const before=output.find(x=>x.phase==='before'&&x.viewport===viewport);
+   const after=output.find(x=>x.phase==='after'&&x.viewport===viewport);
+   if(before.sha256===after.sha256)throw Error('Unchanged before and after screenshot');
+  }
   const encoding=new TextEncoder().encode(JSON.stringify({assignmentId:'8019',grantDigest,captures:output}));
   const evidenceDigest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoding)));
   return Object.freeze({status:'verified',assignmentId:'8019',grantDigest,
