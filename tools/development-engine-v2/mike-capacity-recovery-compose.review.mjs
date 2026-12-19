@@ -31,7 +31,6 @@ export function composeCapacityGatedMikeRecovery(env, ports) {
     throw new Error('Missing or shared trusted capacity ports');
   }
   const refresh = makeMikeCapacityRefresh({readProvider: ports.readProvider, sql: ports.telemetrySql});
-  const recover = composeMikeCloudflareRecovery(env, ports);
   const reserve = makeMikeCapacityReservation(ports.capacitySql);
   const resume = makeMikeCapacityResume(ports.capacitySql);
   const lookup = makeMikeCapacityLookup(ports.capacitySql);
@@ -42,7 +41,11 @@ export function composeCapacityGatedMikeRecovery(env, ports) {
         plan.grantDigest !== request.grantDigest ||
         plan.originalManifest !== request.originalManifest ||
         plan.originalInstance !== request.originalInstance) throw new Error('Plan identity mismatch');
-    const verifyAuthorization=()=>ports.verifyAuthorization(request);
+    const verifyAuthorization=()=>ports.verifyAuthorization(request,plan);
+    // Every provider step must revalidate the SAME signed grant, signer
+    // revision, original registration and estimate as the admitted plan.
+    const recover=composeMikeCloudflareRecovery(env,{...ports,
+      verifyAuthorization:()=>ports.verifyAuthorization(request,plan)});
     return admitMikeRecovery({grantDigest: request.grantDigest, estimate: plan.estimate}, {
       reserve: (_, estimate) => admitMikeHeldOrFresh({grantDigest:request.grantDigest,estimate},
         {refresh,verifyAuthorization,lookup,reserve,resume}),
