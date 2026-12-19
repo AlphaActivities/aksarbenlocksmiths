@@ -24,3 +24,18 @@ function fixture({deny=false,lose=false}={}) {
 test('disabled execution fails closed',()=>{const f=fixture();assert.throws(()=>composeMikeCloudflareRecovery({...env,ALPHA_V2_MIKE_EVIDENCE_ENABLED:'0'},f.deps),/disabled/);});
 test('authorization failure prevents database and provider operations',async()=>{const f=fixture({deny:true});await assert.rejects(composeMikeCloudflareRecovery(env,f.deps)(input),/Denied/);assert.deepEqual(f.counts(),{created:0,confirmed:0,claimed:0});});
 test('lost create response reconciles without duplicate creation',async()=>{const f=fixture({lose:true});const run=composeMikeCloudflareRecovery(env,f.deps);assert.equal((await run(input)).state,'launched');assert.equal((await run(input)).state,'launched');assert.deepEqual(f.counts(),{created:1,confirmed:2,claimed:2});});
+
+test('completed claim replay is blocked when persisted receipt cannot be read',async()=>{
+ const f=fixture();let confirms=0,creates=0;
+ const postgres=()=>{
+  const sql=async(strings)=>{
+   const q=strings.join('');
+   if(q.includes('current_user'))return [{login:'alpha_v2_mike_registrar_hd',can_register:true,can_finish:false,can_mutate_tables:false}];
+   if(q.includes('claim_mike_recovery'))return [{result:{assignmentId:'8019',instanceId,state:'completed'}}];
+   throw Error('completed receipt lookup unavailable');
+  };sql.end=async()=>{};return sql;
+ };
+ const fn=composeMikeCloudflareRecovery(env,{...f.deps,postgres,fetchAuthenticated:async()=>{creates++;throw Error('should not create')}});
+ await assert.rejects(fn(input),/capability mismatch|completed receipt lookup unavailable/);
+ assert.equal(creates,0);assert.equal(confirms,0);
+});
