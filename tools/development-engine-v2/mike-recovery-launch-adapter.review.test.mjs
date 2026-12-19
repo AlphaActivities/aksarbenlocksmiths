@@ -51,3 +51,11 @@ test('completed claim rejects authorization loss after receipt lookup',async()=>
  await assert.rejects(run(input,f.deps),/revoked after receipt/);
  assert.equal(f.count(),0);
 });
+
+test('null recovery claim must reject without instance or provider creation',async()=>{
+ const f=fixture();let observed=false;
+ f.deps.claim=async()=>null;
+ f.deps.lookup=async()=>{observed=true;return {status:'not_found'};};
+ await assert.rejects(run(input,f.deps),/Conflicting recovery claim/);
+ assert.equal(observed,false);assert.equal(f.count(),0);
+});
