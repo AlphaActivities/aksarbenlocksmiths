@@ -9,7 +9,21 @@ export async function reconcileRecoveryLaunch(input, deps) {
   const claim = await deps.claim(input);
   if (claim.assignmentId !== assignmentId || claim.instanceId !== instanceId ||
       !['claimed','launched','completed'].includes(claim.state)) throw new Error('Conflicting recovery claim');
-  if (claim.state === 'completed') return claim;
+  // Completed claims cannot be accepted from the claim store alone.
+  // The durable completion receipt and matching identity must be verified by
+  // an independent, read-only provider. Never report success on a stale claim.
+  if (claim.state === 'completed') {
+    if (typeof deps.verifyCompletion !== 'function') throw new Error('Completion verifier unavailable');
+    await deps.verifyAuthorization(input);
+    const receipt = await deps.verifyCompletion({assignmentId, instanceId, grantDigest});
+    if (receipt?.status !== 'verified' || receipt.assignmentId !== assignmentId ||
+        receipt.instanceId !== instanceId || receipt.grantDigest !== grantDigest ||
+        !/^[a-f0-9]{64}$/.test(receipt.visualEvidenceDigest ?? '')) {
+      throw new Error('Completion reconciliation required');
+    }
+    await deps.verifyAuthorization(input);
+    return receipt;
+  }
   let observed = await deps.lookup(instanceId);
   if (observed.status === 'not_found' && claim.state === 'claimed') {
     await deps.verifyAuthorization(input);
