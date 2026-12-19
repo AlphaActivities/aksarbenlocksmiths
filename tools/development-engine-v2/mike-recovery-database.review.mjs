@@ -47,5 +47,17 @@ export function makeMikeRecoveryDatabasePorts(env, postgres) {
     return Object.freeze({status:'verified', assignmentId, instanceId,
       grantDigest, visualEvidenceDigest:receipt.visualEvidenceDigest});
   }
-  return {claim, confirm, finish, consumeIntent, verifyCompletion};
+  async function readOriginal(assignmentId) {
+    if (assignmentId !== '8019') throw Error('Invalid original registration identity');
+    const rows=await registerSql`select engine_v2.command_center_read_mike_original(${assignmentId}::text) as result`;
+    if(!Array.isArray(rows)||rows.length!==1) throw Error('Ambiguous original registration');
+    const original=rows[0]?.result;
+    if(original?.assignment_id!=='8019'||
+       !/^[a-f0-9]{64}$/.test(original.manifest_digest??'')||
+       original.instance_id!=='alpha-v2-8019-'+original.manifest_digest||
+       original.signer_commit!=='e944d70f9fdf835989c062e1c8df6a97dc15fe15')
+      throw Error('Original registration unavailable');
+    return Object.freeze({...original});
+  }
+  return {claim, confirm, finish, consumeIntent, verifyCompletion, readOriginal};
 }
