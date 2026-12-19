@@ -35,23 +35,17 @@ export function makeMikeRecoveryDatabasePorts(env, postgres) {
         instanceId !== 'alpha-v2-recovery-8019-' + grantDigest) {
       throw Error('Invalid completion lookup identity');
     }
-    const rows = await finishSql`select c.assignment_id, c.visual_evidence_digest, c.receipt_key,
-          r.replacement_instance_id, r.recovery_grant_digest, r.state
-      from engine_v2.command_center_8019_completion c
-      join engine_v2.mike_evidence_recovery_claims r on r.assignment_id=c.assignment_id
-      where c.assignment_id=${assignmentId}::text and r.replacement_instance_id=${instanceId}::text
-        and r.recovery_grant_digest=${grantDigest}::text`;
-    if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous completion lookup');
-    if (rows.length === 0) throw Error('Completion reconciliation required');
-    const row=rows[0];
-    if (row.assignment_id !== assignmentId || row.replacement_instance_id !== instanceId ||
-        row.recovery_grant_digest !== grantDigest || row.state !== 'completed' ||
-        !/^[a-f0-9]{64}$/.test(row.visual_evidence_digest ?? '') ||
-        row.receipt_key !== 'alpha-v2/private-evidence/8019/receipt.json') {
+    const rows = await finishSql`select engine_v2.command_center_read_mike_recovery_completion(
+      ${assignmentId}::text,${instanceId}::text,${grantDigest}::text) as result`;
+    if (!Array.isArray(rows) || rows.length !== 1) throw Error('Ambiguous completion lookup');
+    const receipt=rows[0]?.result;
+    if (receipt?.status !== 'verified' || receipt.assignmentId !== assignmentId ||
+        receipt.instanceId !== instanceId || receipt.grantDigest !== grantDigest ||
+        !/^[a-f0-9]{64}$/.test(receipt.visualEvidenceDigest ?? '')) {
       throw Error('Completion reconciliation required');
     }
     return Object.freeze({status:'verified', assignmentId, instanceId,
-      grantDigest, visualEvidenceDigest:row.visual_evidence_digest});
+      grantDigest, visualEvidenceDigest:receipt.visualEvidenceDigest});
   }
   return {claim, confirm, finish, consumeIntent, verifyCompletion};
 }
