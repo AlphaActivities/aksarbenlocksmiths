@@ -18,7 +18,10 @@ export function recoveryCloudflare({accountId, fetchAuthenticated, verifyAuthori
       if (!valid(id) || input.assignmentId !== '8019' || id !== 'alpha-v2-recovery-8019-' + input.grantDigest) throw new Error('Invalid recovery request');
       await verifyAuthorization(input);
       const response = await fetchAuthenticated(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instance_id:id,params:JSON.stringify({assignmentId:input.assignmentId,grantDigest:input.grantDigest,originalInstance:input.originalInstance,originalManifest:input.originalManifest})})});
-      if (!response.ok || (await response.json()).success !== true) throw new Error('Create requires reconciliation');
+      const result = await response.json();
+      if (!response.ok || result?.success !== true || result.result?.id !== id ||
+          !['queued','running','paused','complete','waiting','waitingForPause'].includes(result.result?.status))
+        throw new Error('Create requires reconciliation');
     }
   };
 }
