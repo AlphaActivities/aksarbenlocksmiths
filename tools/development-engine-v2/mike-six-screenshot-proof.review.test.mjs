@@ -120,3 +120,11 @@ test('rejects missing provider capabilities at construction',()=>{
  assert.throws(()=>makeMikeSixScreenshotVerifier({storage:{}}),/attestation/);
  assert.throws(()=>makeMikeSixScreenshotVerifier({authenticateCapture:async()=>true}),/storage/);
 });
+
+test('reject before and after images that have identical bytes at a viewport',async()=>{
+ const f=fixture();
+ const original=f.captures[0],after=f.captures[3];
+ f.files.set(after.objectKey,Buffer.from(f.files.get(original.objectKey)));
+ f.captures[3]={...after,sha256:original.sha256};
+ await assert.rejects(f.verifier({...id,captures:f.captures}),/Unchanged before and after screenshot/);
+});
