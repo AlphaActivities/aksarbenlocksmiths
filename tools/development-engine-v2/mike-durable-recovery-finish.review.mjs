@@ -43,6 +43,9 @@ export function makeMikeDurableRecoveryFinisher(deps){
      typeof written.created!=='boolean')throw Error('Immutable receipt store rejected');
   const stored=await deps.readReceipt(receiptKey);
   if(!equals(stored,bytes))throw Error('Persisted private receipt mismatch');
+  // A grant that expired while the receipt was stored must not commit SQL.
+  // The restricted caller must recheck the protected signer immediately
+  // before the final completion and cannot rely on the original plan result.
   await deps.verifyAuthorization(input);
   const committed=await deps.finish({
    assignmentId:'8019',instanceId:input.instanceId,grantDigest:input.grantDigest,
