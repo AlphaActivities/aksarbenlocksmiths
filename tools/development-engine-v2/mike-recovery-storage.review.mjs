@@ -6,7 +6,9 @@ export function makeMikeRecoveryStorage({storage, verifyMetadata}) {
     if (identity?.assignmentId !== '8019' || !/^[a-f0-9]{40}$/.test(identity.commit ?? '') ||
         !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(identity.version ?? '') ||
         ![390,820,1440].includes(identity.viewport)) throw Error('Invalid recovery storage identity');
-    const key = 'alpha-v2/private-evidence/8019/before/' + identity.commit + '/' + identity.version + '/' + identity.viewport + '.png';
+    // Supabase bucket alpha-v2-mike-evidence stores object names relative to the bucket.
+    // The persisted 8019 checkpoint is before/<commit>/<version>/390.png.
+    const key = 'before/' + identity.commit + '/' + identity.version + '/' + identity.viewport + '.png';
     if (checkpoint?.objectKey !== key) throw Error('Checkpoint outside permitted storage path');
     return restoreMikeCheckpoint({identity, checkpoint, verifyMetadata, readObject: async requested => {
       if (requested !== key) throw Error('Checkpoint storage scope mismatch');
