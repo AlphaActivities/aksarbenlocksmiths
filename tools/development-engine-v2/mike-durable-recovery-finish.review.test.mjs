@@ -18,11 +18,11 @@ function chunk(type,data){
  a.writeUInt32BE(data.length);z.writeUInt32BE((crc^0xffffffff)>>>0);
  return Buffer.concat([a,body,z]);
 }
-function png(width){
+function png(width,phase='before'){
  const header=Buffer.alloc(13);header.writeUInt32BE(width,0);header.writeUInt32BE(2,4);
  header[8]=8;header[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
- chunk('IHDR',header),chunk('IDAT',deflateSync(Buffer.alloc(2*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
+ chunk('IHDR',header),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync(Buffer.alloc(2*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
 }
 function fixture(){
  const captures=[],files=new Map(),stats={auth:0,reads:0,put:0,create:0,finish:0,verify:0};
@@ -31,7 +31,7 @@ function fixture(){
   const commit=phase==='before'?input.beforeCommit:input.afterCommit;
   const version=phase==='before'?input.beforeVersion:input.afterVersion;
   const objectKey=phase+'/'+commit+'/'+version+'/'+viewport+'.png';
-  const bytes=png(viewport);
+  const bytes=png(viewport,phase);
   files.set(objectKey,bytes);
   captures.push({assignmentId:'8019',grantDigest,phase,viewport,commit,version,objectKey,sha256:sha(bytes)});
  }
