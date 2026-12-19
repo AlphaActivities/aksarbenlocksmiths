@@ -20,7 +20,7 @@ function chunk(type,data){
 function png(width){
  const h=Buffer.alloc(13);h.writeUInt32BE(width,0);h.writeUInt32BE(4,4);h[8]=8;h[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
-   chunk('IHDR',h),chunk('IDAT',deflateSync(Buffer.alloc(width*4*3))),chunk('IEND',Buffer.alloc(0))]);
+   chunk('IHDR',h),chunk('IDAT',deflateSync(Buffer.alloc(4*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
 }
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function fixture(){
