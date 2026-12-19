@@ -28,5 +28,30 @@ export function makeMikeRecoveryDatabasePorts(env, postgres) {
     if (typeof row?.result?.acquired !== 'boolean' || row.result.instanceId !== instanceId || row.result.grantDigest !== grantDigest) throw Error('Invalid launch permit response');
     return row.result;
   }
-  return {claim, confirm, finish, consumeIntent};
+  // Completion replay is a read-only proof; it never manufactures a receipt.
+  // Requires independent schema privileges and immutable receipt evidence.
+  async function verifyCompletion({assignmentId, instanceId, grantDigest}) {
+    if (assignmentId !== '8019' || !/^[a-f0-9]{64}$/.test(grantDigest ?? '') ||
+        instanceId !== 'alpha-v2-recovery-8019-' + grantDigest) {
+      throw Error('Invalid completion lookup identity');
+    }
+    const rows = await finishSql`select c.assignment_id, c.visual_evidence_digest, c.receipt_key,
+          r.replacement_instance_id, r.recovery_grant_digest, r.state
+      from engine_v2.command_center_8019_completion c
+      join engine_v2.mike_evidence_recovery_claims r on r.assignment_id=c.assignment_id
+      where c.assignment_id=${assignmentId}::text and r.replacement_instance_id=${instanceId}::text
+        and r.recovery_grant_digest=${grantDigest}::text`;
+    if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous completion lookup');
+    if (rows.length === 0) throw Error('Completion reconciliation required');
+    const row=rows[0];
+    if (row.assignment_id !== assignmentId || row.replacement_instance_id !== instanceId ||
+        row.recovery_grant_digest !== grantDigest || row.state !== 'completed' ||
+        !/^[a-f0-9]{64}$/.test(row.visual_evidence_digest ?? '') ||
+        row.receipt_key !== 'alpha-v2/private-evidence/8019/receipt.json') {
+      throw Error('Completion reconciliation required');
+    }
+    return Object.freeze({status:'verified', assignmentId, instanceId,
+      grantDigest, visualEvidenceDigest:row.visual_evidence_digest});
+  }
+  return {claim, confirm, finish, consumeIntent, verifyCompletion};
 }
