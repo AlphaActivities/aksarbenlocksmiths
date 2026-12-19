@@ -10,7 +10,7 @@ const input={
  grantDigest:createHash('sha256').update(Buffer.from(signed.manifest,'base64')).digest('hex')
 };
 function fixture(){
- const calls={github:0,postgres:0,cloudflare:0,telemetry:0};
+ const calls={github:0,postgres:0,cloudflare:0,telemetry:0,checkpoint:0};
  const env={ALPHA_V2_MIKE_EVIDENCE_ENABLED:'1',
    MIKE_EVIDENCE_REGISTRAR_DB:{connectionString:'registrar'},
    MIKE_EVIDENCE_FINISHER_DB:{connectionString:'finisher'}};
@@ -32,6 +32,9 @@ function fixture(){
      } else throw Error('unexpected GitHub read '+url);
      return {ok:true,json:async()=>result};
    },
+   readAuthenticatedCheckpoint:async()=>{calls.checkpoint++;throw Error('no authenticated checkpoint without signer grant')},
+   authenticateCheckpoint:async()=>{calls.checkpoint++;throw Error('no metadata attestation without signer grant')},
+   storage:{get:async()=>{calls.checkpoint++;throw Error('no screenshot bytes without signer grant')}},
    accountId:'c'.repeat(32),readProvider:async()=>{throw Error('no capacity call')},
    capacitySql:async()=>{throw Error('no reservation')},telemetrySql,
    estimate:async()=>{throw Error('no estimate for expired grant')},
@@ -48,6 +51,7 @@ test('expired but correctly signed grant rejects before original DB or Cloudflar
  assert.equal(f.calls.postgres,0);
  assert.equal(f.calls.cloudflare,0);
  assert.equal(f.calls.telemetry,0);
+ assert.equal(f.calls.checkpoint,0);
 });
 test('execution disabled refuses even construction of a recovery runner',()=>{
  const f=fixture();f.env.ALPHA_V2_MIKE_EVIDENCE_ENABLED='0';
@@ -57,4 +61,17 @@ test('execution disabled refuses even construction of a recovery runner',()=>{
 test('missing trusted GitHub reader cannot fall back to user supplied authorization',()=>{
  const f=fixture();delete f.deps.fetchGitHubAuthenticated;
  assert.throws(()=>composeProtectedMikeRecovery(f.env,f.deps),/Protected recovery capabilities missing/);
+});
+
+test('missing independent existing 390 evidence provenance prevents recovery construction',()=>{
+ const f=fixture();delete f.deps.readAuthenticatedCheckpoint;
+ assert.throws(()=>composeProtectedMikeRecovery(f.env,f.deps),
+  /Independent original 8019 checkpoint capabilities required/);
+});
+test('original evidence gate cannot be bypassed by forged caller approval',()=>{
+ const f=fixture();delete f.deps.authenticateCheckpoint;
+ f.deps.verifyAuthorization=async()=>({approved:true});
+ f.deps.resolveVerifiedPlan=async()=>({assignmentId:'8019',grantDigest:input.grantDigest});
+ assert.throws(()=>composeProtectedMikeRecovery(f.env,f.deps),
+  /Independent original 8019 checkpoint capabilities required/);
 });
