@@ -20,19 +20,21 @@ function chunk(type,payload){
  crc.writeUInt32BE((c^0xffffffff)>>>0);
  return Buffer.concat([length,body,crc]);
 }
-function png(){
- const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(390);ihdr.writeUInt32BE(2,4);ihdr[8]=8;ihdr[9]=2;
+function png(height=1000){
+ const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(390);ihdr.writeUInt32BE(height,4);ihdr[8]=8;ihdr[9]=2;
  const basic=[
   Buffer.from([137,80,78,71,13,10,26,10]),
-  chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.alloc(2*(390*3+1)))),
+  chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.alloc(height*(390*3+1)))),
   chunk('IEND',Buffer.alloc(0))
  ];
- const total=basic.reduce((n,b)=>n+b.length,0),padding=146773-total-12;
+ const total=basic.reduce((n,b)=>n+b.length,0),padding=146709-total-12;
  assert.ok(padding>0);
  return Buffer.concat([...basic.slice(0,3),chunk('tEXt',Buffer.alloc(padding)),basic[3]]);
 }
-function fixture(){
- const bytes=png(),trustedDigest=sha(bytes);
+const downloaded=value=>Uint8Array.from(value).buffer;
+function fixture(height=1000){
+ const pngBytes=png(height),trustedDigest=sha(pngBytes);
+ const bytes=Buffer.concat([Buffer.from(trustedDigest,'ascii'),pngBytes]);
  const checkpoint={assignmentId:'8019',manifestDigest:manifest,commit:originalCommit,
   version:originalVersion,viewport:390,phase:'before',objectKey,sha256:trustedDigest};
  const counts={metadata:0,authentication:0,storage:0};
@@ -45,10 +47,10 @@ function fixture(){
   },
   storage:{get:async key=>{
    counts.storage++;
-   return key===objectKey?{arrayBuffer:async()=>bytes}:null;
+   return key===objectKey?{arrayBuffer:async()=>downloaded(bytes)}:null;
   }}
  };
- return {deps,counts,checkpoint,bytes,trustedDigest};
+ return {deps,counts,checkpoint,bytes,pngBytes,trustedDigest};
 }
 test('preflight verifies the original 390 private screenshot actual bytes, PNG and pixel data',async()=>{
  const f=fixture(),verify=makeMikeOriginalEvidenceGate(f.deps);
@@ -57,7 +59,8 @@ test('preflight verifies the original 390 private screenshot actual bytes, PNG a
  assert.equal(output.assignmentId,'8019');
  assert.equal(output.objectKey,objectKey);
  assert.equal(output.sha256,f.trustedDigest);
- assert.equal(output.bytes,146773);
+ assert.equal(output.bytes,146709);
+ assert.equal(output.envelopeBytes,146773);
  assert.match(output.pixelDigest,/^[a-f0-9]{64}$/);
  assert.deepEqual(f.counts,{metadata:1,authentication:1,storage:1});
  assert.equal(Object.isFrozen(output),true);
@@ -91,16 +94,38 @@ test('original object being absent or sized incorrectly must deny recovery',asyn
  f.deps.storage.get=async()=>null;
  await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/Original private screenshot unavailable/);
  const g=fixture();
- g.deps.storage.get=async()=>({arrayBuffer:async()=>g.bytes.subarray(0,g.bytes.length-1)});
- await assert.rejects(makeMikeOriginalEvidenceGate(g.deps)(plan),/Original screenshot byte count differs/);
+ g.deps.storage.get=async()=>({arrayBuffer:async()=>downloaded(g.bytes.subarray(0,g.bytes.length-1))});
+ await assert.rejects(makeMikeOriginalEvidenceGate(g.deps)(plan),/Original screenshot envelope byte count differs/);
 });
 test('stored bytes can match size yet fail independently authenticated SHA check',async()=>{
  const f=fixture(),mutated=Buffer.from(f.bytes);mutated[100]^=1;
- f.deps.storage.get=async()=>({arrayBuffer:async()=>mutated});
+ f.deps.storage.get=async()=>({arrayBuffer:async()=>downloaded(mutated)});
  await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/Checkpoint digest mismatch/);
 });
 test('wrong immutable original PNG key is rejected without reading any storage',async()=>{
  const f=fixture();f.checkpoint.objectKey='before/other/390.png';
  await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/Original authenticated checkpoint unavailable/);
  assert.equal(f.counts.storage,0);
+});
+
+test('wrong embedded checksum denies even when PNG bytes match the trusted record',async()=>{
+ const f=fixture(),mutated=Buffer.from(f.bytes);
+ mutated[0]=mutated[0]===0x61?0x62:0x61;
+ f.deps.storage.get=async()=>({arrayBuffer:async()=>downloaded(mutated)});
+ await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/header differs/);
+});
+test('self-consistent replacement still denies without the independently authenticated hash',async()=>{
+ const f=fixture(),other=png(999);
+ const envelope=Buffer.concat([Buffer.from(sha(other),'ascii'),other]);
+ f.deps.storage.get=async()=>({arrayBuffer:async()=>downloaded(envelope)});
+ await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/header differs/);
+});
+test('authenticated matching PNG with the wrong historical height still denies',async()=>{
+ const f=fixture(999);
+ await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/pixel decode failed/);
+});
+test('a naked PNG cannot be substituted for the original stored envelope',async()=>{
+ const f=fixture();
+ f.deps.storage.get=async()=>({arrayBuffer:async()=>downloaded(f.pngBytes)});
+ await assert.rejects(makeMikeOriginalEvidenceGate(f.deps)(plan),/envelope byte count differs/);
 });
