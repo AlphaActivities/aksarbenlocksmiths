@@ -115,8 +115,6 @@ async function reconstruct(raw,width,height,channels){
     predict=a<=b&&a<=c?left:b<=c?above:upperLeft;
    }
    current[x]=(original+predict)&255;
-   if(y===0&&x===0)first=current[x];
-   else if(current[x]!==first)varying=true;
   }
   batch.set(current,used);used+=stride;
   if(used===batch.length){await hashBlock(used);used=0;}
