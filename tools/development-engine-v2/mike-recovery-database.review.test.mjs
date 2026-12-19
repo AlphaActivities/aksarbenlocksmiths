@@ -79,3 +79,40 @@ test('read only completion lookup rejects invalid target before touching the dat
  await assert.rejects(ports.verifyCompletion({...input,instanceId:'wrong'}),/Invalid completion lookup identity/);
  assert.equal(calls.length,0);
 });
+
+test('private original registration lookup uses only restricted registrar RPC',async()=>{
+ const originalManifest='82c04237483c2e89478310e3517e2cfc4ab3d7c7e4bf38b46b5d1c802251c43c';
+ const good={assignment_id:'8019',manifest_digest:originalManifest,
+  instance_id:'alpha-v2-8019-'+originalManifest,
+  signer_commit:'e944d70f9fdf835989c062e1c8df6a97dc15fe15'};
+ const rows=[{result:good}],calls=[];
+ const postgres=connection=>{
+  const sql=async(strings,...values)=>{
+   const query=strings.join('?');
+   calls.push({connection,query,values});
+   if(query.includes('current_user'))return [{
+     login:connection==='registrar'?'alpha_v2_mike_registrar_hd':'alpha_v2_mike_finisher_hd',
+     can_register:connection==='registrar',can_finish:connection==='finisher',can_mutate_tables:false
+   }];
+   return rows;
+  };sql.end=async()=>{};return sql;
+ };
+ const ports=makeMikeRecoveryDatabasePorts({
+  MIKE_EVIDENCE_REGISTRAR_DB:{connectionString:'registrar'},
+  MIKE_EVIDENCE_FINISHER_DB:{connectionString:'finisher'}},postgres);
+ const result=await ports.readOriginal('8019');
+ assert.deepEqual(result,good);
+ assert.ok(Object.isFrozen(result));
+ assert.equal(calls.length,2);
+ assert.ok(calls.every(c=>c.connection==='registrar'));
+ assert.match(calls[1].query,/command_center_read_mike_original/);
+ assert.doesNotMatch(calls[1].query,/FROM engine_v2\\.command_center_8019_execution/i);
+ for(const rowset of [[],[{result:null}], [{result:{...good,signer_commit:'a'.repeat(40)}}],
+   [{result:{...good,instance_id:'wrong'}}], [{result:good},{result:good}]]){
+  rows.splice(0,rows.length,...rowset);
+  await assert.rejects(ports.readOriginal('8019'));
+ }
+ const previousCalls=calls.length;
+ await assert.rejects(ports.readOriginal('8020'),/Invalid original registration identity/);
+ assert.equal(calls.length,previousCalls);
+});
