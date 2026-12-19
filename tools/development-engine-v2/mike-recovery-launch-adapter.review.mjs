@@ -7,7 +7,7 @@ export async function reconcileRecoveryLaunch(input, deps) {
   const instanceId = 'alpha-v2-recovery-8019-' + grantDigest;
   await deps.verifyAuthorization(input);
   const claim = await deps.claim(input);
-  if (claim.assignmentId !== assignmentId || claim.instanceId !== instanceId ||
+  if (claim?.assignmentId !== assignmentId || claim.instanceId !== instanceId ||
       !['claimed','launched','completed'].includes(claim.state)) throw new Error('Conflicting recovery claim');
   // Completed claims cannot be accepted from the claim store alone.
   // The durable completion receipt and matching identity must be verified by
