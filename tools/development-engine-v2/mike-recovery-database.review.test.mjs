@@ -39,3 +39,33 @@ test('rejects wrong database role before completion',async()=>{
  await assert.rejects(ports.finish(input),/capability mismatch/);
  assert.equal(calls.length,1);
 });
+
+test('read only completion lookup verifies actual matching persisted claim and receipt',async()=>{
+ const rows=[{assignment_id:'8019',replacement_instance_id:input.instanceId,recovery_grant_digest:grantDigest,
+  visual_evidence_digest:digest,receipt_key:input.objectKey,state:'completed'}];
+ const calls=[];const postgres=connection=>{
+  const sql=async(strings,...values)=>{
+   calls.push({connection,query:strings.join('?'),values});
+   if(strings.join('').includes('current_user')) return [{login:'alpha_v2_mike_finisher_hd',can_register:false,can_finish:true,can_mutate_tables:false}];
+   return rows;
+  };sql.end=async()=>{};return sql;
+ };
+ const ports=makeMikeRecoveryDatabasePorts({MIKE_EVIDENCE_REGISTRAR_DB:{connectionString:'registrar'},
+ MIKE_EVIDENCE_FINISHER_DB:{connectionString:'finisher'}},postgres);
+ const args={assignmentId:'8019',instanceId:input.instanceId,grantDigest};
+ const result=await ports.verifyCompletion(args);
+ assert.deepEqual(result,{...args,status:'verified',visualEvidenceDigest:digest});
+ assert.equal(calls.length,2);assert.ok(calls.every(c=>c.connection==='finisher'));
+ assert.match(calls[1].query,/join engine_v2\.mike_evidence_recovery_claims/);
+ for(const bad of [[],[...rows,...rows],[{...rows[0],state:'claimed'}],[{...rows[0],receipt_key:'wrong'}],
+   [{...rows[0],visual_evidence_digest:'bad'}],[{...rows[0],recovery_grant_digest:'c'.repeat(64)}]]){
+   rows.splice(0,rows.length,...bad);
+   await assert.rejects(ports.verifyCompletion(args));
+ }
+});
+test('read only completion lookup rejects invalid target before touching the database',async()=>{
+ const {ports,calls}=fixture();
+ await assert.rejects(ports.verifyCompletion({...input,assignmentId:'8020'}),/Invalid completion lookup identity/);
+ await assert.rejects(ports.verifyCompletion({...input,instanceId:'wrong'}),/Invalid completion lookup identity/);
+ assert.equal(calls.length,0);
+});
