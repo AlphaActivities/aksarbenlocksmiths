@@ -29,7 +29,7 @@ function validScreenshot(width,phase){
  const h=Buffer.alloc(13);h.writeUInt32BE(width);h.writeUInt32BE(2,4);h[8]=8;h[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
   chunk('IHDR',h),chunk('tEXt',Buffer.from('phase\u0000'+phase)),
-  chunk('IDAT',deflateSync(Buffer.alloc(2*(width*3+1)))),
+  chunk('IDAT',deflateSync((()=>{const raw=Buffer.alloc(2*(width*3+1));if(phase==='after')raw[1]=1;return raw;})())),
   chunk('IEND',Buffer.alloc(0))]);
 }
 function fixture(){
