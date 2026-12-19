@@ -27,6 +27,7 @@ function fixture(){
   },
   estimate:async()=>{throw Error('should not estimate with expired grant')},
   authenticateCapture:async()=>{throw Error('should not authenticate screenshots with expired grant')},
+  decodePng:async()=>{throw Error('should not decode screenshots with expired grant')},
   storage:{get:async()=>{calls.storage++;throw Error('should not fetch screenshot')}},
   putReceiptIfAbsent:async()=>{calls.persist++;throw Error('should not write receipt')},
   readReceipt:async()=>{calls.persist++;throw Error('should not read receipt')},
@@ -74,4 +75,9 @@ test('private screenshot read capability is mandatory',()=>{
  const f=fixture();
  delete f.deps.storage;
  assert.throws(()=>composeProtectedMikeDurableCompletion(f.env,f.deps),/Missing private screenshot storage/);
+});
+
+test('private pixel decode must be independently provided',()=>{
+ const f=fixture();delete f.deps.decodePng;
+ assert.throws(()=>composeProtectedMikeDurableCompletion(f.env,f.deps),/Missing independent PNG decoder/);
 });
