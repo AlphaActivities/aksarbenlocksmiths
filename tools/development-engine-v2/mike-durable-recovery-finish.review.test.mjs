@@ -39,6 +39,7 @@ function fixture(){
   storage:{get:async key=>{stats.reads++;const b=files.get(key);
    return b?{arrayBuffer:async()=>b}:null;}},
   authenticateCapture:async capture=>files.has(capture.objectKey),
+  decodePng:async(bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:2}),
   verifyAuthorization:async()=>{stats.auth++;},
   putReceiptIfAbsent:async(key,bytes,digest)=>{
    stats.put++;
@@ -110,4 +111,12 @@ test('reject dishonest immutable object acknowledgment',async()=>{
 test('rejects missing independent completion capability',()=>{
  const f=fixture();delete f.deps.verifyCompletion;
  assert.throws(()=>f.make(),/Missing private completion capability verifyCompletion/);
+});
+
+test('decoder rejection fails before any immutable receipt write or SQL completion',async()=>{
+ const f=fixture();
+ f.deps.decodePng=async()=>({decoded:false,complete:false,width:390,height:2});
+ await assert.rejects(f.make()({...input,captures:f.captures}),/Screenshot pixel decode required/);
+ assert.equal(f.stats.put,0);
+ assert.equal(f.stats.finish,0);
 });
