@@ -82,19 +82,21 @@ export function makeMikeSixScreenshotVerifier({storage,authenticateCapture,decod
     if(digest!==capture.sha256)throw Error('Screenshot digest mismatch');
     const decoded=await decodePng(bytes,{phase,viewport,objectKey:key,sha256:digest});
     if(!decoded||decoded.width!==viewport||decoded.height!==height||
-       decoded.decoded!==true||decoded.complete!==true)
+       decoded.decoded!==true||decoded.complete!==true||
+       !validSha(decoded.pixelDigest))
       throw Error('Screenshot pixel decode required');
     output.push(Object.freeze({phase,viewport,commit,version,
-      objectKey:key,sha256:digest,height}));
+      objectKey:key,sha256:digest,pixelDigest:decoded.pixelDigest,height}));
    }
   }
-  // A real UI change must affect the screenshot for each viewport. Browser
-  // attestation must independently verify the actual expected style change;
-  // this check only rejects byte-identical before and after captures.
+  // Compare reconstructed pixels, not PNG bytes. The same screenshot can
+  // have different file hashes solely because of metadata or compression.
+  // Browser attestation must still verify the approved style change.
   for(const viewport of sizes){
    const before=output.find(x=>x.phase==='before'&&x.viewport===viewport);
    const after=output.find(x=>x.phase==='after'&&x.viewport===viewport);
-   if(before.sha256===after.sha256)throw Error('Unchanged before and after screenshot');
+   if(before.pixelDigest===after.pixelDigest)
+    throw Error('Unchanged before and after screenshot pixels');
   }
   const encoding=new TextEncoder().encode(JSON.stringify({assignmentId:'8019',grantDigest,captures:output}));
   const evidenceDigest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoding)));
