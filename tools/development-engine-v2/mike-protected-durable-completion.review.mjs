@@ -6,14 +6,15 @@ import {makeMikeProtectedSignerReaders} from './mike-protected-signer-source.rev
 import {makeProtectedMikePlanPorts} from './mike-protected-plan-ports.review.mjs';
 import {makeMikeDurableRecoveryFinisher} from './mike-durable-recovery-finish.review.mjs';
 import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
+import {makeMikePrivateReceiptStore} from './mike-private-receipt-store.review.mjs';
 export function composeProtectedMikeDurableCompletion(env,deps){
  if(env?.ALPHA_V2_MIKE_EVIDENCE_ENABLED!=='1')throw Error('Mike private completion disabled');
- for(const key of ['postgres','fetchGitHubAuthenticated','estimate','authenticateCapture',
-                   'putReceiptIfAbsent','readReceipt'])
+ for(const key of ['postgres','fetchGitHubAuthenticated','fetchStorageAuthenticated','estimate','authenticateCapture'])
   if(typeof deps?.[key]!=='function')throw Error('Missing verified private completion port '+key);
  if(typeof deps?.storage?.get!=='function')throw Error('Missing private screenshot storage');
  // The reviewed decoder is bound internally. Caller supplied decoder callbacks
  // are never authoritative and cannot mark corrupt PNG bytes as valid.
+ const receiptStorage=makeMikePrivateReceiptStore({fetchAuthenticated:deps.fetchStorageAuthenticated});
  const database=makeMikeRecoveryDatabasePorts(env,deps.postgres);
  const signer=makeMikeProtectedSignerReaders({fetchAuthenticated:deps.fetchGitHubAuthenticated});
  const verified=makeProtectedMikePlanPorts({
@@ -26,8 +27,8 @@ export function composeProtectedMikeDurableCompletion(env,deps){
    storage:deps.storage,
    authenticateCapture:deps.authenticateCapture,
    decodePng:decodeMikePngPixels,
-   putReceiptIfAbsent:deps.putReceiptIfAbsent,
-   readReceipt:deps.readReceipt,
+   putReceiptIfAbsent:receiptStorage.putReceiptIfAbsent,
+   readReceipt:receiptStorage.readReceipt,
    // Internal restricted database identities only, caller provided
    // finish/verifyCompletion functions are explicitly ignored.
    finish:database.finish,
