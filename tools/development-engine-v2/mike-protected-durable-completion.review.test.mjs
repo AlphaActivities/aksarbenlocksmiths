@@ -29,6 +29,7 @@ function fixture(){
   authenticateCapture:async()=>{throw Error('should not authenticate screenshots with expired grant')},
   decodePng:async()=>{throw Error('should not decode screenshots with expired grant')},
   storage:{get:async()=>{calls.storage++;throw Error('should not fetch screenshot')}},
+  fetchStorageAuthenticated:async()=>{calls.persist++;throw Error('should not call private storage without signed grant')},
   putReceiptIfAbsent:async()=>{calls.persist++;throw Error('should not write receipt')},
   readReceipt:async()=>{calls.persist++;throw Error('should not read receipt')},
   // Injection attempts, these must never override restricted DB implementations.
@@ -82,4 +83,10 @@ test('private PNG decoder is bound to reviewed code, not caller supplied callbac
  assert.doesNotThrow(()=>composeProtectedMikeDurableCompletion(f.env,f.deps));
  f.deps.decodePng=async()=>({decoded:true,complete:true,width:390,height:2});
  assert.doesNotThrow(()=>composeProtectedMikeDurableCompletion(f.env,f.deps));
+});
+test('untrusted caller receipt methods cannot replace protected Supabase ports',()=>{
+ const f=fixture();delete f.deps.putReceiptIfAbsent;delete f.deps.readReceipt;
+ assert.doesNotThrow(()=>composeProtectedMikeDurableCompletion(f.env,f.deps));
+ delete f.deps.fetchStorageAuthenticated;
+ assert.throws(()=>composeProtectedMikeDurableCompletion(f.env,f.deps),/Missing verified private completion port fetchStorageAuthenticated/);
 });
