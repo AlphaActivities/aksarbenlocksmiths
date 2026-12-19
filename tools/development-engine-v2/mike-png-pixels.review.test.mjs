@@ -11,7 +11,7 @@ function chunk(type,payload){
  return Buffer.concat([head,body,tail]);
 }
 function png({width=390,height=3,channels=3,filter=0,interlace=0,decoded=null,
-                color=channels===3?2:6,compress=true}={}){
+                color=channels===3?2:6,compress=true,metadata='Mike review test'}={}){
  const ihdr=Buffer.alloc(13);
  ihdr.writeUInt32BE(width);ihdr.writeUInt32BE(height,4);
  ihdr[8]=8;ihdr[9]=color;ihdr[12]=interlace;
@@ -20,13 +20,19 @@ function png({width=390,height=3,channels=3,filter=0,interlace=0,decoded=null,
  if(!decoded)for(let y=0;y<height;y++)raw[y*(stride+1)]=filter;
  const compressed=compress?deflateSync(raw):Buffer.from([0,0,0]);
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
-  chunk('IHDR',ihdr),chunk('tEXt',Buffer.from('software\u0000Mike review test')),
+  chunk('IHDR',ihdr),chunk('tEXt',Buffer.from('software\u0000'+metadata)),
   chunk('IDAT',compressed),chunk('IEND',Buffer.alloc(0))]);
 }
 test('actually decodes RGB pixels in a complete PNG at all three viewports',async()=>{
  for(const width of [390,820,1440]){
   const decoded=await decodeMikePngPixels(png({width}));
-  assert.deepEqual(decoded,{decoded:true,complete:true,width,height:3,colorChannels:3,pixelBytes:width*3*3});
+  assert.equal(decoded.decoded,true);
+  assert.equal(decoded.complete,true);
+  assert.equal(decoded.width,width);
+  assert.equal(decoded.height,3);
+  assert.equal(decoded.colorChannels,3);
+  assert.equal(decoded.pixelBytes,width*3*3);
+  assert.match(decoded.pixelDigest,/^[a-f0-9]{64}$/);
   assert.equal(Object.isFrozen(decoded),true);
  }
 });
@@ -82,4 +88,16 @@ test('rejects arbitrary raw payloads and truncated PNG',async()=>{
  await assert.rejects(decodeMikePngPixels(new Uint8Array([1,2,3])),/Untrusted PNG input/);
  const b=png();
  await assert.rejects(decodeMikePngPixels(b.subarray(0,b.length-2)),/Truncated PNG chunk|Invalid PNG length/);
+});
+
+test('pixel SHA is independent of PNG text metadata while actual pixel changes are detected',async()=>{
+ const first=png({metadata:'first'});
+ const second=png({metadata:'different'});
+ assert.notDeepEqual(first,second);
+ const a=await decodeMikePngPixels(first);
+ const b=await decodeMikePngPixels(second);
+ assert.equal(a.pixelDigest,b.pixelDigest);
+ const raw=Buffer.alloc(3*(390*3+1));raw[1]=77;
+ const c=await decodeMikePngPixels(png({decoded:raw,metadata:'first'}));
+ assert.notEqual(a.pixelDigest,c.pixelDigest);
 });
