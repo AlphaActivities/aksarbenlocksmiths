@@ -1,0 +1,71 @@
+name: Mike recovery isolated concurrency
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mike-recovery-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: fixture
+    steps:
+      - name: Test shared lock protocol against disposable database
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE original(id int PRIMARY KEY);
+          INSERT INTO original VALUES(8019);
+          CREATE TABLE outcome(id int PRIMARY KEY REFERENCES original, kind text NOT NULL CHECK(kind IN ('claim','completion')));
+          CREATE FUNCTION transition(p_id int,p_kind text) RETURNS boolean LANGUAGE plpgsql AS $$
+          BEGIN
+            PERFORM 1 FROM original WHERE id=p_id FOR UPDATE;
+            IF NOT FOUND THEN RETURN false; END IF;
+            INSERT INTO outcome VALUES(p_id,p_kind) ON CONFLICT DO NOTHING;
+            RETURN FOUND;
+          END;
+          $$;
+          SQL
+          for first in claim completion; do
+            second=completion
+            if [ "$first" = completion ]; then second=claim; fi
+            for ending in COMMIT ROLLBACK; do
+              psql -v ON_ERROR_STOP=1 -c 'TRUNCATE outcome'
+              # Advisory lock is a test barrier, not part of the proposed production protocol.
+              psql -v ON_ERROR_STOP=1 -c "BEGIN; SELECT transition(8019,'$first'); SELECT pg_advisory_xact_lock(8019); SELECT pg_sleep(3); $ending;" > /tmp/first.log &
+              a=$!
+              ready=0
+              for i in $(seq 1 30); do
+                if [ "$(psql -Atc "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=8019 AND granted")" = 1 ]; then ready=1; break; fi
+                sleep 0.1
+              done
+              test "$ready" = 1
+              psql -v ON_ERROR_STOP=1 -Atc "SELECT transition(8019,'$second')" > /tmp/second.log &
+              b=$!
+              wait "$a"
+              wait "$b"
+              expected="$first"
+              result=f
+              if [ "$ending" = ROLLBACK ]; then expected="$second"; result=t; fi
+              test "$(cat /tmp/second.log)" = "$result"
+              test "$(psql -Atc 'SELECT kind FROM outcome WHERE id=8019')" = "$expected"
+              echo "PASS: $first $ending versus $second"
+            done
+          done
+          test "$(psql -Atc "SELECT transition(9999,'claim')")" = f
+          echo 'PASS: missing original rejected'

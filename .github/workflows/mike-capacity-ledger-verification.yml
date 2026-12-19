@@ -1,0 +1,45 @@
+name: Mike capacity ledger verification
+on:
+  push:
+    branches: [review/alpha-v2-durable-recovery-contract]
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: fixture
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify atomic reservations
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql
+          psql -v ON_ERROR_STOP=1 -c "INSERT INTO engine_v2.mike_capacity_snapshot SELECT resource,0,clock_timestamp() FROM unnest(ARRAY['databaseBytes','storageBytes','requests','workflowSteps','browserMs']) resource"
+          estimate='{"databaseBytes":1,"storageBytes":1,"requests":50000,"workflowSteps":1,"browserMs":1}'
+          a="mike-$(printf '%064d' 1)"
+          b="mike-$(printf '%064d' 2)"
+          psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('$a','$estimate')" > /tmp/a &
+          pa=$!
+          psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('$b','$estimate')" > /tmp/b &
+          pb=$!
+          wait "$pa"
+          wait "$pb"
+          test "$(cat /tmp/a /tmp/b | sort | tr -d '\n')" = ft
+          test "$(psql -At -c 'SELECT count(*) FROM engine_v2.mike_capacity_reservation')" = 1
+          test "$(psql -At -c "SELECT engine_v2.reserve_mike_capacity(request_id,estimate) FROM engine_v2.mike_capacity_reservation")" = f
+          psql -v ON_ERROR_STOP=1 -c "UPDATE engine_v2.mike_capacity_snapshot SET observed_at=clock_timestamp()-interval '61 seconds'"
+          test "$(psql -At -c "SELECT engine_v2.reserve_mike_capacity('mike-$(printf '%064d' 3)','{\"databaseBytes\":0,\"storageBytes\":0,\"requests\":0,\"workflowSteps\":0,\"browserMs\":0}')")" = f

@@ -1,0 +1,162 @@
+name: Mike recovery integrated SQL review
+on:
+  pull_request:
+    paths:
+      - 'tools/development-engine-v2/command-center/mike-recovery-integrated.review.sql'
+      - '.github/workflows/mike-recovery-integrated-review.yml'
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: disposable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated schema fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE alpha_v2_mike_registrar_hd;
+          CREATE ROLE alpha_v2_mike_finisher_hd;
+          CREATE SCHEMA engine_v2;
+          CREATE TABLE engine_v2.command_center_8019_execution(assignment_id text PRIMARY KEY, manifest_digest text, lease uuid, signer_commit text, instance_id text);
+          CREATE TABLE engine_v2.command_center_8019_completion(assignment_id text PRIMARY KEY, visual_evidence_digest text, receipt_key text, completed_at timestamptz DEFAULT now());
+          INSERT INTO engine_v2.command_center_8019_execution VALUES ('8019',repeat('a',64),gen_random_uuid(),'fixture','original');
+          SQL
+      - name: Apply actual review SQL
+        run: psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-recovery-integrated.review.sql
+      - name: Verify claim launch completion and replay
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $test$
+          DECLARE c jsonb; r jsonb; k text := 'alpha-v2/private-evidence/8019/receipt.json';
+          BEGIN
+          c := engine_v2.command_center_claim_mike_recovery('8019','original',repeat('a',64),repeat('b',64));
+          IF c IS DISTINCT FROM engine_v2.command_center_claim_mike_recovery('8019','original',repeat('a',64),repeat('b',64)) THEN RAISE EXCEPTION 'claim replay mismatch'; END IF;
+          BEGIN
+            PERFORM engine_v2.command_center_finish_mike_evidence('8019',repeat('c',64),k,repeat('a',64),(SELECT lease FROM engine_v2.command_center_8019_execution WHERE assignment_id='8019'));
+            RAISE EXCEPTION 'unexpected success';
+          EXCEPTION WHEN raise_exception THEN
+            IF SQLERRM <> 'Recovery owns completion' THEN RAISE; END IF;
+          END;
+          BEGIN
+            PERFORM engine_v2.command_center_confirm_mike_recovery_launch('8019',c->>'instanceId',repeat('b',64));
+            RAISE EXCEPTION 'unexpected launch without permit';
+          EXCEPTION WHEN raise_exception THEN
+            IF SQLERRM <> 'Launch permit missing' THEN RAISE; END IF;
+          END;
+          r := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+          IF r->>'acquired' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'launch permit not acquired'; END IF;
+          r := engine_v2.command_center_consume_mike_launch_intent(c->>'instanceId',repeat('b',64));
+          IF r->>'acquired' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'duplicate launch permit'; END IF;
+          PERFORM engine_v2.command_center_confirm_mike_recovery_launch('8019',c->>'instanceId',repeat('b',64));
+          r := engine_v2.command_center_finish_mike_recovery('8019',c->>'instanceId',repeat('b',64),(c->>'lease')::uuid,repeat('c',64),k);
+          IF r->>'status' IS DISTINCT FROM 'verified' THEN RAISE EXCEPTION 'completion failed'; END IF;
+          IF r IS DISTINCT FROM engine_v2.command_center_finish_mike_recovery('8019',c->>'instanceId',repeat('b',64),(c->>'lease')::uuid,repeat('c',64),k) THEN RAISE EXCEPTION 'receipt replay mismatch'; END IF;
+          IF (SELECT count(*) FROM engine_v2.command_center_8019_completion) <> 1 THEN RAISE EXCEPTION 'duplicate receipt'; END IF;
+          IF has_function_privilege('anon','engine_v2.command_center_claim_mike_recovery(text,text,text,text)','EXECUTE') THEN RAISE EXCEPTION 'unexpected privilege'; END IF;
+          END
+          $test$;
+          SQL
+
+      - name: Verify restricted receipt reader role without direct table access
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $guard$
+          BEGIN
+            IF has_table_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.mike_evidence_recovery_claims','SELECT') THEN
+               RAISE EXCEPTION 'finisher has direct claims SELECT';
+            END IF;
+            IF has_table_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.command_center_8019_completion','SELECT') THEN
+               RAISE EXCEPTION 'finisher has direct completion SELECT';
+            END IF;
+            IF NOT has_function_privilege('alpha_v2_mike_finisher_hd',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE') THEN
+               RAISE EXCEPTION 'scoped receipt read permission missing';
+            END IF;
+            IF has_function_privilege('alpha_v2_mike_registrar_hd',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+             OR has_function_privilege('anon',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+             OR has_function_privilege('authenticated',
+                 'engine_v2.command_center_read_mike_recovery_completion(text,text,text)','EXECUTE')
+            THEN RAISE EXCEPTION 'receipt reader exposed to another role'; END IF;
+          END
+          $guard$;
+          SQL
+          actual="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_finisher_hd;
+          SELECT coalesce((engine_v2.command_center_read_mike_recovery_completion(
+            '8019','alpha-v2-recovery-8019-' || repeat('b',64),repeat('b',64))
+            ->>'visualEvidenceDigest') = repeat('c',64),false);
+          SQL
+          )"
+          test "$(printf '%s\n' "$actual" | tail -n 1)" = "t"
+          missing="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_finisher_hd;
+          SELECT engine_v2.command_center_read_mike_recovery_completion(
+            '8019','alpha-v2-recovery-8019-' || repeat('a',64),repeat('a',64)) IS NULL;
+          SQL
+          )"
+          test "$(printf '%s\n' "$missing" | tail -n 1)" = "t"
+
+      - name: Verify original 8019 identity reader is registrar only
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          UPDATE engine_v2.command_center_8019_execution
+           SET instance_id='alpha-v2-8019-' || repeat('a',64),
+               signer_commit='e944d70f9fdf835989c062e1c8df6a97dc15fe15'
+           WHERE assignment_id='8019';
+          DO $guard$
+          BEGIN
+           IF has_table_privilege('alpha_v2_mike_registrar_hd',
+              'engine_v2.command_center_8019_execution','SELECT') THEN
+             RAISE EXCEPTION 'registrar can directly read original ledger';
+           END IF;
+           IF NOT has_function_privilege('alpha_v2_mike_registrar_hd',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE') THEN
+             RAISE EXCEPTION 'missing registrar original read capability';
+           END IF;
+           IF has_function_privilege('anon',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE')
+             OR has_function_privilege('authenticated',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE')
+             OR has_function_privilege('alpha_v2_mike_finisher_hd',
+              'engine_v2.command_center_read_mike_original(text)','EXECUTE') THEN
+             RAISE EXCEPTION 'original read exposed outside registrar';
+           END IF;
+          END
+          $guard$;
+          SQL
+          actual="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_registrar_hd;
+          SELECT coalesce(
+           engine_v2.command_center_read_mike_original('8019')->>'instance_id'
+           ='alpha-v2-8019-' || repeat('a',64),false);
+          SQL
+          )"
+          test "$(printf '%s\n' "$actual" | tail -n 1)" = "t"
+          invalid="$(psql -At -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE alpha_v2_mike_registrar_hd;
+          SELECT engine_v2.command_center_read_mike_original('8019') IS NOT NULL;
+          SQL
+          )"
+          test "$(printf '%s\n' "$invalid" | tail -n 1)" = "t"
