@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {makeMikeDurableRecoveryFinisher} from './mike-durable-recovery-finish.review.mjs';
+import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
 const grantDigest='b'.repeat(64),lease='12345678-1234-1234-1234-123456789abc';
 const input={assignmentId:'8019',grantDigest,instanceId:'alpha-v2-recovery-8019-'+grantDigest,lease,
  beforeCommit:'5881856e33b53e849c36d0ba1b9c598ed49f4388',
@@ -22,7 +23,7 @@ function png(width,phase='before'){
  const header=Buffer.alloc(13);header.writeUInt32BE(width,0);header.writeUInt32BE(2,4);
  header[8]=8;header[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
- chunk('IHDR',header),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync(Buffer.alloc(2*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
+ chunk('IHDR',header),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync((()=>{const raw=Buffer.alloc(2*(width*3+1));if(phase==='after')raw[1]=1;return raw;})())),chunk('IEND',Buffer.alloc(0))]);
 }
 function fixture(){
  const captures=[],files=new Map(),stats={auth:0,reads:0,put:0,create:0,finish:0,verify:0};
@@ -39,7 +40,7 @@ function fixture(){
   storage:{get:async key=>{stats.reads++;const b=files.get(key);
    return b?{arrayBuffer:async()=>b}:null;}},
   authenticateCapture:async capture=>files.has(capture.objectKey),
-  decodePng:async(bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:2}),
+  decodePng:decodeMikePngPixels,
   verifyAuthorization:async()=>{stats.auth++;},
   putReceiptIfAbsent:async(key,bytes,digest)=>{
    stats.put++;
