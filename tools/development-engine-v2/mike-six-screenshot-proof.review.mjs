@@ -45,9 +45,10 @@ function validatePngBytes(bytes,expectedWidth){
  // independently authenticated image service on the private runtime.
  return view.getUint32(20);
 }
-export function makeMikeSixScreenshotVerifier({storage,authenticateCapture}){
- if(typeof storage?.get!=='function'||typeof authenticateCapture!=='function')
-  throw Error('Private storage and independent capture attestation required');
+export function makeMikeSixScreenshotVerifier({storage,authenticateCapture,decodePng}){
+ if(typeof storage?.get!=='function'||typeof authenticateCapture!=='function'||
+    typeof decodePng!=='function')
+  throw Error('Private storage, image decoder and independent capture attestation required');
  return async ({assignmentId,grantDigest,beforeCommit,beforeVersion,
                 afterCommit,afterVersion,captures})=>{
   if(assignmentId!=='8019'||!validSha(grantDigest)||
@@ -79,6 +80,10 @@ export function makeMikeSixScreenshotVerifier({storage,authenticateCapture}){
     const height=validatePngBytes(bytes,viewport);
     const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
     if(digest!==capture.sha256)throw Error('Screenshot digest mismatch');
+    const decoded=await decodePng(bytes,{phase,viewport,objectKey:key,sha256:digest});
+    if(!decoded||decoded.width!==viewport||decoded.height!==height||
+       decoded.decoded!==true||decoded.complete!==true)
+      throw Error('Screenshot pixel decode required');
     output.push(Object.freeze({phase,viewport,commit,version,
       objectKey:key,sha256:digest,height}));
    }
