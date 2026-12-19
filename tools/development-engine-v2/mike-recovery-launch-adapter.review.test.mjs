@@ -21,3 +21,33 @@ test('conflicting claim',async()=>{const f=fixture();f.claim.instanceId='other';
 test('missing provider after ambiguous launch never creates again',async()=>{const f=fixture();let calls=0;f.deps.createUnique=async()=>{calls++;throw Error('timeout')};await assert.rejects(run(input,f.deps));await assert.rejects(run(input,f.deps));assert.equal(calls,1)});
 test('concurrent orchestration creates at most once',async()=>{const f=fixture();await Promise.allSettled([run(input,f.deps),run(input,f.deps)]);assert.equal(f.count(),1)});
 test('invalid permit fails closed',async()=>{const f=fixture();f.deps.consumeIntent=async()=>({acquired:true,instanceId:'wrong',grantDigest:input.grantDigest});await assert.rejects(run(input,f.deps),/Invalid launch permit/);assert.equal(f.count(),0)});
+
+test('completed claim without independent receipt verifier fails closed',async()=>{
+ const f=fixture();f.claim.state='completed';f.deps.lookup=async()=>assert.fail('no instance lookup');f.deps.confirm=async()=>assert.fail('no completion write');
+ await assert.rejects(run(input,f.deps),/Completion verifier unavailable/);assert.equal(f.count(),0);
+});
+test('completed claim rejects absent, mismatched or malformed immutable receipts',async()=>{
+ const f=fixture();f.claim.state='completed';let count=0;
+ const good={status:'verified',assignmentId:'8019',instanceId,grantDigest:input.grantDigest,visualEvidenceDigest:'c'.repeat(64)};
+ for(const bad of [null,{...good,status:'pending'},{...good,assignmentId:'8020'},{...good,instanceId:'wrong'},{...good,grantDigest:'d'.repeat(64)},{...good,visualEvidenceDigest:'invalid'}]){
+  f.deps.verifyCompletion=async()=>{count++;return bad};
+  await assert.rejects(run(input,f.deps),/Completion reconciliation required/);
+ }
+ assert.equal(count,6);assert.equal(f.count(),0);
+});
+test('completed claim only returns separately verified immutable receipt',async()=>{
+ const f=fixture();f.claim.state='completed';
+ const receipt={status:'verified',assignmentId:'8019',instanceId,grantDigest:input.grantDigest,visualEvidenceDigest:'c'.repeat(64)};
+ let checks=0;
+ f.deps.verifyAuthorization=async()=>{checks++};
+ f.deps.verifyCompletion=async()=>receipt;
+ assert.deepEqual(await run(input,f.deps),receipt);
+ assert.ok(checks>=3);assert.equal(f.count(),0);
+});
+test('completed claim rejects authorization loss after receipt lookup',async()=>{
+ const f=fixture();f.claim.state='completed';let n=0;
+ f.deps.verifyCompletion=async()=>({status:'verified',assignmentId:'8019',instanceId,grantDigest:input.grantDigest,visualEvidenceDigest:'c'.repeat(64)});
+ f.deps.verifyAuthorization=async()=>{if(++n===3)throw Error('revoked after receipt')};
+ await assert.rejects(run(input,f.deps),/revoked after receipt/);
+ assert.equal(f.count(),0);
+});
