@@ -80,7 +80,7 @@ export function makeMikeSixScreenshotVerifier({storage,authenticateCapture}){
       objectKey:key,sha256:digest,height}));
    }
   }
-  const encoding=new TextEncoder().encode(JSON.stringify(output));
+  const encoding=new TextEncoder().encode(JSON.stringify({assignmentId:'8019',grantDigest,captures:output}));
   const evidenceDigest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoding)));
   return Object.freeze({status:'verified',assignmentId:'8019',grantDigest,
     evidenceDigest,captures:Object.freeze(output)});
