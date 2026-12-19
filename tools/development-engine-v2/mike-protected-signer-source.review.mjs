@@ -8,7 +8,7 @@ function validHead(s){return typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);}
 function decodeContent(body){
  if(body?.encoding!=='base64'||typeof body.content!=='string'||body.content.length>18000)
    throw Error('Invalid GitHub signer content response');
- const encoded=body.content.replace(/\\s+/g,'');
+ const encoded=body.content.replace(/\s+/g,'');
  if(encoded.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
    throw Error('Invalid GitHub signer base64');
  const raw=Uint8Array.from(atob(encoded),x=>x.charCodeAt(0));
