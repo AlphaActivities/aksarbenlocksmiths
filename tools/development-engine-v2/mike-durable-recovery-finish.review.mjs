@@ -16,7 +16,8 @@ export function makeMikeDurableRecoveryFinisher(deps){
  for(const name of ['verifyAuthorization','putReceiptIfAbsent','readReceipt','finish','verifyCompletion'])
   if(typeof deps?.[name]!=='function')throw Error('Missing private completion capability '+name);
  const verifySix=makeMikeSixScreenshotVerifier({
-  storage:deps.storage,authenticateCapture:deps.authenticateCapture
+  storage:deps.storage,authenticateCapture:deps.authenticateCapture,
+  decodePng:deps.decodePng
  });
  return async input=>{
   if(input?.assignmentId!=='8019'||!sha64(input.grantDigest)||
