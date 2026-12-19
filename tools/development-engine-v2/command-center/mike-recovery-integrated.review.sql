@@ -166,4 +166,42 @@ END
 $intent$;
 REVOKE ALL ON FUNCTION engine_v2.command_center_consume_mike_launch_intent(text,text) FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
 
+-- Private, read-only completion verification capability. This function checks the
+-- existing durable receipt and recovery claim, never writes or starts a workflow.
+-- Its only caller is the restricted finisher identity, after independently
+-- validating the signed grant. No table SELECT grants are added to that role.
+CREATE FUNCTION engine_v2.command_center_read_mike_recovery_completion(
+ target_assignment text, replacement_instance text, expected_grant text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $read_receipt$
+DECLARE stored_digest text;
+BEGIN
+ IF target_assignment IS DISTINCT FROM '8019'
+  OR expected_grant IS NULL OR expected_grant !~ '^[a-f0-9]{64}$'
+  OR replacement_instance IS DISTINCT FROM 'alpha-v2-recovery-8019-' || expected_grant
+ THEN RAISE EXCEPTION 'Invalid recovery receipt identity'; END IF;
+ SELECT c.visual_evidence_digest INTO stored_digest
+ FROM engine_v2.command_center_8019_completion AS c
+ JOIN engine_v2.mike_evidence_recovery_claims AS r
+  ON r.assignment_id = c.assignment_id
+ WHERE c.assignment_id = '8019'
+  AND r.replacement_instance_id = replacement_instance
+  AND r.recovery_grant_digest = expected_grant
+  AND r.state = 'completed'
+  AND c.receipt_key = 'alpha-v2/private-evidence/8019/receipt.json'
+  AND c.visual_evidence_digest ~ '^[a-f0-9]{64}$';
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ RETURN pg_catalog.jsonb_build_object('status','verified',
+  'assignmentId',target_assignment,'instanceId',replacement_instance,
+  'grantDigest',expected_grant,'visualEvidenceDigest',stored_digest);
+END
+$read_receipt$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_read_mike_recovery_completion(text,text,text)
+ FROM PUBLIC, anon, authenticated, alpha_v2_mike_registrar_hd, alpha_v2_mike_finisher_hd;
+-- Narrow capability: finisher can execute this verified read only, and
+-- cannot directly SELECT, INSERT, UPDATE or DELETE recovery evidence tables.
+GRANT USAGE ON SCHEMA engine_v2 TO alpha_v2_mike_finisher_hd;
+GRANT EXECUTE ON FUNCTION engine_v2.command_center_read_mike_recovery_completion(text,text,text)
+ TO alpha_v2_mike_finisher_hd;
+
 COMMIT;
