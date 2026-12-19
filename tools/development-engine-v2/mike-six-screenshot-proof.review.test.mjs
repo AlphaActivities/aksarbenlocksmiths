@@ -17,10 +17,10 @@ function chunk(type,data){
  h.writeUInt32BE(data.length);t.writeUInt32BE((crc^0xffffffff)>>>0);
  return Buffer.concat([h,body,t]);
 }
-function png(width){
+function png(width,phase='before'){
  const h=Buffer.alloc(13);h.writeUInt32BE(width,0);h.writeUInt32BE(4,4);h[8]=8;h[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
-   chunk('IHDR',h),chunk('IDAT',deflateSync(Buffer.alloc(4*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
+   chunk('IHDR',h),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync(Buffer.alloc(4*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
 }
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function fixture(){
@@ -30,7 +30,7 @@ function fixture(){
    const commit=phase==='before'?beforeCommit:afterCommit;
    const version=phase==='before'?beforeVersion:afterVersion;
    const objectKey=phase+'/'+commit+'/'+version+'/'+viewport+'.png';
-   const bytes=png(viewport);
+   const bytes=png(viewport,phase);
    files.set(objectKey,bytes);
    captures.push({assignmentId:'8019',grantDigest,phase,viewport,commit,version,
      objectKey,sha256:sha(bytes)});
