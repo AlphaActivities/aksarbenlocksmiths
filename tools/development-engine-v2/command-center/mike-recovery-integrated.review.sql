@@ -204,4 +204,33 @@ GRANT USAGE ON SCHEMA engine_v2 TO alpha_v2_mike_finisher_hd;
 GRANT EXECUTE ON FUNCTION engine_v2.command_center_read_mike_recovery_completion(text,text,text)
  TO alpha_v2_mike_finisher_hd;
 
+-- Read only the one preexisting Mike 8019 execution registration. The
+-- trusted registrar can verify identity without direct SELECT on the ledger.
+CREATE FUNCTION engine_v2.command_center_read_mike_original(target_assignment text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $read_original$
+DECLARE rec engine_v2.command_center_8019_execution%ROWTYPE;
+BEGIN
+ IF target_assignment IS DISTINCT FROM '8019'
+ THEN RAISE EXCEPTION 'Invalid original registration identity'; END IF;
+ SELECT * INTO rec FROM engine_v2.command_center_8019_execution
+ WHERE assignment_id=target_assignment;
+ IF NOT FOUND OR rec.instance_id IS NULL OR
+  rec.manifest_digest IS NULL OR rec.manifest_digest !~ '^[a-f0-9]{64}$' OR
+  rec.instance_id IS DISTINCT FROM 'alpha-v2-8019-' || rec.manifest_digest OR
+  rec.signer_commit IS DISTINCT FROM 'e944d70f9fdf835989c062e1c8df6a97dc15fe15'
+ THEN RETURN NULL; END IF;
+ RETURN pg_catalog.jsonb_build_object(
+  'assignment_id',rec.assignment_id,
+  'instance_id',rec.instance_id,
+  'manifest_digest',rec.manifest_digest,
+  'signer_commit',rec.signer_commit);
+END
+$read_original$;
+REVOKE ALL ON FUNCTION engine_v2.command_center_read_mike_original(text)
+ FROM PUBLIC,anon,authenticated,alpha_v2_mike_registrar_hd,alpha_v2_mike_finisher_hd;
+GRANT USAGE ON SCHEMA engine_v2 TO alpha_v2_mike_registrar_hd;
+GRANT EXECUTE ON FUNCTION engine_v2.command_center_read_mike_original(text)
+ TO alpha_v2_mike_registrar_hd;
+
 COMMIT;
