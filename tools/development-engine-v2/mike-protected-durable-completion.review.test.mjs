@@ -77,7 +77,9 @@ test('private screenshot read capability is mandatory',()=>{
  assert.throws(()=>composeProtectedMikeDurableCompletion(f.env,f.deps),/Missing private screenshot storage/);
 });
 
-test('private pixel decode must be independently provided',()=>{
+test('private PNG decoder is bound to reviewed code, not caller supplied callback',()=>{
  const f=fixture();delete f.deps.decodePng;
- assert.throws(()=>composeProtectedMikeDurableCompletion(f.env,f.deps),/Missing independent PNG decoder/);
+ assert.doesNotThrow(()=>composeProtectedMikeDurableCompletion(f.env,f.deps));
+ f.deps.decodePng=async()=>({decoded:true,complete:true,width:390,height:2});
+ assert.doesNotThrow(()=>composeProtectedMikeDurableCompletion(f.env,f.deps));
 });
