@@ -51,8 +51,10 @@ export async function verifyProtectedMikeGrant(artifact,revocations,now=Date.now
   if(revocations?.version!==1||!Array.isArray(revocations.revokedIds)||
      revocations.revokedIds.some(id=>typeof id!=='string')||
      revocations.revokedIds.includes(grantId))throw Error('Grant revoked or revocations unavailable');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',manifestBytes)))
+    .map(b=>b.toString(16).padStart(2,'0')).join('');
   return Object.freeze({
-    verified:true,revoked:false,scope:'mike-private-staging',
+    grantDigest:digest,verified:true,revoked:false,scope:'mike-private-staging',
     grantId,validFrom,expiresAt,additionalSpend:0,production:false,
     client:'mike',assignmentIds:Object.freeze(['8019','8020'])
   });
