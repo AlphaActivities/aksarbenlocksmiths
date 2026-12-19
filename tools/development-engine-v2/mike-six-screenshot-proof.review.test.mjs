@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {deflateSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {makeMikeSixScreenshotVerifier} from './mike-six-screenshot-proof.review.mjs';
+import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
 const grantDigest='b'.repeat(64);
 const beforeCommit='5881856e33b53e849c36d0ba1b9c598ed49f4388';
 const beforeVersion='299e989c-7101-4cc1-821a-489c1d0f9954';
@@ -20,7 +21,7 @@ function chunk(type,data){
 function png(width,phase='before'){
  const h=Buffer.alloc(13);h.writeUInt32BE(width,0);h.writeUInt32BE(4,4);h[8]=8;h[9]=2;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),
-   chunk('IHDR',h),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync(Buffer.alloc(4*(width*3+1)))),chunk('IEND',Buffer.alloc(0))]);
+   chunk('IHDR',h),chunk('tEXt',Buffer.concat([Buffer.from('phase'),Buffer.from([0]),Buffer.from(phase)])),chunk('IDAT',deflateSync((()=>{const raw=Buffer.alloc(4*(width*3+1));if(phase==='after')raw[1]=1;return raw;})())),chunk('IEND',Buffer.alloc(0))]);
 }
 const sha=x=>createHash('sha256').update(x).digest('hex');
 function fixture(){
@@ -43,7 +44,7 @@ function fixture(){
   attestations.push(scope);
   return capture.sha256===sha(files.get(scope.objectKey)??Buffer.from(''));
  };
- const decodePng=async (bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:4});
+ const decodePng=decodeMikePngPixels;
  const verifier=makeMikeSixScreenshotVerifier({storage,authenticateCapture,decodePng});
  return {files,captures,reads,attestations,verifier};
 }
@@ -103,7 +104,7 @@ test('rejects missing object and incorrect PNG byte digest',async()=>{
  const trusted=makeMikeSixScreenshotVerifier({
   storage:{get:async key=>({arrayBuffer:async()=>second.files.get(key)})},
   authenticateCapture:async()=>true,
-  decodePng:async (bytes,{viewport})=>({decoded:true,complete:true,width:viewport,height:4})
+  decodePng:decodeMikePngPixels
  });
  await assert.rejects(trusted({...id,captures:second.captures}),/digest mismatch/);
 });
@@ -130,7 +131,7 @@ test('reject before and after images that have identical bytes at a viewport',as
  const original=f.captures[0],after=f.captures[3];
  f.files.set(after.objectKey,Buffer.from(f.files.get(original.objectKey)));
  f.captures[3]={...after,sha256:original.sha256};
- await assert.rejects(f.verifier({...id,captures:f.captures}),/Unchanged before and after screenshot/);
+ await assert.rejects(f.verifier({...id,captures:f.captures}),/Unchanged before and after screenshot pixels/);
 });
 
 test('rejected PNG pixel decode blocks synthetic image with valid chunk CRC and SHA',async()=>{
@@ -159,4 +160,14 @@ test('PNG decoder must verify exact image dimensions and complete pixel decoding
   });
   await assert.rejects(verifier({...id,captures:f.captures}),/Screenshot pixel decode required/);
  }
+});
+
+test('rejects identical reconstructed pixels despite different PNG metadata and file hashes',async()=>{
+ const f=fixture(),after=f.captures[3];
+ const differentMetadata=png(390,'before metadata changed');
+ assert.notEqual(sha(differentMetadata),f.captures[0].sha256);
+ f.files.set(after.objectKey,differentMetadata);
+ f.captures[3]={...after,sha256:sha(differentMetadata)};
+ await assert.rejects(f.verifier({...id,captures:f.captures}),
+  /Unchanged before and after screenshot pixels/);
 });
