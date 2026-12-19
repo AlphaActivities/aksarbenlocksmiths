@@ -83,12 +83,20 @@ async function inflateZlib(compressed,expected){
  if(length!==expected)throw Error('Incomplete PNG pixel data');
  return raw;
 }
-function reconstruct(raw,width,height,channels){
+async function reconstruct(raw,width,height,channels){
  const stride=width*channels;
  let pos=0;
  let previous=new Uint8Array(stride);
  let current=new Uint8Array(stride);
- let varying=false,first=0;
+ // Hash reconstructed pixel bytes in bounded row aligned blocks. This
+ // ignores metadata, PNG compression settings and ancillary chunks.
+ const batchBytes=Math.max(stride,Math.floor(1048576/stride)*stride);
+ const batch=new Uint8Array(batchBytes),blockHashes=[];
+ let used=0;
+ const hashBlock=async end=>{
+  const rawHash=new Uint8Array(await crypto.subtle.digest('SHA-256',batch.subarray(0,end)));
+  blockHashes.push(Array.from(rawHash,v=>v.toString(16).padStart(2,'0')).join(''));
+ };
  for(let y=0;y<height;y++){
   const filter=raw[pos++];
   if(filter>4)throw Error('Invalid PNG row filter');
@@ -110,16 +118,21 @@ function reconstruct(raw,width,height,channels){
    if(y===0&&x===0)first=current[x];
    else if(current[x]!==first)varying=true;
   }
+  batch.set(current,used);used+=stride;
+  if(used===batch.length){await hashBlock(used);used=0;}
   const t=previous;previous=current;current=t;
  }
- // Blank screenshots are possible in a test fixture. Actual provenance
- // and visual acceptance must independently establish the captured UI.
- return {pixelBytes:height*stride,varying};
+ if(used>0)await hashBlock(used);
+ const scope=new TextEncoder().encode(width+':'+height+':'+channels+':'+blockHashes.join(':'));
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',scope));
+ const pixelDigest=Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('');
+ // This is an identity of decoded pixel bytes, not an assessment of UI intent.
+ return {pixelBytes:height*stride,pixelDigest};
 }
 export async function decodeMikePngPixels(bytes){
  const png=parsePng(bytes);
  const raw=await inflateZlib(png.compressed,png.expected);
- const result=reconstruct(raw,png.width,png.height,png.channels);
+ const result=await reconstruct(raw,png.width,png.height,png.channels);
  return Object.freeze({decoded:true,complete:true,width:png.width,height:png.height,
-  colorChannels:png.channels,pixelBytes:result.pixelBytes});
+  colorChannels:png.channels,pixelBytes:result.pixelBytes,pixelDigest:result.pixelDigest});
 }
