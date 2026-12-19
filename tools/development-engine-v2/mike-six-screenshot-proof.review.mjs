@@ -40,6 +40,9 @@ function validatePngBytes(bytes,expectedWidth){
   }
  }
  if(!ended)throw Error('Missing screenshot PNG ending');
+ // Chunk integrity is necessary, but not enough to prove the compressed
+ // pixel stream decodes into a valid screenshot. Decode is delegated to an
+ // independently authenticated image service on the private runtime.
  return view.getUint32(20);
 }
 export function makeMikeSixScreenshotVerifier({storage,authenticateCapture}){
