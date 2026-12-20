@@ -49,3 +49,26 @@ raise exception 'anon insert allowed';
 exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- Verify additive policy composition with the existing receipt and image namespace.
+create policy fixture_existing_read on storage.objects for select to authenticated using (bucket_id='alpha-v2-mike-evidence' and (select engine_v2.is_mike_evidence_storage_identity()) and (name in ('receipt.json','8020/receipt.json') or name ~ '^(8020/)?(images/[a-f0-9]{64}|before/[a-f0-9]{40}/[a-f0-9]{36}/(390|820|1440))[.]png$'));
+create policy fixture_existing_insert on storage.objects for insert to authenticated with check (bucket_id='alpha-v2-mike-evidence' and (select engine_v2.is_mike_evidence_storage_identity()) and (name in ('receipt.json','8020/receipt.json') or name ~ '^(8020/)?(images/[a-f0-9]{64}|before/[a-f0-9]{40}/[a-f0-9]{36}/(390|820|1440))[.]png$'));
+set role authenticated;
+set fixture.identity = 'trusted';
+insert into storage.objects values ('alpha-v2-mike-evidence','receipt.json');
+do $$ begin
+if (select count(*) from storage.objects) <> 4 then raise exception 'additive policy regression'; end if;
+begin
+insert into storage.objects values ('alpha-v2-mike-evidence','fresh-baseline-review/8020/82c04237483c2e89478310e3517e2cfc4ab3d7c7e4bf38b46b5d1c802251c43c/390.png');
+raise exception 'wrong assignment allowed';
+exception when insufficient_privilege then null; end;
+begin
+insert into storage.objects values ('alpha-v2-mike-evidence','fresh-baseline-review/8019/82c04237483c2e89478310e3517e2cfc4ab3d7c7e4bf38b46b5d1c802251c43c/390.png');
+raise exception 'duplicate allowed';
+exception when unique_violation then null; end;
+end $$;
+set fixture.identity = 'untrusted';
+do $$ begin
+if (select count(*) from storage.objects) <> 0 then raise exception 'combined policy leaked objects'; end if;
+end $$;
+reset role;
