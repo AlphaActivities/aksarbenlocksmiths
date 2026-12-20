@@ -72,3 +72,5 @@ do $$ begin
 if (select count(*) from storage.objects) <> 0 then raise exception 'combined policy leaked objects'; end if;
 end $$;
 reset role;
+
+\ir mike-fresh-baseline-bucket.review.test.sql
