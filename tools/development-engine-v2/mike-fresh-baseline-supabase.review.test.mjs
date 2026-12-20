@@ -28,3 +28,7 @@ test('cancel oversized streamed capture',async()=>{
 });
 test('reject altered bytes',async()=>assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(Buffer.alloc(32,8)))(key),/digest mismatch/));
 test('reject public bucket',async()=>assert.rejects(setup(async()=>Response.json({id:bucket,public:true}))(key),/Private bucket required/));
+
+test('reject partial capture after valid metadata',async()=>assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(bytes,{status:206}))(key),/request rejected/));
+test('reject capture length mismatch after valid metadata',async()=>assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(bytes,{headers:{'content-length':'33'}}))(key),/Capture length mismatch/));
+test('reject oversized declared capture after valid metadata',async()=>assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(bytes,{headers:{'content-length':'16000001'}}))(key),/Invalid capture length/));
