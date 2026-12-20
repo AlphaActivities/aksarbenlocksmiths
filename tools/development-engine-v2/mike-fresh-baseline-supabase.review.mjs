@@ -1,3 +1,4 @@
+import {readBoundedCapture} from './mike-bounded-capture-transport.review.mjs';
 import {makePrivateBaselinePort} from './mike-fresh-baseline-private-port.review.mjs';
 const origin='https://zkmpjxqalntloinlaxmh.supabase.co';
 const bucket='alpha-v2-mike-evidence';
@@ -20,7 +21,7 @@ export function makeSupabaseBaselineReader({publishableKey,readUserToken,readVer
  }
  return makePrivateBaselinePort({
   readBucketMetadata:async id=>{if(id!==bucket)throw new Error('Wrong bucket');return JSON.parse((await bounded(await request('bucket/'+bucket),65536)).toString('utf8'));},
-  downloadBounded:async(id,key,max)=>{if(id!==bucket||![390,820,1440].some(w=>key===prefix+w+'.png')||max!==16000000)throw new Error('Wrong capture scope');return bounded(await request('object/authenticated/'+bucket+'/'+key),max);},
+  downloadBounded:async(id,key,max)=>{if(id!==bucket||![390,820,1440].some(w=>key===prefix+w+'.png')||max!==16000000)throw new Error('Wrong capture scope');return readBoundedCapture(await request('object/authenticated/'+bucket+'/'+key),max);},
   readVerifiedCaptureDigest
  });
 }
