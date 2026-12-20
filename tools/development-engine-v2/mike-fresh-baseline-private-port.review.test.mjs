@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {makePrivateBaselinePort} from './mike-fresh-baseline-private-port.review.mjs';
+const key='fresh-baseline-review/8019/82c04237483c2e89478310e3517e2cfc4ab3d7c7e4bf38b46b5d1c802251c43c/390.png';
+const bytes=Buffer.alloc(32,7);
+const digest=createHash('sha256').update(bytes).digest('hex');
+const bucket={id:'alpha-v2-mike-evidence',public:false};
+const setup=(overrides={})=>makePrivateBaselinePort({readBucketMetadata:async()=>bucket,downloadBounded:async(b,k,n)=>{assert.equal(b,bucket.id);assert.equal(k,key);assert.equal(n,16000000);return bytes;},readVerifiedCaptureDigest:async()=>digest,...overrides});
+test('private read returns verified bytes',async()=>assert.deepEqual(await setup()(key),{key,private:true,bytes,sha256:digest}));
+test('wrong namespace never reaches provider',async()=>assert.rejects(setup({readBucketMetadata:async()=>assert.fail('provider called')})('before/390.png'),/Invalid private review key/));
+test('public bucket rejected',async()=>assert.rejects(setup({readBucketMetadata:async()=>({...bucket,public:true})})(key),/Private bucket required/));
+test('missing independent digest rejected',async()=>assert.rejects(setup({readVerifiedCaptureDigest:async()=>null})(key),/Independent digest required/));
+test('altered bytes rejected',async()=>assert.rejects(setup({downloadBounded:async()=>Buffer.alloc(32,8)})(key),/Independent digest mismatch/));
+test('oversized object rejected',async()=>assert.rejects(setup({downloadBounded:async()=>Buffer.alloc(16000001)})(key),/Invalid private capture/));
+test('bucket drift rejected',async()=>{let n=0;await assert.rejects(setup({readBucketMetadata:async()=>({...bucket,public:++n===2})})(key),/Private bucket required/);});
+test('digest drift rejected',async()=>{let n=0;await assert.rejects(setup({readVerifiedCaptureDigest:async()=>++n===1?digest:'0'.repeat(64)})(key),/Digest changed/);});
