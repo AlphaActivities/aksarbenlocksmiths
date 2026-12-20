@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {makeFreshBaselineReadback} from './mike-fresh-baseline-readback.review.mjs';
+const namespace='fresh-baseline-review/8019/'+'a'.repeat(64);
+const bytes=Buffer.alloc(32,7);
+const sha256=createHash('sha256').update(bytes).digest('hex');
+const make=(overrides={})=>makeFreshBaselineReadback({namespace,readPrivateObject:async key=>({key,private:true,bytes,sha256,...overrides})});
+test('readback verifies all supported viewport objects and copies bytes',async()=>{for(const width of [390,820,1440]){const result=await make()(width);assert.deepEqual(result.bytes,bytes);assert.notEqual(result.bytes,bytes);}});
+test('rejects public storage, wrong object, tampered bytes and checksum',async()=>{for(const override of [{private:false},{key:'wrong'},{bytes:Buffer.alloc(32,8)},{sha256:'0'.repeat(64)},{bytes:Buffer.alloc(1)}])await assert.rejects(make(override)(390));});
+test('rejects historical namespace and unsupported viewport',async()=>{assert.throws(()=>makeFreshBaselineReadback({namespace:'before/8019',readPrivateObject:async()=>null}));await assert.rejects(make()(391));});
