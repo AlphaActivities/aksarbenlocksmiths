@@ -23,7 +23,7 @@ test('reject oversized metadata',async()=>assert.rejects(setup(async()=>new Resp
 test('cancel oversized streamed capture',async()=>{
  let cancelled=false;
  const stream=new ReadableStream({pull(c){c.enqueue(new Uint8Array(8000001));},cancel(){cancelled=true;}});
- await assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(stream))(key),/response too large/);
+ await assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(stream))(key),/Capture exceeds limit/);
  assert.equal(cancelled,true);
 });
 test('reject altered bytes',async()=>assert.rejects(setup(async url=>url.includes('/bucket/')?metadata():new Response(Buffer.alloc(32,8)))(key),/digest mismatch/));
