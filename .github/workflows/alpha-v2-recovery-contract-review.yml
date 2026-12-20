@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           set -eu
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-fresh-baseline-storage.review.test.sql
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-ledger.review.sql
           psql -v ON_ERROR_STOP=1 -c "INSERT INTO engine_v2.mike_capacity_snapshot SELECT unnest(ARRAY['databaseBytes','storageBytes','requests','workflowSteps','browserMs']),0,clock_timestamp()"
           test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('mike-' || repeat('e',64),'{\"databaseBytes\":0,\"storageBytes\":1,\"requests\":1,\"workflowSteps\":1,\"browserMs\":1}')")" = f
