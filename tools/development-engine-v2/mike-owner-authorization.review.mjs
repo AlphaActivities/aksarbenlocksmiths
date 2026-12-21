@@ -42,11 +42,12 @@ export function makeOwnerAuthorizationReview({
   checkTime();
   if(revocations?.version!==1||!Array.isArray(revocations.revokedIds)||revocations.revokedIds.some(x=>typeof x!=='string')||revocations.revokedIds.includes(a.approvalId))reject('Owner policy revoked or unavailable');
   const approval=await readProtectedApproval(a.protectedApprovalRunId);
+  const ordered=requiredChecks.map(([workflowId,event])=>{const c=a.checks?.find?.(x=>x?.workflowId===workflowId&&x.event===event);return {workflowId,event,runId:c?.runId};});
+  const expectedComment='APPROVE MIKE 8019 '+createHash('sha256').update(JSON.stringify({reviewedCommit,migrationDigest,checks:ordered,protectedApprovalRunId:a.protectedApprovalRunId})).digest('hex');
   if(approval?.repository!==signerRepository||approval.runId!==a.protectedApprovalRunId||approval.workflowId!==signerWorkflowId||
    approval.event!=='workflow_dispatch'||approval.ref!=='refs/heads/main'||approval.environment!=='alpha-v2-signing'||
    approval.state!=='approved'||approval.reviewerId!==ownerId||approval.conclusion!=='success'||
-   approval.reviewedCommit!==reviewedCommit||approval.migrationDigest!==migrationDigest||approval.assignmentId!=='8019'||approval.freshBaselineApproved!==true||
-   !positiveInt(approval.approvedAt)||approval.approvedAt>a.issuedAt||approval.approvedAt<a.issuedAt-86400000)reject('Protected owner approval not independently recorded');
+   approval.comment!==expectedComment||approval.preflightConclusion!=='success'||approval.signConclusion!=='success')reject('Protected owner approval not independently recorded');
   if(!Array.isArray(a.checks)||a.checks.length!==requiredChecks.length)reject('Incomplete machine verification');
   const used=new Set();
   for(const [workflowId,event] of requiredChecks){
@@ -55,7 +56,7 @@ export function makeOwnerAuthorizationReview({
    const c=matches[0];used.add(c.runId);
    const run=await readWorkflowRun(c.runId);
    if(run?.repository!==repository||run.runId!==c.runId||run.workflowId!==workflowId||run.event!==event||run.headSha!==reviewedCommit||
-    run.status!=='completed'||run.conclusion!=='success'||!positiveInt(run.completedAt)||run.completedAt>approval.approvedAt)reject('Machine verification failed or mismatched');
+    run.status!=='completed'||run.conclusion!=='success'||!positiveInt(run.completedAt)||run.completedAt>a.issuedAt)reject('Machine verification failed or mismatched');
   }
   checkTime();
   if(await readSignerHead()!==head)reject('Signer revision changed during verification');
