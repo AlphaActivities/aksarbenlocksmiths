@@ -1,0 +1,31 @@
+name: Mike capacity settlement review
+on:
+  push:
+    branches:
+      - review/alpha-v2-durable-recovery-contract
+    paths:
+      - 'tools/development-engine-v2/command-center/mike-capacity*.sql'
+      - '.github/workflows/mike-capacity-settlement-review.yml'
+permissions:
+  contents: read
+jobs:
+  settlement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated-test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated SQL assertions
+        env:
+          PGPASSWORD: isolated-test
+        run: |
+          for file in mike-capacity-ledger.review.sql mike-capacity-reconcile.review.sql mike-capacity-reconcile.test.sql; do
+            psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "tools/development-engine-v2/command-center/$file" || exit 1
+          done
