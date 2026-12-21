@@ -11,7 +11,8 @@ function fixture(change=()=>{},override={}){
  change(a);
  const bytes=Buffer.from(JSON.stringify(a));
  const artifact={manifest:bytes.toString('base64'),signature:sign(null,bytes,privateKey).toString('base64'),publicKeySpki:spki.toString('base64')};
- const approval={repository:'AlphaActivities/alpha-v2-independent-signer',runId:20,workflowId:10,event:'workflow_dispatch',ref:'refs/heads/main',environment:'alpha-v2-signing',state:'approved',reviewerId:208182325,conclusion:'success',reviewedCommit:commit,migrationDigest:migration,assignmentId:'8019',freshBaselineApproved:true,approvedAt:now-20};
+ const comment='APPROVE MIKE 8019 '+createHash('sha256').update(JSON.stringify({reviewedCommit:commit,migrationDigest:migration,checks,protectedApprovalRunId:20})).digest('hex');
+ const approval={repository:'AlphaActivities/alpha-v2-independent-signer',runId:20,workflowId:10,event:'workflow_dispatch',ref:'refs/heads/main',environment:'alpha-v2-signing',state:'approved',reviewerId:208182325,conclusion:'success',comment,preflightConclusion:'success',signConclusion:'success'};
  const readWorkflowRun=async id=>{const c=checks.find(x=>x.runId===id);return {...c,repository:'AlphaActivities/aksarbenlocksmiths',headSha:commit,status:'completed',conclusion:'success',completedAt:now-30};};
  return makeOwnerAuthorizationReview({trustedSignerFingerprint:createHash('sha256').update(spki).digest('hex'),reviewedCommit:commit,migrationDigest:migration,signerWorkflowId:10,readSignerHead:async()=>head,readOwnerEnvelopeAt:async()=>artifact,readRevocationsAt:async()=>({version:1,revokedIds:[]}),readProtectedApproval:async()=>approval,readWorkflowRun,now:()=>now,...override});
 }
@@ -31,4 +32,4 @@ test('reject missing protected approval',async()=>{await assert.rejects(fixture(
 test('reject provider failure',async()=>{await assert.rejects(fixture(undefined,{readWorkflowRun:async()=>({conclusion:'failure'})}));});
 test('reject signer revision drift',async()=>{let n=0;await assert.rejects(fixture(undefined,{readSignerHead:async()=>n++? 'f'.repeat(40):head}));});
 test('reject missing signature',async()=>{await assert.rejects(fixture(undefined,{readOwnerEnvelopeAt:async()=>({})}));});
-test('reject protected approval without the exact reviewed decision',async()=>{await assert.rejects(fixture(undefined,{readProtectedApproval:async()=>({repository:'AlphaActivities/alpha-v2-independent-signer',runId:20,workflowId:10,event:'workflow_dispatch',ref:'refs/heads/main',environment:'alpha-v2-signing',state:'approved',reviewerId:208182325,conclusion:'success',reviewedCommit:'e'.repeat(40),migrationDigest:migration,assignmentId:'8019',freshBaselineApproved:true,approvedAt:now-20})}));});
+test('reject protected approval without the exact reviewed decision',async()=>{await assert.rejects(fixture(undefined,{readProtectedApproval:async()=>({repository:'AlphaActivities/alpha-v2-independent-signer',runId:20,workflowId:10,event:'workflow_dispatch',ref:'refs/heads/main',environment:'alpha-v2-signing',state:'approved',reviewerId:208182325,conclusion:'success',comment:'wrong',preflightConclusion:'success',signConclusion:'success'})}));});
