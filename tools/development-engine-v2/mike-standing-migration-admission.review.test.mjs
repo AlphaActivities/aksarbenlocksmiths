@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {makeMikeStandingMigrationPrivateReview} from './trusted-runtime/mike-standing-migration-private-review.mjs';
 import {makeStandingMikeMigrationAdmission,standingMigrationReview as pin} from './mike-standing-migration-admission.review.mjs';
 // Public, already published signature fixture. Everything returned by the
 // simulated transport below is test evidence, not current authorization.
@@ -34,7 +35,7 @@ function fixture(mutate=(_url,v)=>v){
   }
   return {ok:true,json:async()=>mutate(url,structuredClone(v))};
  };
- return {run:makeStandingMikeMigrationAdmission({fetchAuthenticated}),requests};
+ return {run:makeStandingMikeMigrationAdmission({fetchAuthenticated}),requests,fetchAuthenticated};
 }
 test('published v2 signature and exact migration bytes yield only review admission',async()=>{
  const {run,requests}=fixture();const x=await run();
@@ -59,3 +60,35 @@ for(const [label,mutate,pattern] of [
 ])test('reject '+label,async()=>assert.rejects(fixture(mutate).run,pattern));
 test('reject signer head drift during admission',async()=>{let i=0;await assert.rejects(fixture((u,v)=>u.includes('/git/ref/')&&++i===2?{...v,object:{type:'commit',sha:'b'.repeat(40)}}:v).run,/revision changed/);});
 test('recheck current revocations on every invocation',async()=>{let revoke=false;const {run}=fixture((u,v)=>revoke&&u.includes('revocations.json')?{...v,content:Buffer.from(JSON.stringify({version:1,revokedIds:[owner.approvalId]})).toString('base64')}:v);assert.equal((await run()).ownerAuthorized,true);revoke=true;await assert.rejects(run,/revoked/);});
+
+const fakeToken='synthetic-test-only-read-token-never-real';
+test('dormant private reader checks all exact routes with existing read binding',async()=>{
+ const f=fixture();const calls=[];
+ const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async(url,options)=>{
+  assert.equal(options.headers.Authorization,'Bearer '+fakeToken);assert.equal(options.redirect,'error');assert.equal(options.method,'GET');assert.equal(options.cache,'no-store');
+  calls.push(url);
+  const r=await f.fetchAuthenticated(url,options);
+  return new Response(JSON.stringify(await r.json()),{status:200});
+ }});
+ const v=await review();assert.equal(v.bundleVerified,true);assert.equal(v.executionAuthorized,false);assert.equal(calls.length,27);
+});
+test('private review rejects caller inputs and missing dedicated credential',async()=>{
+ assert.throws(()=>makeMikeStandingMigrationPrivateReview({env:{}}),/Dedicated authenticated/);
+ let calls=0;const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async()=>{calls++;throw Error('unexpected');}});
+ await assert.rejects(()=>review({assignmentId:'8020'}),/no request scope/);assert.equal(calls,0);
+});
+test('private reader rejects unauthorized response without leaking token',async()=>{
+ const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async()=>new Response('forbidden',{status:403})});
+ await assert.rejects(review,/review read rejected/);
+});
+test('private reader rejects oversized response',async()=>{
+ const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async()=>new Response('x'.repeat(1_048_577),{status:200})});
+ await assert.rejects(review,/response budget exceeded/);
+});
+test('private reader stops when an unapproved run ID appears in signer evidence',async()=>{
+ // Protected signature prevents changes to a signed run reference; this input
+ // tampers with current policy transport and cannot request another workflow.
+ const f=fixture((u,v)=>u.includes('mike-owner-policy-v2.signed.json')?{...v,content:Buffer.from(JSON.stringify({...artifact,manifest:Buffer.from(JSON.stringify({...owner,protectedApprovalRunId:999999})).toString('base64')})).toString('base64')}:v);
+ const calls=[];const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async(url,options)=>{calls.push(url);const r=await f.fetchAuthenticated(url,options);return new Response(JSON.stringify(await r.json()));}});
+ await assert.rejects(review,/Invalid policy signature/);assert(!calls.some(u=>u.includes('/runs/999999')));
+});
