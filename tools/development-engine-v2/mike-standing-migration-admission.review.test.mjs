@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {makeStandingMikeMigrationAdmission,standingMigrationReview as pin} from './mike-standing-migration-admission.review.mjs';
+// Public, already published signature fixture. Everything returned by the
+// simulated transport below is test evidence, not current authorization.
+const artifact={"manifest":"eyJraW5kIjoiYWxwaGEtdjItbWlrZS1vd25lci1wb2xpY3ktdjIiLCJhcHByb3ZhbElkIjoiZWVlZmQ0NjU2ZGE4M2MzZmJhNzg0NDY1ZDYwNGU0ZjU4NzQzZTk3YWQ1MTQxZTdiNWVkNTQ3MTZjZmFjZTNmYSIsIm93bmVySWQiOjIwODE4MjMyNSwicmVwb3NpdG9yeSI6IkFscGhhQWN0aXZpdGllcy9ha3NhcmJlbmxvY2tzbWl0aHMiLCJhc3NpZ25tZW50SWQiOiI4MDE5Iiwib3JpZ2luYWxNYW5pZmVzdCI6IjgyYzA0MjM3NDgzYzJlODk0NzgzMTBlMzUxN2UyY2ZjNGFiM2Q3YzdlNGJmMzhiNDZiNWQxYzgwMjI1MWM0M2MiLCJyZXZpZXdlZENvbW1pdCI6IjhiM2VkYzc3NDI2ZmQyMDFmMjQwYjZiZjgwOTdkMTgxN2MyN2I3ODMiLCJtaWdyYXRpb25EaWdlc3QiOiI2YjhiYTEzOTUzNTViMjAwYzUzN2UyNTAyNjQ1ZjAxMmZkZTAyNDdhNTVhNmZjMmMxN2JhYjJkMWQwNzNkMGQ0Iiwic2NvcGUiOiJtaWtlLXByaXZhdGUtc3RhZ2luZyIsInByb2R1Y3Rpb25BbGxvd2VkIjpmYWxzZSwiY3VzdG9tZXJEYXRhQWNjZXNzIjpmYWxzZSwiYWRkaXRpb25hbFNwZW5kQ2VudHMiOjAsImhpc3RvcmljYWxQcm92ZW5hbmNlVmVyaWZpZWQiOmZhbHNlLCJmcmVzaEJhc2VsaW5lQXBwcm92ZWQiOnRydWUsInByb3RlY3RlZEFwcHJvdmFsUnVuSWQiOjUxMDk3OTkzNzU4LCJpc3N1ZWRBdCI6MTc5Nzk1MzkzODM0MSwidmFsaWRVbnRpbFJldm9rZWQiOnRydWUsImV4ZWN1dGlvbkF1dGhvcml6ZWQiOmZhbHNlLCJjaGVja3MiOlt7IndvcmtmbG93SWQiOjQ1MDM3MzA5NiwiZXZlbnQiOiJwdWxsX3JlcXVlc3QiLCJydW5JZCI6NTA3MDkwNjk1MDV9LHsid29ya2Zsb3dJZCI6NDQzNzAxNDA2LCJldmVudCI6InB1bGxfcmVxdWVzdCIsInJ1bklkIjo1MDcwOTA2OTU0Nn0seyJ3b3JrZmxvd0lkIjo0NTY4NDQxMTgsImV2ZW50IjoicHVsbF9yZXF1ZXN0IiwicnVuSWQiOjUwNzA5MDY5NTAzfSx7IndvcmtmbG93SWQiOjQ1NjkzMjA1NywiZXZlbnQiOiJwdWxsX3JlcXVlc3QiLCJydW5JZCI6NTA3MDkwNjk1MzR9LHsid29ya2Zsb3dJZCI6NDU2ODUwMjA4LCJldmVudCI6InB1bGxfcmVxdWVzdCIsInJ1bklkIjo1MDcwOTA2OTYyMH0seyJ3b3JrZmxvd0lkIjo0NTY4NzgzNjUsImV2ZW50IjoicHVsbF9yZXF1ZXN0IiwicnVuSWQiOjUwNzA5MDY5NTQ3fSx7IndvcmtmbG93SWQiOjQ1OTgwMDQ5NiwiZXZlbnQiOiJwdWxsX3JlcXVlc3QiLCJydW5JZCI6NTA3MDkwNjk1Mjl9LHsid29ya2Zsb3dJZCI6NDU2OTc0MjMyLCJldmVudCI6InB1c2giLCJydW5JZCI6NTA3MDkwNjUwMTV9LHsid29ya2Zsb3dJZCI6NDU2ODQ0MTE4LCJldmVudCI6InB1c2giLCJydW5JZCI6NTA3MDkwNjUwMjl9XX0=","signature":"Bnkxtv+T5dur1NX0xNHwPQV56f7gztyoiV3Eo3yRXYtfaBUKomjiNe4LMnZhNudgOLHtUl61xbSz++mxun2RBA==","publicKeySpki":"MCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE="};
+const owner=JSON.parse(Buffer.from(artifact.manifest,'base64'));
+const signer='AlphaActivities/alpha-v2-independent-signer',engine='AlphaActivities/aksarbenlocksmiths';
+const head='a'.repeat(40);
+const names=new Map([[450373096,['compile']],[443701406,['verify']],[456844118,['recovery-contract','capacity-ledger']],[456932057,['integrated']],[456850208,['review']],[456878365,['concurrency']],[459800496,['integrated-launch-contract','direct-postgresql-resume']],[456974232,['ledger']]]);
+const comment='APPROVE STANDING MIKE 8019 '+createHash('sha256').update(JSON.stringify({reviewedCommit:pin.reviewedCommit,migrationDigest:pin.migrationDigest,checks:owner.checks,protectedApprovalRunId:owner.protectedApprovalRunId})).digest('hex');
+function fixture(mutate=(_url,v)=>v){
+ const requests=[];
+ const fetchAuthenticated=async(url,options)=>{
+  requests.push(url);assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');assert.equal(options.headers['Cache-Control'],'no-store');
+  const signing=url.includes(signer);
+  let v;
+  if(url.includes('/git/ref/'))v={ref:'refs/heads/main',object:{type:'commit',sha:head}};
+  else if(url.includes('/contents/')){
+   const [path,ref]=url.split('/contents/')[1].split('?ref=');
+   assert.equal(ref,signing?head:pin.reviewedCommit);
+   const bytes=signing?Buffer.from(JSON.stringify(path.endsWith('revocations.json')?{version:1,revokedIds:[]}:artifact)):readFileSync(new URL('./'+path.split('/').slice(2).join('/'),import.meta.url));
+   v={path,type:'file',encoding:'base64',content:bytes.toString('base64')};
+  }else{
+   const id=Number(url.match(/\/runs\/(\d+)/)?.[1]);
+   const c=owner.checks.find(x=>x.runId===id);
+   if(url.endsWith('/approvals'))v=[{state:'approved',comment,user:{id:owner.ownerId},environments:[{name:'alpha-v2-signing'}]}];
+   else if(url.includes('/jobs?')){
+    const jobs=(signing?['preflight','sign','prepare-publication']:names.get(c.workflowId)).map(name=>({name,run_id:id,status:'completed',conclusion:'success',completed_at:new Date(owner.issuedAt-1000).toISOString()}));
+    v={jobs,total_count:jobs.length};
+   }else v={id,repository:{full_name:signing?signer:engine},workflow_id:signing?pin.signerWorkflowId:c.workflowId,event:signing?'workflow_dispatch':c.event,head_branch:'main',head_sha:pin.reviewedCommit,run_attempt:1,status:'completed',conclusion:'success',actor:{id:owner.ownerId},triggering_actor:{id:owner.ownerId}};
+  }
+  return {ok:true,json:async()=>mutate(url,structuredClone(v))};
+ };
+ return {run:makeStandingMikeMigrationAdmission({fetchAuthenticated}),requests};
+}
+test('published v2 signature and exact migration bytes yield only review admission',async()=>{
+ const {run,requests}=fixture();const x=await run();
+ assert.equal(x.bundleVerified,true);assert.equal(x.ownerAuthorized,true);
+ assert.equal(x.machineVerificationPassed,true);assert.equal(x.validUntilRevoked,true);
+ assert.equal(x.files.length,2);assert.equal(x.migrationDigest,pin.migrationDigest);
+ assert.equal(x.migrationExecutionAuthorized,false);assert.equal(x.executionAuthorized,false);
+ assert.equal(x.migrationApplied,false);assert.equal(x.historicalProvenanceVerified,false);
+ assert.equal(x.independentHumanReview,false);assert(Object.isFrozen(x.files));assert(Object.isFrozen(x.files[0]));
+ assert.equal(requests.filter(u=>u.includes('/git/ref/')).length,2);
+});
+test('reject caller override before any provider query',async()=>{const {run,requests}=fixture();await assert.rejects(()=>run({scope:'production'}),/caller scope/);assert.equal(requests.length,0);});
+test('reject unauthenticated transport',()=>assert.throws(()=>makeStandingMikeMigrationAdmission({}),/authenticated/));
+for(const [label,mutate,pattern] of [
+ ['changed migration bytes',(u,v)=>u.includes('storage.review.sql')?{...v,content:Buffer.from('changed').toString('base64')}:v,/digest mismatch/],
+ ['wrong migration path',(u,v)=>u.includes('bucket.review.sql')?{...v,path:'untrusted.sql'}:v,/Unexpected reviewed migration/],
+ ['wrong protected workflow',(u,v)=>u.includes(signer)&&u.endsWith('/runs/'+owner.protectedApprovalRunId)?{...v,workflow_id:1}:v,/Protected owner approval/],
+ ['revoked owner decision',(u,v)=>u.includes('revocations.json')?{...v,content:Buffer.from(JSON.stringify({version:1,revokedIds:[owner.approvalId]})).toString('base64')}:v,/revoked/],
+ ['missing owner signature',(u,v)=>u.includes('mike-owner-policy-v2.signed.json')?{...v,content:Buffer.from('{}').toString('base64')}:v,/Missing signed owner policy/],
+ ['one failed CI job',(u,v)=>u.includes(engine)&&u.includes('/jobs?')?{...v,jobs:v.jobs.map(j=>({...j,conclusion:'failure'}))}:v,/Required job/],
+ ['wrong approval comment',(u,v)=>u.endsWith('/approvals')?v.map(x=>({...x,comment:'wrong'})):v,/Protected owner approval/]
+])test('reject '+label,async()=>assert.rejects(fixture(mutate).run,pattern));
+test('reject signer head drift during admission',async()=>{let i=0;await assert.rejects(fixture((u,v)=>u.includes('/git/ref/')&&++i===2?{...v,object:{type:'commit',sha:'b'.repeat(40)}}:v).run,/revision changed/);});
+test('recheck current revocations on every invocation',async()=>{let revoke=false;const {run}=fixture((u,v)=>revoke&&u.includes('revocations.json')?{...v,content:Buffer.from(JSON.stringify({version:1,revokedIds:[owner.approvalId]})).toString('base64')}:v);assert.equal((await run()).ownerAuthorized,true);revoke=true;await assert.rejects(run,/revoked/);});
