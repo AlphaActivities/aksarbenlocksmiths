@@ -92,3 +92,68 @@ test('private reader stops when an unapproved run ID appears in signer evidence'
  const calls=[];const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async(url,options)=>{calls.push(url);const r=await f.fetchAuthenticated(url,options);return new Response(JSON.stringify(await r.json()));}});
  await assert.rejects(review,/Invalid policy signature/);assert(!calls.some(u=>u.includes('/runs/999999')));
 });
+
+
+import {makeMikeStandingMigrationWorkflow,standingReviewProbeId} from './trusted-runtime/mike-standing-migration-workflow.review.mjs';
+const diagnosticEnv={
+ ALPHA_V2_MIKE_STANDING_REVIEW_ENABLED:'1',WORKERS_FREE_CONFIRMED:'1',
+ ALPHA_V2_OVERNIGHT_V4_ENABLED:'0',ALPHA_V2_OVERNIGHT_SERVICE_VISUAL_ENABLED:'0',
+ MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken
+};
+const diagnosticEvent={instanceId:standingReviewProbeId,payload:{probeId:standingReviewProbeId}};
+function diagnostic({env=diagnosticEnv,mutate,attempt=1}={}){
+ const f=fixture(mutate);const calls=[];const steps=[];
+ class MockWorkflow{constructor(){this.env=env;}}
+ const W=makeMikeStandingMigrationWorkflow({WorkflowEntrypoint:MockWorkflow,fetcher:async(url,options)=>{
+  calls.push(url);assert.equal(options.headers.Authorization,'Bearer '+fakeToken);
+  const r=await f.fetchAuthenticated(url,options);return new Response(JSON.stringify(await r.json()),{status:200});
+ }});
+ const step={do:async(name,config,fn)=>{steps.push({name,config});return fn({attempt});}};
+ return {run:(event=diagnosticEvent)=>new W().run(event,step),calls,steps};
+}
+test('private workflow verifies exact bundle with no execution or migration permission',async()=>{
+ const d=diagnostic();const r=await d.run();
+ assert.equal(d.calls.length,27);assert.equal(d.steps.length,1);
+ assert.equal(d.steps[0].config.retries.limit,0);assert.equal(r.approvalId,owner.approvalId);
+ assert.equal(r.executionAuthorized,false);assert.equal(r.migrationApplied,false);
+ assert.equal(r.migrationExecutionAuthorized,false);assert.equal(r.independentHumanReview,false);
+ assert.equal(r.historicalProvenanceVerified,false);assert.equal(r.additionalSpendCents,0);
+ assert.equal(r.validUntilRevoked,true);assert.equal(r.bundleVerified,true);
+ assert(!JSON.stringify(r).includes(fakeToken));assert(!('files' in r));
+});
+for(const [key,values] of [
+ ['ALPHA_V2_MIKE_STANDING_REVIEW_ENABLED',[undefined,'0',true]],
+ ['WORKERS_FREE_CONFIRMED',[undefined,'0',true]],
+ ['ALPHA_V2_OVERNIGHT_V4_ENABLED',[undefined,'1']],
+ ['ALPHA_V2_OVERNIGHT_SERVICE_VISUAL_ENABLED',[undefined,'1']]
+])test('private workflow denies unsafe '+key,async()=>{
+ for(const value of values){
+  const d=diagnostic({env:{...diagnosticEnv,[key]:value}});
+  await assert.rejects(d.run(),/disabled/);assert.equal(d.calls.length,0);assert.equal(d.steps.length,0);
+ }
+});
+test('private workflow rejects wrong instance or caller scope before opening provider',async()=>{
+ for(const event of [
+  {...diagnosticEvent,instanceId:'other'},
+  {...diagnosticEvent,payload:{probeId:standingReviewProbeId,assignmentId:'8020'}},
+  {...diagnosticEvent,payload:{probeId:standingReviewProbeId,scope:'production'}},
+  {...diagnosticEvent,payload:standingReviewProbeId},
+  {...diagnosticEvent,payload:null}
+ ]){
+  const d=diagnostic();await assert.rejects(d.run(event),/instance rejected/);
+  assert.equal(d.calls.length,0);assert.equal(d.steps.length,0);
+ }
+});
+test('private workflow refuses retry before any provider request',async()=>{
+ const d=diagnostic({attempt:2});await assert.rejects(d.run(),/retry refused/);assert.equal(d.calls.length,0);
+});
+test('private workflow refuses missing dedicated read credential and sanitizes error',async()=>{
+ const d=diagnostic({env:{...diagnosticEnv,MIKE_EVIDENCE_GITHUB_READ_TOKEN:undefined}});
+ await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed$/);
+ assert.equal(d.calls.length,0);
+});
+test('private workflow rechecks revocations and sanitizes provider errors',async()=>{
+ const d=diagnostic({mutate:(url,v)=>url.includes('revocations.json')?{...v,content:Buffer.from(JSON.stringify({version:1,revokedIds:[owner.approvalId]})).toString('base64')}:v});
+ await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed$/);
+ assert(d.calls.length>0);assert.equal(d.steps.length,1);
+});
