@@ -65,7 +65,7 @@ const fakeToken='synthetic-test-only-read-token-never-real';
 test('dormant private reader checks all exact routes with existing read binding',async()=>{
  const f=fixture();const calls=[];
  const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async(url,options)=>{
-  assert.equal(options.headers.Authorization,'Bearer '+fakeToken);assert.equal(options.redirect,'error');assert.equal(options.method,'GET');assert.equal(options.cache,'no-store');
+  assert.equal(options.headers.Authorization,'Bearer '+fakeToken);assert.equal(options.headers['User-Agent'],'alpha-v2-trusted-runner-standing-review');assert.equal(options.redirect,'error');assert.equal(options.method,'GET');assert.equal(options.cache,'no-store');
   calls.push(url);
   const r=await f.fetchAuthenticated(url,options);
   return new Response(JSON.stringify(await r.json()),{status:200});
@@ -105,7 +105,7 @@ function diagnostic({env=diagnosticEnv,mutate,attempt=1}={}){
  const f=fixture(mutate);const calls=[];const steps=[];
  class MockWorkflow{constructor(){this.env=env;}}
  const W=makeMikeStandingMigrationWorkflow({WorkflowEntrypoint:MockWorkflow,fetcher:async(url,options)=>{
-  calls.push(url);assert.equal(options.headers.Authorization,'Bearer '+fakeToken);
+  calls.push(url);assert.equal(options.headers.Authorization,'Bearer '+fakeToken);assert.equal(options.headers['User-Agent'],'alpha-v2-trusted-runner-standing-review');
   const r=await f.fetchAuthenticated(url,options);return new Response(JSON.stringify(await r.json()),{status:200});
  }});
  const step={do:async(name,config,fn)=>{steps.push({name,config});return fn({attempt});}};
@@ -182,11 +182,19 @@ test('classified reader identifies restricted signer repository read without exp
  await assert.rejects(review,error=>safeStandingReadFailure(error)==='signer-head/not-found'&&!String(error).includes('github.com'));
 });
 test('classified workflow never reuses the failed original diagnostic instance',async()=>{
- const old='mike-8019-standing-review-v2-51097993758';const d=diagnostic();
- await assert.rejects(d.run({instanceId:old,payload:{probeId:old}}),/instance rejected/);assert.equal(d.calls.length,0);assert.equal(d.steps.length,0);
+ const d=diagnostic();
+ for(const old of ['mike-8019-standing-review-v2-51097993758','mike-8019-standing-review-v2-51097993758-classified']){await assert.rejects(d.run({instanceId:old,payload:{probeId:old}}),/instance rejected/);}
+ assert.equal(d.calls.length,0);assert.equal(d.steps.length,0);
 });
 test('classified workflow persists only allowlisted stage/code for provider denial',async()=>{
  class MockWorkflow{constructor(){this.env=diagnosticEnv;}}
  const W=makeMikeStandingMigrationWorkflow({WorkflowEntrypoint:MockWorkflow,fetcher:async()=>new Response('sensitive provider detail '+fakeToken,{status:403})});
  await assert.rejects(new W().run(diagnosticEvent,{do:async(_name,_config,fn)=>fn({attempt:1})}),error=>String(error)==='Error: Private standing policy diagnostic failed closed: migration-bundle/forbidden'&&!String(error).includes(fakeToken));
+});
+
+test('primary rate limit distinguished from other 403 responses using fixed status only',async()=>{
+ for(const [header,code] of [['0','rate-limited'],['1','forbidden'],['invalid','forbidden']]){
+  const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async()=>new Response('secret-provider-body '+fakeToken,{status:403,headers:{'X-RateLimit-Remaining':header}})});
+  await assert.rejects(review,error=>safeStandingReadFailure(error)==='migration-bundle/'+code&&!String(error).includes(fakeToken)&&!String(error).includes('secret-provider-body'));
+ }
 });

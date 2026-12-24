@@ -56,7 +56,9 @@ function stageFor(url){
  if(p.startsWith(engine+'/actions/runs/'))return p.endsWith('/jobs')?'engine-jobs':'engine-run';
  return 'scope';
 }
-function statusCode(status){
+function statusCode(response){
+ const status=response?.status;
+ if(status===403&&response.headers?.get('x-ratelimit-remaining')==='0')return 'rate-limited';
  switch(status){case 401:return 'unauthorized';case 403:return 'forbidden';case 404:return 'not-found';case 429:return 'rate-limited';default:return 'unexpected-status';}
 }
 const maxBytes=1_048_576,totalLimit=4_194_304;
@@ -71,8 +73,8 @@ export function makeMikeStandingMigrationPrivateReview({env,fetcher=fetch}){
    if(!allowed(url)||options?.method!=='GET'||options.body!==undefined)throw readFailure('scope','scope-denied','Private migration GitHub read outside exact approved scope');
    const stage=stageFor(url);
    if(++reads>30)throw readFailure(stage,'request-budget','Private migration review request budget exceeded');
-   let response;try{response=await fetcher(url,{method:'GET',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-store',Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw readFailure(stage,'transport','Authenticated GitHub review transport failed');}
-   if(response?.status!==200){try{await response?.body?.cancel();}catch{}throw readFailure(stage,statusCode(response?.status),'Authenticated GitHub review read rejected');}
+   let response;try{response=await fetcher(url,{method:'GET',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-store','User-Agent':'alpha-v2-trusted-runner-standing-review',Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw readFailure(stage,'transport','Authenticated GitHub review transport failed');}
+   if(response?.status!==200){try{await response?.body?.cancel();}catch{}throw readFailure(stage,statusCode(response),'Authenticated GitHub review read rejected');}
    const reader=response.body?.getReader();
    if(!reader)throw readFailure(stage,'missing-stream','GitHub review response stream missing');
    let size=0;const chunks=[];
