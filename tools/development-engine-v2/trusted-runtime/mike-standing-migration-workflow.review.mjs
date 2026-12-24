@@ -1,9 +1,9 @@
-import {makeMikeStandingMigrationPrivateReview} from './mike-standing-migration-private-review.mjs';
+import {makeMikeStandingMigrationPrivateReview,safeStandingReadFailure} from './mike-standing-migration-private-review.mjs';
 import {standingMigrationReview as pin} from '../mike-standing-migration-admission.review.mjs';
 
 // An additive, private diagnostic export only. No routes, schedules, SQL,
 // storage, browser bindings, execution grant or assignment API are wired here.
-export const standingReviewProbeId='mike-8019-standing-review-v2-51097993758';
+export const standingReviewProbeId='mike-8019-standing-review-v2-51097993758-classified';
 const hex40=/^[a-f0-9]{40}$/;
 const hex64=/^[a-f0-9]{64}$/;
 function requireReadOnlyResult(r){
@@ -52,9 +52,9 @@ export function makeMikeStandingMigrationWorkflow({WorkflowEntrypoint,fetcher=fe
         try{
           const review=makeMikeStandingMigrationPrivateReview({env,fetcher});
           return requireReadOnlyResult(await review());
-        }catch{
-          // Do not persist provider exception text, response bytes, or credentials.
-          throw Error('Private standing policy diagnostic failed closed');
+        }catch(error){
+          // The error class exposes only a fixed stage/code pair, never raw provider error.
+          throw Error('Private standing policy diagnostic failed closed: '+safeStandingReadFailure(error));
         }
       });
     }

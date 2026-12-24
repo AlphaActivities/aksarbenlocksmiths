@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {makeMikeStandingMigrationPrivateReview} from './trusted-runtime/mike-standing-migration-private-review.mjs';
+import {makeMikeStandingMigrationPrivateReview,safeStandingReadFailure} from './trusted-runtime/mike-standing-migration-private-review.mjs';
 import {makeStandingMikeMigrationAdmission,standingMigrationReview as pin} from './mike-standing-migration-admission.review.mjs';
 // Public, already published signature fixture. Everything returned by the
 // simulated transport below is test evidence, not current authorization.
@@ -149,11 +149,44 @@ test('private workflow refuses retry before any provider request',async()=>{
 });
 test('private workflow refuses missing dedicated read credential and sanitizes error',async()=>{
  const d=diagnostic({env:{...diagnosticEnv,MIKE_EVIDENCE_GITHUB_READ_TOKEN:undefined}});
- await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed$/);
+ await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed: reader-config\/credential-unavailable$/);
  assert.equal(d.calls.length,0);
 });
 test('private workflow rechecks revocations and sanitizes provider errors',async()=>{
  const d=diagnostic({mutate:(url,v)=>url.includes('revocations.json')?{...v,content:Buffer.from(JSON.stringify({version:1,revokedIds:[owner.approvalId]})).toString('base64')}:v});
- await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed$/);
+ await assert.rejects(d.run(),/^Error: Private standing policy diagnostic failed closed: admission\/verification-failed$/);
  assert(d.calls.length>0);assert.equal(d.steps.length,1);
+});
+
+test('bounded classified reader exposes only fixed stage/status and never provider contents',async()=>{
+ for(const [status,code] of [[401,'unauthorized'],[403,'forbidden'],[404,'not-found'],[429,'rate-limited'],[500,'unexpected-status']]){
+  const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async()=>new Response('secret-provider-body '+fakeToken,{status})});
+  await assert.rejects(review,error=>safeStandingReadFailure(error)==='migration-bundle/'+code&&!String(error).includes(fakeToken)&&!String(error).includes('secret-provider-body'));
+ }
+});
+test('classified reader hides fetch exception text and invalid JSON',async()=>{
+ for(const [fetcher,code] of [
+  [async()=>{throw Error('secret '+fakeToken);},'transport'],
+  [async()=>new Response('secret '+fakeToken,{status:200}),'invalid-response']
+ ]){
+  const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher});
+  await assert.rejects(review,error=>safeStandingReadFailure(error)==='migration-bundle/'+code&&!String(error).includes(fakeToken));
+ }
+ assert.equal(safeStandingReadFailure(Object.assign(Error(fakeToken),{stage:'signer-head',code:'forbidden'})),'admission/verification-failed');
+});
+test('classified reader identifies restricted signer repository read without exposing URL',async()=>{
+ const f=fixture();const review=makeMikeStandingMigrationPrivateReview({env:{MIKE_EVIDENCE_GITHUB_READ_TOKEN:fakeToken},fetcher:async(url,options)=>{
+  if(url.includes('/git/ref/'))return new Response('not available',{status:404});
+  const r=await f.fetchAuthenticated(url,options);return new Response(JSON.stringify(await r.json()));
+ }});
+ await assert.rejects(review,error=>safeStandingReadFailure(error)==='signer-head/not-found'&&!String(error).includes('github.com'));
+});
+test('classified workflow never reuses the failed original diagnostic instance',async()=>{
+ const old='mike-8019-standing-review-v2-51097993758';const d=diagnostic();
+ await assert.rejects(d.run({instanceId:old,payload:{probeId:old}}),/instance rejected/);assert.equal(d.calls.length,0);assert.equal(d.steps.length,0);
+});
+test('classified workflow persists only allowlisted stage/code for provider denial',async()=>{
+ class MockWorkflow{constructor(){this.env=diagnosticEnv;}}
+ const W=makeMikeStandingMigrationWorkflow({WorkflowEntrypoint:MockWorkflow,fetcher:async()=>new Response('sensitive provider detail '+fakeToken,{status:403})});
+ await assert.rejects(new W().run(diagnosticEvent,{do:async(_name,_config,fn)=>fn({attempt:1})}),error=>String(error)==='Error: Private standing policy diagnostic failed closed: migration-bundle/forbidden'&&!String(error).includes(fakeToken));
 });
