@@ -1,0 +1,120 @@
+name: Mike storage migration catalog review
+on:
+  pull_request:
+    paths:
+      - 'tools/development-engine-v2/command-center/mike-storage-migration-catalog.*'
+      - 'tools/development-engine-v2/command-center/mike-storage-migration-atomic.*'
+      - 'tools/development-engine-v2/command-center/mike-fresh-baseline-*.review.sql'
+      - '.github/workflows/mike-storage-migration-catalog-review.yml'
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact pre-state, pinned SQL, post-state and fail-closed drift
+        working-directory: tools/development-engine-v2/command-center
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f mike-storage-migration-catalog.fixture.sql
+          check() {
+            psql -At -v ON_ERROR_STOP=1 -f mike-storage-migration-catalog.review.sql | tee /tmp/mike-catalog.json
+            jq -e --argjson pre "$1" --argjson post "$2" '.preMigrationReady == $pre and .postMigrationReady == $post' /tmp/mike-catalog.json
+          }
+          check true false
+          test "$(sha256sum mike-fresh-baseline-storage.review.sql | cut -d' ' -f1)" = d406d179f18be128a7a76489d6ea31306fa37a67cf181aeafd59d6872297c616
+          test "$(sha256sum mike-fresh-baseline-bucket.review.sql | cut -d' ' -f1)" = c7fa11b5dd2647ada35ce784a0828ca5cc62018f1ecb8c94967521483cd95bdf
+          psql -v ON_ERROR_STOP=1 -f mike-fresh-baseline-storage.review.sql
+          check false false
+          psql -v ON_ERROR_STOP=1 -f mike-fresh-baseline-bucket.review.sql
+          check false true
+          psql -v ON_ERROR_STOP=1 -c "CREATE POLICY fixture_rogue ON storage.objects FOR SELECT TO authenticated USING (true)"
+          check false false
+          psql -v ON_ERROR_STOP=1 -c "DROP POLICY fixture_rogue ON storage.objects"
+          check false true
+          psql -v ON_ERROR_STOP=1 -c "UPDATE storage.buckets SET public=true"
+          check false false
+          psql -v ON_ERROR_STOP=1 -c "UPDATE storage.buckets SET public=false"
+          check false true
+          psql -v ON_ERROR_STOP=1 -c "INSERT INTO engine_v2.command_center_8019_completion VALUES ('8019')"
+          check false false
+          echo 'PASS: exact pre/post and partial, extra policy, public bucket, existing completion rejected'
+
+  atomic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify pinned composition and transactional rollback in disposable PostgreSQL
+        working-directory: tools/development-engine-v2/command-center
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test mike-storage-migration-atomic.review.test.mjs
+          node mike-storage-migration-atomic.review.mjs --fixture-plan > /tmp/mike-atomic.sql
+          test "$(sha256sum /tmp/mike-atomic.sql | cut -d' ' -f1)" = 8964f6485da4a6d753c0e5052447bd294aa9c8981a0a0ea5b6b661a1fb8e27f4
+          psql -v ON_ERROR_STOP=1 -f mike-storage-migration-catalog.fixture.sql
+          check() {
+            psql -At -v ON_ERROR_STOP=1 -f mike-storage-migration-catalog.review.sql | tee /tmp/mike-atomic-catalog.json
+            jq -e --argjson pre "$1" --argjson post "$2" '.preMigrationReady == $pre and .postMigrationReady == $post' /tmp/mike-atomic-catalog.json
+          }
+          reject() {
+            if psql -v ON_ERROR_STOP=1 -f "$1" > /tmp/mike-atomic-rejection.log 2>&1; then
+              echo 'Unexpected transaction success'
+              exit 1
+            fi
+            cat /tmp/mike-atomic-rejection.log
+            grep -F "$2" /tmp/mike-atomic-rejection.log
+          }
+          check true false
+          psql -v ON_ERROR_STOP=1 -c "CREATE POLICY fixture_rogue ON storage.objects FOR SELECT TO authenticated USING (true)"
+          reject /tmp/mike-atomic.sql 'Exact Mike storage pre catalog gate refused'
+          check false false
+          psql -v ON_ERROR_STOP=1 -c "DROP POLICY fixture_rogue ON storage.objects"
+          check true false
+          # Test-only injected error after the two object policies, before bucket policy.
+          sed '/^create policy alpha_v2_mike_private_bucket_read/i SELECT 1/0;' /tmp/mike-atomic.sql > /tmp/mike-atomic-mid-failure.sql
+          reject /tmp/mike-atomic-mid-failure.sql 'division by zero'
+          check true false
+          # Test-only drift after all DDL: the post gate must roll back all three policies.
+          sed '/^DO [$]mike_post[$]/i CREATE POLICY fixture_rogue ON storage.objects FOR SELECT TO authenticated USING (true);' /tmp/mike-atomic.sql > /tmp/mike-atomic-post-failure.sql
+          reject /tmp/mike-atomic-post-failure.sql 'Exact Mike storage post catalog gate refused'
+          check true false
+          psql -v ON_ERROR_STOP=1 -f /tmp/mike-atomic.sql
+          check false true
+          reject /tmp/mike-atomic.sql 'Exact Mike storage pre catalog gate refused'
+          check false true
+          echo 'PASS: both migration files committed together, or all DDL rolled back; drift and replay refused'

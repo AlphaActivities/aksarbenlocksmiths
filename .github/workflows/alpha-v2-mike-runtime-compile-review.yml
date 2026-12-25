@@ -27,9 +27,14 @@ jobs:
       - name: Verify dormant live adapter and compile its private-review module
         working-directory: tools/development-engine-v2/trusted-runtime
         run: |
-          node --test mike-evidence-live-config.test.mjs
+          node --test mike-evidence-live-config.test.mjs ../mike-standing-migration-admission.review.test.mjs
           ./node_modules/.bin/esbuild mike-evidence-live-entry.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile="$RUNNER_TEMP/mike-evidence-live.mjs"
           node --check "$RUNNER_TEMP/mike-evidence-live.mjs"
+          ./node_modules/.bin/esbuild mike-standing-migration-private-review.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/mike-standing-migration-review.mjs"
+          node --check "$RUNNER_TEMP/mike-standing-migration-review.mjs"
+          ./node_modules/.bin/esbuild mike-standing-migration-workflow-entry.review.mjs --bundle --platform=node --format=esm --minify --external:cloudflare:* --outfile="$RUNNER_TEMP/mike-standing-migration-workflow-review.mjs"
+          node --check "$RUNNER_TEMP/mike-standing-migration-workflow-review.mjs"
+          sha256sum "$RUNNER_TEMP/mike-standing-migration-workflow-review.mjs"
       - uses: actions/upload-artifact@v4
         with:
           name: mike-runtime-compile-review-only
@@ -38,3 +43,9 @@ jobs:
             tools/development-engine-v2/trusted-runtime/package-lock.json
             tools/development-engine-v2/trusted-runtime/mike-evidence-review-bundle.mjs
           retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mike-standing-migration-workflow-review-only
+          path: ${{ runner.temp }}/mike-standing-migration-workflow-review.mjs
+          retention-days: 3
+          if-no-files-found: error
