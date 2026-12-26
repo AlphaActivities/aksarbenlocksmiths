@@ -61,3 +61,37 @@ jobs:
           test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('$winner','$estimate')")" = f
           test "$(psql -At -v ON_ERROR_STOP=1 -c "SELECT engine_v2.reserve_mike_capacity('mike-' || repeat('d',64),'$estimate')")" = t
           test "$(psql -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM engine_v2.mike_capacity_reservation WHERE settled_at IS NOT NULL')" = 1
+
+  restricted-capacity-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          set -eu
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-restricted.review.sql
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-restricted.review.test.sql
+          estimate='{"databaseBytes":300000000,"storageBytes":1,"requests":1,"workflowSteps":1,"browserMs":1}'
+          psql -Atq -v ON_ERROR_STOP=1 -c "SET ROLE mike_capacity_reservation_review; SELECT engine_v2_mike_capacity.reserve('mike-'||repeat('a',64),'$estimate')" > /tmp/cap-a &
+          a=$!
+          psql -Atq -v ON_ERROR_STOP=1 -c "SET ROLE mike_capacity_reservation_review; SELECT engine_v2_mike_capacity.reserve('mike-'||repeat('c',64),'$estimate')" > /tmp/cap-b &
+          b=$!
+          wait "$a"
+          wait "$b"
+          test "$(cat /tmp/cap-a /tmp/cap-b | grep -c '^t$')" = 1
+          test "$(cat /tmp/cap-a /tmp/cap-b | grep -c '^f$')" = 1
+          test "$(psql -Atq -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM engine_v2_mike_capacity.reservation WHERE settled_at IS NULL')" = 1
+          echo 'PASS: competing restricted-role reservations, exactly one winner'
