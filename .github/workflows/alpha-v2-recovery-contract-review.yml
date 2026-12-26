@@ -122,3 +122,39 @@ jobs:
           set -eu
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-restricted.review.sql
           node --test tools/development-engine-v2/mike-capacity-restricted-ports.postgres.test.mjs
+
+  dormant-capacity-bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          set -eu
+          src=tools/development-engine-v2/command-center/mike-capacity-bootstrap.review.sql
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE fixture_migrator LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'fixture'; GRANT CREATE ON DATABASE postgres TO fixture_migrator; CREATE ROLE mike_capacity_reservation_review NOLOGIN;"
+          if PGUSER=fixture_migrator psql -v ON_ERROR_STOP=1 -f "$src" >/tmp/collision.log 2>&1; then
+            echo 'unexpected success with role collision'; exit 1
+          fi
+          grep 'capacity namespace or role collision' /tmp/collision.log
+          test "$(psql -Atq -c "SELECT count(*) FROM pg_roles WHERE rolname LIKE 'mike_capacity_%_review'")" = 1
+          test "$(psql -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_capacity'")" = 0
+          psql -v ON_ERROR_STOP=1 -c 'DROP ROLE mike_capacity_reservation_review;'
+          PGUSER=fixture_migrator psql -v ON_ERROR_STOP=1 -f "$src"
+          if PGUSER=fixture_migrator psql -v ON_ERROR_STOP=1 -f "$src" >/tmp/replay.log 2>&1; then
+            echo 'unexpected success on replay'; exit 1
+          fi
+          grep 'capacity namespace or role collision' /tmp/replay.log
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-bootstrap.review.test.sql
