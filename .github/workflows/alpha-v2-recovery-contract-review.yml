@@ -157,4 +157,5 @@ jobs:
             echo 'unexpected success on replay'; exit 1
           fi
           grep 'capacity namespace or role collision' /tmp/replay.log
+          MIKE_DISPOSABLE_FIXTURE=true MIKE_DORMANT_BOOTSTRAP=true node --test --test-name-pattern='dormant bootstrap connects' tools/development-engine-v2/mike-capacity-restricted-ports.postgres.test.mjs
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-capacity-bootstrap.review.test.sql
