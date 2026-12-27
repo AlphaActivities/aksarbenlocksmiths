@@ -1,0 +1,220 @@
+{
+  "observedDeployment": "a092891d-e916-4531-a9fa-cfed63a0d848",
+  "observedVersion": "6160e75f-225a-4690-ae30-0b5c88e61a6e",
+  "bindings": [
+    {
+      "name": "AI",
+      "type": "ai"
+    },
+    {
+      "name": "ALPHA_CLOUDFLARE_ACCOUNT",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_MIKE_EVIDENCE_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_MIKE_EVIDENCE_REVIEW_CONFIG",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_MIKE_STANDING_REVIEW_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_MIKE_STORAGE_DIAGNOSTIC_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_OVERNIGHT_SERVICE_VISUAL_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_OVERNIGHT_V4_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_QUEUE",
+      "type": "hyperdrive"
+    },
+    {
+      "name": "ALPHA_V2_STANDING_PREVIEW_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_V2_STANDING_PUBLIC_KEY",
+      "type": "plain_text"
+    },
+    {
+      "name": "ALPHA_VISUAL_ASSETS",
+      "type": "service"
+    },
+    {
+      "name": "ALPHA_VISUAL_BROWSER",
+      "type": "browser"
+    },
+    {
+      "name": "CLOUDFLARE_API_TOKEN",
+      "type": "secret_text"
+    },
+    {
+      "name": "GITHUB_APP_ID",
+      "type": "plain_text"
+    },
+    {
+      "name": "GITHUB_APP_INSTALLATION_ID",
+      "type": "plain_text"
+    },
+    {
+      "name": "GITHUB_APP_PRIVATE_KEY",
+      "type": "secret_text"
+    },
+    {
+      "name": "INFERENCE_SMOKE_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_DEPLOYMENT_READ_TOKEN",
+      "type": "secret_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_FINISHER_DB",
+      "type": "hyperdrive"
+    },
+    {
+      "name": "MIKE_EVIDENCE_GITHUB_READ_TOKEN",
+      "type": "secret_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_REGISTRAR_DB",
+      "type": "hyperdrive"
+    },
+    {
+      "name": "MIKE_EVIDENCE_SUPABASE_EMAIL",
+      "type": "plain_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_SUPABASE_KEY",
+      "type": "secret_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_SUPABASE_PASSWORD",
+      "type": "secret_text"
+    },
+    {
+      "name": "MIKE_EVIDENCE_SUPABASE_USER_ID",
+      "type": "plain_text"
+    },
+    {
+      "name": "MIKE_GITHUB_PREFLIGHT_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "QUEUE_SMOKE_ENABLED",
+      "type": "plain_text"
+    },
+    {
+      "name": "WORKERS_FREE_CONFIRMED",
+      "type": "plain_text"
+    }
+  ],
+  "catalog": {
+    "roles": [
+      {
+        "name": "mike_capacity_accounting_review",
+        "login": false,
+        "super": false,
+        "bypassRls": false,
+        "inherit": false,
+        "member": [
+          "postgres"
+        ],
+        "functions": [
+          "record_terminal",
+          "settle"
+        ],
+        "directTablePrivileges": 0
+      },
+      {
+        "name": "mike_capacity_owner_review",
+        "login": false,
+        "super": false,
+        "bypassRls": false,
+        "inherit": false,
+        "member": [
+          "postgres"
+        ],
+        "functions": [
+          "caps",
+          "fresh_at",
+          "lock_state",
+          "lookup",
+          "publish_batch",
+          "record_terminal",
+          "reserve",
+          "resume",
+          "retire",
+          "room",
+          "settle",
+          "valid_amounts"
+        ],
+        "directTablePrivileges": 4
+      },
+      {
+        "name": "mike_capacity_reservation_review",
+        "login": false,
+        "super": false,
+        "bypassRls": false,
+        "inherit": false,
+        "member": [
+          "postgres"
+        ],
+        "functions": [
+          "lookup",
+          "reserve",
+          "resume"
+        ],
+        "directTablePrivileges": 0
+      },
+      {
+        "name": "mike_capacity_telemetry_review",
+        "login": false,
+        "super": false,
+        "bypassRls": false,
+        "inherit": false,
+        "member": [
+          "postgres"
+        ],
+        "functions": [
+          "publish_batch"
+        ],
+        "directTablePrivileges": 0
+      }
+    ],
+    "tables": [
+      {
+        "name": "batch",
+        "rls": true,
+        "forced": true
+      },
+      {
+        "name": "installation_receipt",
+        "rls": true,
+        "forced": true
+      },
+      {
+        "name": "reservation",
+        "rls": true,
+        "forced": true
+      },
+      {
+        "name": "state",
+        "rls": true,
+        "forced": true
+      }
+    ],
+    "publicExecute": 0,
+    "publicSchemaUsage": 0
+  }
+}
