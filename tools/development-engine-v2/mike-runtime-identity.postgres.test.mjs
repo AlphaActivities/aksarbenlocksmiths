@@ -59,6 +59,8 @@ test('real passwords and transaction-local least-privilege roles on disposable P
  assert.equal(psql('SELECT count(*) FROM engine_v2_mike_capacity.reservation'),'0');
  assert.equal(psql('SELECT count(*) FROM engine_v2_mike_capacity.batch'),'0');
  assert.equal(psql('SELECT count(*) FROM engine_v2_mike_pilot_review.debit'),'0');
- assert.equal(psql('SELECT count(*) FROM engine_v2_mike_capacity.installation_receipt'),'1');
+ // Review bootstrap intentionally has no live-only installation receipt.
+ assert.equal(psql("SELECT count(*) FROM engine_v2_mike_capacity.state WHERE NOT enabled AND NOT retired AND pin IS NULL AND batch_id IS NULL"),'1');
+ assert.equal(psql("SELECT to_regclass('engine_v2_mike_capacity.installation_receipt') IS NULL"),'t');
  console.log('PASS: five real authenticated fixture connections, cross-role denial, login isolation, TEMP grant detection, no ledger mutation. Hard SQL resource cap remains unproven.');
 });
