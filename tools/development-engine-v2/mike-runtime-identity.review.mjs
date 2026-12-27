@@ -60,7 +60,7 @@ export const IDENTITY_SQL=`WITH ids AS (
  SELECT 'login' AS kind, r.* FROM pg_catalog.pg_roles r WHERE rolname=session_user
  UNION ALL SELECT 'effective',r.* FROM pg_catalog.pg_roles r WHERE rolname=current_user
 ), ns AS (
- SELECT oid,nspname FROM pg_catalog.pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname<>'information_schema'
+ SELECT oid,nspname FROM pg_catalog.pg_namespace WHERE left(nspname,3)<>'pg_' AND nspname<>'information_schema'
 ), a AS (
  SELECT i.kind,jsonb_build_object(
  'login',rolcanlogin,'inherit',rolinherit,'superuser',rolsuper,'createDb',rolcreatedb,
@@ -71,9 +71,9 @@ export const IDENTITY_SQL=`WITH ids AS (
  COALESCE((SELECT jsonb_agg(n.nspname ORDER BY n.nspname) FROM ns n WHERE has_schema_privilege(i.oid,n.oid,'CREATE')),'[]'::jsonb) AS schema_create,
  COALESCE((SELECT jsonb_agg(n.nspname||'.'||p.proname||'('||oidvectortypes(p.proargtypes)||')' ORDER BY n.nspname,p.proname,p.oid)
  FROM pg_catalog.pg_proc p JOIN ns n ON p.pronamespace=n.oid WHERE has_schema_privilege(i.oid,n.oid,'USAGE') AND has_function_privilege(i.oid,p.oid,'EXECUTE')),'[]'::jsonb) AS funcs,
- (SELECT count(*) FROM pg_catalog.pg_class c JOIN ns n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p','v','m','f') AND has_schema_privilege(i.oid,n.oid,'USAGE') AND
- (has_table_privilege(i.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') OR has_any_column_privilege(i.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) AS tables,
- (SELECT count(*) FROM pg_catalog.pg_class c JOIN ns n ON n.oid=c.relnamespace WHERE c.relkind='S' AND has_schema_privilege(i.oid,n.oid,'USAGE') AND has_sequence_privilege(i.oid,c.oid,'USAGE,SELECT,UPDATE')) AS sequences,
+ (SELECT count(*) FROM pg_catalog.pg_class c JOIN ns n ON n.oid=c.relnamespace WHERE CASE WHEN c.relkind IN ('r','p','v','m','f') AND has_schema_privilege(i.oid,n.oid,'USAGE') THEN
+ (has_table_privilege(i.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') OR has_any_column_privilege(i.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')) ELSE false END) AS tables,
+ (SELECT count(*) FROM pg_catalog.pg_class c JOIN ns n ON n.oid=c.relnamespace WHERE CASE WHEN c.relkind='S' AND has_schema_privilege(i.oid,n.oid,'USAGE') THEN has_sequence_privilege(i.oid,c.oid,'USAGE,SELECT,UPDATE') ELSE false END) AS sequences,
  has_database_privilege(i.oid,current_database(),'CREATE') AS db_create,
  has_database_privilege(i.oid,current_database(),'TEMP') AS temp
  FROM ids i
