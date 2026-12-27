@@ -8,7 +8,7 @@ const guard=()=>{
  assert.equal(process.env.PGHOST,'localhost');assert.equal(process.env.PGDATABASE,'postgres');assert.equal(process.env.PGUSER,'postgres');assert.equal(process.env.PGPASSWORD,'fixture');
 };
 const pw=i=>'fixture-only-identity-'+i;
-const psql=(sql,i)=>{guard();return execFileSync('psql',['-X','-Atq','--no-password','-h','localhost','-p','5432','-d','postgres','-U',i===undefined?'postgres':ports[i].login,'-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGPASSWORD:i===undefined?'fixture':pw(i)},stdio:['ignore','pipe','pipe']}).trim()};
+const psql=(sql,i,password)=>{guard();return execFileSync('psql',['-X','-Atq','--no-password','-h','localhost','-p','5432','-d','postgres','-U',i===undefined?'postgres':ports[i].login,'-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGPASSWORD:password??(i===undefined?'fixture':pw(i))},stdio:['ignore','pipe','pipe']}).trim()};
 const cmds=[
  "SELECT engine_v2_mike_capacity.publish_batch(repeat('a',64),repeat('b',64),clock_timestamp(),clock_timestamp()+interval '1 second',date_trunc('day',clock_timestamp()),'{}'::jsonb)",
  "SELECT engine_v2_mike_capacity.lookup('mike-'||repeat('a',64))",
@@ -29,6 +29,7 @@ test('real passwords and transaction-local least-privilege roles on disposable P
   psql("CREATE ROLE "+r.login+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 1 PASSWORD '"+pw(i)+"'; GRANT "+r.effective+" TO "+r.login+" WITH INHERIT FALSE, SET TRUE, ADMIN FALSE");
  }
  for(const [i,r] of ports.entries()){
+  denies(()=>psql('SELECT 1',i,'deliberately-wrong-fixture-password'));
   assert.equal(psql('SELECT session_user||\'|\'||current_user',i),r.login+'|'+r.login);
   assert.equal(psql('BEGIN; SET LOCAL ROLE '+r.effective+'; SELECT session_user||\'|\'||current_user; COMMIT; SELECT current_user',i),r.login+'|'+r.effective+'\n'+r.login);
   const observed=reviewIdentityReadback(read(i));assert.equal(observed.catalogMatches,false);assert.match(observed.reason,/TEMP/);
