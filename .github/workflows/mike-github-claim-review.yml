@@ -1,0 +1,32 @@
+name: Mike GitHub Chromium claim and private transport review
+on:
+  pull_request:
+    branches: [review/mike-real-ledger-observation]
+    paths:
+      - 'tools/development-engine-v2/mike-github-fresh-storage.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-claim-port.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-evidence-intake.review*.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-claim-debit.review.*'
+      - '.github/workflows/mike-github-claim-review.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres-and-transport:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: bash tools/development-engine-v2/command-center/mike-github-claim-debit.review.sh
+      - run: node --test tools/development-engine-v2/mike-github-fresh-storage.review.test.mjs tools/development-engine-v2/mike-github-claim-port.review.test.mjs tools/development-engine-v2/mike-github-evidence-intake.review.test.mjs
