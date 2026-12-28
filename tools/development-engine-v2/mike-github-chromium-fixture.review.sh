@@ -82,7 +82,11 @@ for _ in $(seq 1 100); do
   [[ "$candidate" =~ ^[1-9][0-9]*$ ]] || continue
   args="$(sudo cat "/proc/$candidate/cmdline" 2>/dev/null | tr '\0' ' ' || true)"
   if [[ "$args" == *--type=renderer* && "$args" != *--no-sandbox* ]]; then
-   if sudo grep -Eq '^Seccomp:[[:space:]]+2$' "/proc/$candidate/status" 2>/dev/null && sudo grep -Eq '^NoNewPrivs:[[:space:]]+1$' "/proc/$candidate/status" 2>/dev/null; then renderer=true; fi
+   if sudo grep -Eq '^Seccomp:[[:space:]]+2$' "/proc/$candidate/status" 2>/dev/null && sudo grep -Eq '^NoNewPrivs:[[:space:]]+1$' "/proc/$candidate/status" 2>/dev/null; then
+    inner_pid="$(sudo readlink "/proc/$candidate/ns/pid" 2>/dev/null || true)"
+    inner_net="$(sudo readlink "/proc/$candidate/ns/net" 2>/dev/null || true)"
+    if [[ -n "$inner_pid" && -n "$inner_net" && "$inner_pid" != "$(sudo readlink "/proc/$pid/ns/pid")" && "$inner_net" != "$(sudo readlink "/proc/$pid/ns/net")" ]]; then renderer=true; fi
+   fi
   fi
  done < "$cg/cgroup.procs"
  [[ "$renderer" = true ]] && break
@@ -97,10 +101,10 @@ test ! -e "/proc/$pid"
 if [[ -e "$cg/cgroup.events" ]]; then grep -q '^populated 0$' "$cg/cgroup.events"; else test ! -d "$cg"; fi
 echo 'PASS: independently observed browser container closure'
 if [[ "$status" != 0 || "$renderer" != true || "$after" -le "$before" ]]; then
- grep -E '^(FAIL: sandboxed synthetic browser capture denied stage=[a-z0-9-]+ code=[a-z-]+|SANDBOX-STATUS namespace=(true|false) seccomp=(true|false))$' "$input/result.log" || true
+ grep -E '^(FAIL: sandboxed synthetic browser capture denied stage=[a-z0-9-]+ code=[a-z-]+|SANDBOX-STATUS namespace=(true|false) pid=(true|false) net=(true|false) seccomp=(true|false))$' "$input/result.log" || true
  grep -E '^(CHROOT-PREFLIGHT (outer-unexpected|nested-only|nested-denied)|BROWSER-DIAGNOSTIC [a-z0-9-]+: [A-Za-z0-9 ._:(),+?=-]{1,240})$' "$input/result.log" | head -n 8 || true
  echo 'HOLD: sandboxed browser fixture did not meet all checks'; exit 1
 fi
 grep -E '^PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes=[0-9]+$' "$input/result.log"
 grep -Fx 'CHROOT-PREFLIGHT nested-only' "$input/result.log"
-echo "PASS: actual renderer observed; aggregate sampled CPU usec=$((after-before)); fixture image=$image"
+echo "PASS: actual renderer nested PID/network namespaces observed; aggregate sampled CPU usec=$((after-before)); fixture image=$image"

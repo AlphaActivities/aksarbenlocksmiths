@@ -17,11 +17,15 @@ try{
  stage='sandbox-page';
  const sandbox=await browser.newPage();
  await sandbox.goto('chrome://sandbox',{timeout:5000});
- const status=(await sandbox.locator('body').innerText()).replace(/\s+/g,' ');
+ await sandbox.getByText('Layer 1 Sandbox',{exact:true}).waitFor({timeout:5000});
  stage='sandbox-status';
- const namespace=/Namespace Sandbox[:\s]+Yes/i.test(status), seccomp=/Seccomp-BPF sandbox[:\s]+Yes/i.test(status);
- console.log('SANDBOX-STATUS namespace='+namespace+' seccomp='+seccomp);
- need(namespace&&seccomp);
+ // Chromium 141 reports "Layer 1 Sandbox" = "Namespace", not the old
+ // "Namespace Sandbox" = "Yes". Require exact unique cells, not loose prose.
+ const rowsStatus=await sandbox.locator('#sandbox-status tr').evaluateAll(rs=>rs.map(r=>Array.from(r.querySelectorAll('td'),td=>td.textContent.trim())));
+ const has=(name,value)=>rowsStatus.filter(r=>r.length===2&&r[0]===name).length===1&&rowsStatus.some(r=>r.length===2&&r[0]===name&&r[1]===value);
+ const namespace=has('Layer 1 Sandbox','Namespace'), pidNs=has('PID namespaces','Yes'), netNs=has('Network namespaces','Yes'), seccomp=has('Seccomp-BPF sandbox','Yes');
+ console.log('SANDBOX-STATUS namespace='+namespace+' pid='+pidNs+' net='+netNs+' seccomp='+seccomp);
+ need(namespace&&pidNs&&netNs&&seccomp);
  // Hold one sandbox page open briefly for host-side renderer observation.
  await new Promise(r=>setTimeout(r,2500));
  await sandbox.close();
