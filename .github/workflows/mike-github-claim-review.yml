@@ -12,6 +12,8 @@ on:
       - 'tools/development-engine-v2/mike-github-version-assets.review*.mjs'
       - 'tools/development-engine-v2/command-center/mike-github-claim-debit.review.*'
       - 'tools/development-engine-v2/command-center/mike-github-storage-scope.review*.sql'
+      - 'tools/development-engine-v2/trusted-runtime/mike-github-browser-intake.review.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-browser-intake.review.sql'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -60,9 +62,22 @@ jobs:
   sandboxed-chromium-fixture:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: fixture
       MIKE_DISPOSABLE_CHROMIUM: 'yes'
+      MIKE_BROWSER_INTAKE: 'yes'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -71,4 +86,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install isolated restricted ledger and byte retention fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2/command-center
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE fixture_migrator LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'fixture'; GRANT CREATE ON DATABASE postgres TO fixture_migrator;"
+          PGUSER=fixture_migrator psql -v ON_ERROR_STOP=1 -f "$p/mike-capacity-bootstrap.review.sql"
+          PGOPTIONS='-c mike.pilot_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-bounded-pilot-ledger.review.sql"
+          PGOPTIONS='-c mike.github_claim_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-claim-debit.review.sql"
+          PGOPTIONS='-c mike.github_storage_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-storage-scope.review.sql"
+          PGOPTIONS='-c mike.real_ledger_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-real-ledger-observation.review.sql"
+          PGOPTIONS='-c mike.github_browser_intake_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-browser-intake.review.sql"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/development-engine-v2/trusted-runtime
       - run: bash tools/development-engine-v2/mike-github-chromium-fixture.review.sh

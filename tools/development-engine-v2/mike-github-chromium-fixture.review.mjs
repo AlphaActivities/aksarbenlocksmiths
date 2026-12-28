@@ -29,7 +29,7 @@ try{
  // Hold one sandbox page open briefly for host-side renderer observation.
  await new Promise(r=>setTimeout(r,2500));
  await sandbox.close();
- const rows=[];let total=0;
+ const rows=[];let total=0,firstPng=null;
  for(const [phase,[digest,margin]] of Object.entries(pins)){
   stage='asset-'+phase;
   const css=await readFile(new URL('./'+phase+'.css',import.meta.url));
@@ -60,13 +60,17 @@ try{
     const pixels=await decodeMikePngPixels(bytes);
     need(pixels.decoded===true&&pixels.complete===true&&pixels.width===width&&pixels.height===1000);
     total+=bytes.length;need(total<=4200000);
+    if(phase==='before'&&width===390)firstPng=Buffer.from(bytes);
     rows.push({phase,width,pixelDigest:pixels.pixelDigest});
    }finally{await context.close()}
   }
  }
  stage='pair-check';
  need(rows.length===6&&[390,820,1440].every(w=>rows.find(x=>x.phase==='before'&&x.width===w).pixelDigest!==rows.find(x=>x.phase==='after'&&x.width===w).pixelDigest));
- // Nothing is persisted or uploaded; only synthetic non-sensitive counts.
+ // One actual synthetic PNG is serialized only to the host's bounded scratch file.
+ // The host never prints this record or uploads it to GitHub artifacts.
+ need(firstPng&&firstPng.length<=700000);
+ console.log('SYNTHETIC-FIRST-PNG '+firstPng.toString('base64'));
  console.log('PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes='+total);
 }catch(e){const msg=String(e?.message??'');// Synthetic fixture only: bounded, redacted stderr excerpts, never command lines,
  // environment values, URLs, raw inputs, screenshots or arbitrary stack traces.

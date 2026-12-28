@@ -73,7 +73,7 @@ grep -Eq '^CapEff:[[:space:]]+0+$' "/proc/$pid/status"
 # External host watchdog, not a browser process. Stop the whole container on deadline.
 ( sleep 40; timeout -k 2s 5s docker kill "$cid" >/dev/null 2>&1 || true ) & watchdog=$!
 before="$(awk '$1=="usage_usec"{print $2}' "$cg/cpu.stat")"
-( ulimit -f 128; timeout -k 2s 45s docker exec "$cid" /bin/sh -ec 'umask 077; mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"; if chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT outer-unexpected"; exit 1; fi; if unshare --user --map-root-user chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT nested-only"; else echo "CHROOT-PREFLIGHT nested-denied"; exit 1; fi; exec node /fixture/mike-github-chromium-fixture.review.mjs' > "$input/result.log" 2>&1 ) & capture=$!
+( ulimit -f 2048; timeout -k 2s 45s docker exec "$cid" /bin/sh -ec 'umask 077; mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"; if chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT outer-unexpected"; exit 1; fi; if unshare --user --map-root-user chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT nested-only"; else echo "CHROOT-PREFLIGHT nested-denied"; exit 1; fi; exec node /fixture/mike-github-chromium-fixture.review.mjs' > "$input/result.log" 2>&1 ) & capture=$!
 # Read the actual renderer identity and process security from the host while it runs.
 renderer=false
 for _ in $(seq 1 100); do
@@ -108,3 +108,6 @@ fi
 grep -E '^PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes=[0-9]+$' "$input/result.log"
 grep -Fx 'CHROOT-PREFLIGHT nested-only' "$input/result.log"
 echo "PASS: actual renderer nested PID/network namespaces observed; aggregate sampled CPU usec=$((after-before)); fixture image=$image"
+# Controller executes only after observed container closure. Not inside Chromium.
+test "${MIKE_BROWSER_INTAKE:-}" = yes
+node "$p/trusted-runtime/mike-github-browser-intake.review.mjs" "$input/result.log"
