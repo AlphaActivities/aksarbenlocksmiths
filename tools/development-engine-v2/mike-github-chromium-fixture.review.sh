@@ -32,11 +32,11 @@ image="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --forma
 # Only the allowlisted synthetic source directory is mounted, read-only.
 # No workspace, socket, tokens, inherited host environment or writable bind.
 cid="$(docker run -d --network none --ipc private --read-only --init --cap-drop ALL \
- --security-opt no-new-privileges --security-opt "seccomp=$input/seccomp.json" --user 1000:1000 \
+ --security-opt no-new-privileges --security-opt "seccomp=$input/seccomp.json" --user pwuser \
  --pids-limit 256 --memory 768m --memory-swap 768m --cpus 1 \
- --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=1777 --shm-size 128m \
+ --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --shm-size 128m \
  --mount "type=bind,source=$input,target=/fixture,readonly" \
- --log-driver none --env HOME=/tmp --env MIKE_DISPOSABLE_CHROMIUM=yes \
+ --log-driver none --env HOME=/tmp/pw-home --env XDG_CONFIG_HOME=/tmp/pw-home/config --env XDG_CACHE_HOME=/tmp/pw-home/cache --env XDG_RUNTIME_DIR=/tmp/pw-home/runtime --env MIKE_DISPOSABLE_CHROMIUM=yes \
  --entrypoint /bin/sleep "$image" 60)"
 pid="$(docker inspect --format '{{.State.Pid}}' "$cid")"
 [[ "$pid" =~ ^[1-9][0-9]*$ ]]
@@ -58,7 +58,7 @@ grep -Eq '^CapEff:[[:space:]]+0+$' "/proc/$pid/status"
 # External host watchdog, not a browser process. Stop the whole container on deadline.
 ( sleep 40; timeout -k 2s 5s docker kill "$cid" >/dev/null 2>&1 || true ) & watchdog=$!
 before="$(awk '$1=="usage_usec"{print $2}' "$cg/cpu.stat")"
-( ulimit -f 128; timeout -k 2s 45s docker exec "$cid" node /fixture/mike-github-chromium-fixture.review.mjs > "$input/result.log" 2>&1 ) & capture=$!
+( ulimit -f 128; timeout -k 2s 45s docker exec "$cid" /bin/sh -ec 'umask 077; mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"; if command -v unshare >/dev/null; then if unshare --user --map-root-user true 2>/dev/null; then echo "USERNS-PREFLIGHT available"; else echo "USERNS-PREFLIGHT denied"; fi; fi; exec node /fixture/mike-github-chromium-fixture.review.mjs' > "$input/result.log" 2>&1 ) & capture=$!
 # Read the actual renderer identity and process security from the host while it runs.
 renderer=false
 for _ in $(seq 1 100); do
@@ -83,6 +83,7 @@ if [[ -e "$cg/cgroup.events" ]]; then grep -q '^populated 0$' "$cg/cgroup.events
 echo 'PASS: independently observed browser container closure'
 if [[ "$status" != 0 || "$renderer" != true || "$after" -le "$before" ]]; then
  grep -E '^(FAIL: sandboxed synthetic browser capture denied stage=[a-z0-9-]+ code=[a-z-]+|SANDBOX-STATUS namespace=(true|false) seccomp=(true|false))$' "$input/result.log" || true
+ grep -E '^(USERNS-PREFLIGHT (available|denied)|BROWSER-DIAGNOSTIC [a-z0-9-]+: [A-Za-z0-9 ._:(),+?=-]{1,240})$' "$input/result.log" | head -n 8 || true
  echo 'HOLD: sandboxed browser fixture did not meet all checks'; exit 1
 fi
 grep -E '^PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes=[0-9]+$' "$input/result.log"

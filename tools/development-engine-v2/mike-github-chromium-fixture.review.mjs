@@ -1,6 +1,6 @@
 // Trusted synthetic CSS fixture only. Never reads a live CRM or credentials.
 import {chromium} from 'playwright';
-import {readFile} from 'node:fs/promises';
+import {readFile,access} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -10,7 +10,9 @@ const HTML=Buffer.from('<!doctype html><html><head><meta charset="utf-8"><meta n
 need(process.env.MIKE_DISPOSABLE_CHROMIUM==='yes'&&process.getuid()!==0);
 let browser,stage='launch';
 try{
- browser=await chromium.launch({channel:'chromium',headless:true,chromiumSandbox:true,timeout:12000,args:['--disable-background-networking','--disable-dev-shm-usage']});
+ // Verify browser executable before trying to launch the sandboxed child.
+ await access(chromium.executablePath());
+ browser=await chromium.launch({channel:'chromium',headless:true,chromiumSandbox:true,timeout:12000,ignoreDefaultArgs:['--disable-dev-shm-usage'],args:['--disable-background-networking']});
  // Read Chrome's own internal sandbox status; no external navigation.
  stage='sandbox-page';
  const sandbox=await browser.newPage();
@@ -62,5 +64,15 @@ try{
  need(rows.length===6&&[390,820,1440].every(w=>rows.find(x=>x.phase==='before'&&x.width===w).pixelDigest!==rows.find(x=>x.phase==='after'&&x.width===w).pixelDigest));
  // Nothing is persisted or uploaded; only synthetic non-sensitive counts.
  console.log('PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes='+total);
-}catch(e){const msg=String(e?.message??'');const code=/No usable sandbox|Failed to move to new namespace|Operation not permitted|permission denied/i.test(msg)?'sandbox-or-permission':/timeout/i.test(msg)?'timeout':'check-failed'; console.error('FAIL: sandboxed synthetic browser capture denied stage='+stage+' code='+code);process.exitCode=1}
+}catch(e){const msg=String(e?.message??'');// Synthetic fixture only: bounded, redacted stderr excerpts, never command lines,
+ // environment values, URLs, raw inputs, screenshots or arbitrary stack traces.
+ if(stage==='launch'){
+  const lines=msg.split('\n').filter(l=>/\b(?:FATAL|ERROR|error while loading shared libraries|spawn|EACCES|ENOENT|SIGTRAP|SIGABRT|SIGSEGV|crashpad|namespace|sandbox|permission denied|Operation not permitted)\b/i.test(l)&&!/<launching>|--[a-z]|https?:|file:|at async|at \//i.test(l));
+  for(const line of lines.slice(0,5)){
+   const clean=line.replace(/\/[A-Za-z0-9_.\/-]+/g,' PATH ').replace(/[^A-Za-z0-9 ._:(),+?=\-]/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+   if(clean)console.error('BROWSER-DIAGNOSTIC launch: '+clean);
+  }
+  if(e?.code==='ENOENT'||e?.code==='EACCES')console.error('BROWSER-DIAGNOSTIC launch: '+e.code);
+ }
+ const code=/No usable sandbox|Failed to move to new namespace|Operation not permitted|permission denied/i.test(msg)?'sandbox-or-permission':/timeout/i.test(msg)?'timeout':'check-failed'; console.error('FAIL: sandboxed synthetic browser capture denied stage='+stage+' code='+code);process.exitCode=1}
 finally{await browser?.close()}
