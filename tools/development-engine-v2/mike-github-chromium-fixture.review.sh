@@ -82,7 +82,7 @@ test ! -e "/proc/$pid"
 if [[ -e "$cg/cgroup.events" ]]; then grep -q '^populated 0$' "$cg/cgroup.events"; else test ! -d "$cg"; fi
 echo 'PASS: independently observed browser container closure'
 if [[ "$status" != 0 || "$renderer" != true || "$after" -le "$before" ]]; then
- grep -E '^FAIL: sandboxed synthetic browser capture denied$' "$input/result.log" || true
+ grep -E '^(FAIL: sandboxed synthetic browser capture denied stage=[a-z0-9-]+ code=[a-z-]+|SANDBOX-STATUS namespace=(true|false) seccomp=(true|false))$' "$input/result.log" || true
  echo 'HOLD: sandboxed browser fixture did not meet all checks'; exit 1
 fi
 grep -E '^PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes=[0-9]+$' "$input/result.log"
