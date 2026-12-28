@@ -26,13 +26,28 @@ git show d39a24009d420f00e1d9bc6b0715f4a326a32069:src/admin/admin.css > "$input/
 # Official Playwright v1.56.1 profile at exact source commit; never use unconfined.
 curl --fail --silent --show-error --location --proto '=https' --max-time 30 -o "$input/seccomp.json" https://raw.githubusercontent.com/microsoft/playwright/54c711571a37de525377e6f3d3608c3e029b1829/utils/docker/seccomp_profile.json
 printf '%s  %s\n' cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849 "$input/seccomp.json" | sha256sum -c -
+# Chromium 141 drops filesystem access using chroot inside its own user namespace.
+# The upstream profile conditions chroot on the container capability set, so
+# cap-drop ALL blocks that call even inside the nested namespace. Permit only
+# the syscall; kernel capability checks still apply. No host capabilities added.
+python3 - "$input/seccomp.json" "$input/seccomp-nested.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as src: profile = json.load(src)
+assert profile['defaultAction'] == 'SCMP_ACT_ERRNO'
+rules = [r for r in profile['syscalls'] if 'chroot' in r['names']]
+assert len(rules) == 1 and rules[0]['names'] == ['chroot']
+assert rules[0]['action'] == 'SCMP_ACT_ALLOW' and rules[0]['includes'] == {'caps': ['CAP_SYS_CHROOT']}
+assert not rules[0]['args'] and not rules[0]['excludes']
+profile['syscalls'].append({'names':['chroot'],'action':'SCMP_ACT_ALLOW','args':[]})
+with open(sys.argv[2], 'w') as dst: json.dump(profile, dst)
+PY
 docker pull mcr.microsoft.com/playwright:v1.56.1-noble >/dev/null
 image="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --format '{{.Id}}')"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
 # Only the allowlisted synthetic source directory is mounted, read-only.
 # No workspace, socket, tokens, inherited host environment or writable bind.
 cid="$(docker run -d --network none --ipc private --read-only --init --cap-drop ALL \
- --security-opt no-new-privileges --security-opt "seccomp=$input/seccomp.json" --user pwuser \
+ --security-opt no-new-privileges --security-opt "seccomp=$input/seccomp-nested.json" --user pwuser \
  --pids-limit 256 --memory 768m --memory-swap 768m --cpus 1 \
  --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --shm-size 128m \
  --mount "type=bind,source=$input,target=/fixture,readonly" \
@@ -58,7 +73,7 @@ grep -Eq '^CapEff:[[:space:]]+0+$' "/proc/$pid/status"
 # External host watchdog, not a browser process. Stop the whole container on deadline.
 ( sleep 40; timeout -k 2s 5s docker kill "$cid" >/dev/null 2>&1 || true ) & watchdog=$!
 before="$(awk '$1=="usage_usec"{print $2}' "$cg/cpu.stat")"
-( ulimit -f 128; timeout -k 2s 45s docker exec "$cid" /bin/sh -ec 'umask 077; mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"; if command -v unshare >/dev/null; then if unshare --user --map-root-user true 2>/dev/null; then echo "USERNS-PREFLIGHT available"; else echo "USERNS-PREFLIGHT denied"; fi; fi; exec node /fixture/mike-github-chromium-fixture.review.mjs' > "$input/result.log" 2>&1 ) & capture=$!
+( ulimit -f 128; timeout -k 2s 45s docker exec "$cid" /bin/sh -ec 'umask 077; mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"; if chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT outer-unexpected"; exit 1; fi; if unshare --user --map-root-user chroot / /bin/true 2>/dev/null; then echo "CHROOT-PREFLIGHT nested-only"; else echo "CHROOT-PREFLIGHT nested-denied"; exit 1; fi; exec node /fixture/mike-github-chromium-fixture.review.mjs' > "$input/result.log" 2>&1 ) & capture=$!
 # Read the actual renderer identity and process security from the host while it runs.
 renderer=false
 for _ in $(seq 1 100); do
@@ -83,8 +98,9 @@ if [[ -e "$cg/cgroup.events" ]]; then grep -q '^populated 0$' "$cg/cgroup.events
 echo 'PASS: independently observed browser container closure'
 if [[ "$status" != 0 || "$renderer" != true || "$after" -le "$before" ]]; then
  grep -E '^(FAIL: sandboxed synthetic browser capture denied stage=[a-z0-9-]+ code=[a-z-]+|SANDBOX-STATUS namespace=(true|false) seccomp=(true|false))$' "$input/result.log" || true
- grep -E '^(USERNS-PREFLIGHT (available|denied)|BROWSER-DIAGNOSTIC [a-z0-9-]+: [A-Za-z0-9 ._:(),+?=-]{1,240})$' "$input/result.log" | head -n 8 || true
+ grep -E '^(CHROOT-PREFLIGHT (outer-unexpected|nested-only|nested-denied)|BROWSER-DIAGNOSTIC [a-z0-9-]+: [A-Za-z0-9 ._:(),+?=-]{1,240})$' "$input/result.log" | head -n 8 || true
  echo 'HOLD: sandboxed browser fixture did not meet all checks'; exit 1
 fi
 grep -E '^PASS: six synthetic PNG captures; 18 computed CSS groups; three distinct pixel pairs; Chrome namespace and Seccomp-BPF sandbox; bytes=[0-9]+$' "$input/result.log"
+grep -Fx 'CHROOT-PREFLIGHT nested-only' "$input/result.log"
 echo "PASS: actual renderer observed; aggregate sampled CPU usec=$((after-before)); fixture image=$image"
