@@ -19,7 +19,10 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
  const claimArgs=r=>[r.scope,r.grantDigest,r.manifestDigest,r.releaseDigest,r.slot,r.operation,r.argsDigest,r.catalogDigest,r.nonce,r.challengeDigest,r.proofDigest];
  const finishArgs=r=>[r.scope,r.grantDigest,r.manifestDigest,r.releaseDigest,r.slot,r.nonce,r.challengeDigest,r.proofDigest,r.resultDigest,r.receiptDigest];
  const observer=conn('mike_rpc_fixture_observer','fixture-observation-only');
- let archived,loseAck=false;
+ const saveSql=finishSql.replace('finish_rpc','finish_archived').replace('$10::text)','$10::text,$11::text)');
+ const readSql=observationSql.replace('observe_attempt','read_archived');
+ const canonical=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+ let archived,loseAck=false,rollbackProved=false;
  let raceCount=0,actualRpc=0;
  const store={
   async claim(r){
@@ -30,7 +33,12 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
    return out.filter(Boolean).length===1;
   },
   async finish(r){
-   const ok=(await finisher.unsafe(finishSql,finishArgs(r)))[0].ok;
+   const body=canonical(archived);
+   await assert.rejects(finisher.unsafe(finishSql,finishArgs(r)),{code:'42501'});
+   await assert.rejects(finisher.unsafe(saveSql,[...finishArgs(r),body+' ']),{code:'23514'});
+   assert.equal((await admin.unsafe('SELECT state FROM '+S+'.run_scope'))[0].state,'held');
+   rollbackProved=true;
+   const ok=(await finisher.unsafe(saveSql,[...finishArgs(r),body]))[0].ok;
    if(loseAck && ok)throw Error('fixture dropped acknowledgement after committed finish');
    return ok;
   }
@@ -66,8 +74,13 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
   assert.equal((await w.run(1,inputs.lookup)).status,'held');
   loseAck=false;
   const {resultDigest,...ticket}=archived.payload;
-  assert.equal((await audit(ticket,archived)).status,'historical-receipt-matched');
-  assert.equal((await audit({...ticket,nonce:hex(0)},archived)).status,'unresolved');
+  assert.equal(rollbackProved,true);
+  archived=undefined;
+  const fetchReceipt=async t=>JSON.parse((await readOnlyTransaction(readSql,[t.grantDigest,t.manifestDigest,t.releaseDigest,t.slot,t.nonce,t.challengeDigest,t.proofDigest]))[0].observation);
+  assert.equal(await fetchReceipt({...ticket,nonce:hex(0)}),null);
+  for(const db of [issuerA,issuerB,observer,finisher])await assert.rejects(db.unsafe('SELECT * FROM '+S+'.receipt_archive'),{code:'42501'});
+  assert.equal((await audit(ticket,await fetchReceipt(ticket))).status,'historical-receipt-matched');
+  assert.equal((await audit({...ticket,nonce:hex(0)},await fetchReceipt(ticket))).status,'unresolved');
   await assert.rejects(issuerA.unsafe(observationSql,Object.values(ticket).slice(1)),{code:'42501'});
   await assert.rejects(finisher.unsafe(observationSql,Object.values(ticket).slice(1)),{code:'42501'});
   assert.equal((await w.run(1,inputs.lookup)).status,'held');
@@ -85,7 +98,7 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
   const unresolved={...f.base,slot:2,nonce:c.nonce,challengeDigest:c.challenge_digest,proofDigest:c.proof_digest};
   assert.equal((await prior(unresolved,null)).status,'claim-held');
   assert.equal((await prior({...unresolved,nonce:hex(0)},null)).status,'unresolved');
-  assert.equal((await prior(ticket,archived)).status,'historical-receipt-matched');
+  assert.equal((await prior(ticket,await fetchReceipt(ticket))).status,'historical-receipt-matched');
   assert.equal(actualRpc,2);
   await assert.rejects(observer.unsafe(finishSql,finishArgs(r)),{code:'42501'});
   await assert.rejects(observer.unsafe(claimSql,claimArgs({...f.base,slot:2,...plan.steps[1],nonce:hex(5),challengeDigest:hex(6),proofDigest:hex(7)})),{code:'42501'});
@@ -94,7 +107,11 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
   await assert.rejects(issuerA.unsafe(finishSql,finishArgs(r)));
   await assert.rejects(finisher.unsafe(claimSql,claimArgs({...f.base,slot:2,...plan.steps[1],nonce:hex(5),challengeDigest:hex(6),proofDigest:hex(7)})));
   // A separately authenticated finisher still cannot clear a mismatched proof.
-  assert.equal((await finisher.unsafe(finishSql,finishArgs({...r,proofDigest:hex(0)})))[0].ok,false);
+  const {receiptDigest,...bad}=r;
+  bad.proofDigest=hex(0);
+  assert.equal((await finisher.unsafe(saveSql,[...finishArgs({...bad,receiptDigest}),canonical({payload:bad})]))[0].ok,false);
+  assert.equal((await admin.unsafe('SELECT count(*)::int AS n FROM '+S+'.receipt_archive'))[0].n,1);
+  console.log('PASS: archive failure rolled back finish, memory copy discarded, restricted archive recovered signed receipt after authority restart.');
   const s=(await admin.unsafe('SELECT state,next_slot FROM '+S+'.run_scope'))[0];
   assert.equal(s.state,'held');assert.equal(s.next_slot,2);
   assert.equal(Number((await admin.unsafe('SELECT count(*) AS n FROM engine_v2_mike_capacity.reservation'))[0].n),0);
