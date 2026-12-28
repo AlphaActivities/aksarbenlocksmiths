@@ -1,4 +1,5 @@
 // Disposable localhost PostgreSQL17 only; must follow the existing five-role fixture.
+import {makeReconciler,observationSql} from '../mike-reconcile.review.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import postgres from 'postgres';
@@ -17,6 +18,8 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
  const finishSql='SELECT '+S+'.finish_rpc($1::text,$2::text,$3::text,$4::text,$5::integer,$6::text,$7::text,$8::text,$9::text,$10::text) AS ok';
  const claimArgs=r=>[r.scope,r.grantDigest,r.manifestDigest,r.releaseDigest,r.slot,r.operation,r.argsDigest,r.catalogDigest,r.nonce,r.challengeDigest,r.proofDigest];
  const finishArgs=r=>[r.scope,r.grantDigest,r.manifestDigest,r.releaseDigest,r.slot,r.nonce,r.challengeDigest,r.proofDigest,r.resultDigest,r.receiptDigest];
+ const observer=conn('mike_rpc_fixture_observer','fixture-observation-only');
+ let archived,loseAck=false;
  let raceCount=0,actualRpc=0;
  const store={
   async claim(r){
@@ -26,7 +29,11 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
    if(out.some(Boolean)){assert.equal(out.filter(Boolean).length,1);raceCount++}
    return out.filter(Boolean).length===1;
   },
-  async finish(r){return (await finisher.unsafe(finishSql,finishArgs(r)))[0].ok}
+  async finish(r){
+   const ok=(await finisher.unsafe(finishSql,finishArgs(r)))[0].ok;
+   if(loseAck && ok)throw Error('fixture dropped acknowledgement after committed finish');
+   return ok;
+  }
  };
  const transports=Object.fromEntries(ports.map((p,i)=>[p.binding,async fn=>clients[i].begin(async tx=>fn(async(sql,params)=>{
   if(sql.includes(' AS result'))actualRpc++;
@@ -47,10 +54,23 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
    await tx.unsafe('INSERT INTO '+S+'.run_scope(scope,grant_digest,manifest_digest,release_digest,total_slots) VALUES($1,$2,$3,$4,$5)',[plan.scope,plan.grantDigest,manifest,plan.releaseDigest,plan.steps.length]);
    for(const [i,s] of plan.steps.entries())await tx.unsafe('INSERT INTO '+S+'.slot_plan(scope,slot,operation,args_digest,catalog_digest,result_digest) VALUES($1,$2,$3,$4,$5,$6)',[plan.scope,i+1,s.operation,s.argsDigest,s.catalogDigest,s.resultDigest]);
   });
-  const f=await fixtureAuthority(plan,store,transports),w=await f.wrapper();
+  const f=await fixtureAuthority(plan,store,transports),w=await f.wrapper({observeCommit:async record=>{archived=await f.observeCommit(record);return archived}});
+  const readOnlyTransaction=(sql,args)=>observer.begin('read only',async tx=>Array.from(await tx.unsafe(sql,args),r=>({...r})));
+  const audit=await makeReconciler({...f.cfg,readOnlyTransaction});
+  await assert.rejects(observer.unsafe('SELECT * FROM '+S+'.attempt'),{code:'42501'});
+  await assert.rejects(observer.unsafe('SET ROLE mike_rpc_fixture_finisher'),{code:'42501'});
+  await assert.rejects(observer.unsafe('SET ROLE mike_rpc_fixture_issuer'),{code:'42501'});
   assert.equal((await w.run(2,inputs.reserve)).status,'held'); // not next
   assert.equal(actualRpc,0);
-  assert.equal((await w.run(1,inputs.lookup)).status,'fixture-confirmed'); // real read
+  loseAck=true;
+  assert.equal((await w.run(1,inputs.lookup)).status,'held');
+  loseAck=false;
+  const {resultDigest,...ticket}=archived.payload;
+  assert.equal((await audit(ticket,archived)).status,'historical-receipt-matched');
+  assert.equal((await audit({...ticket,nonce:hex(0)},archived)).status,'unresolved');
+  await assert.rejects(issuerA.unsafe(observationSql,Object.values(ticket).slice(1)),{code:'42501'});
+  await assert.rejects(finisher.unsafe(observationSql,Object.values(ticket).slice(1)),{code:'42501'});
+  assert.equal((await w.run(1,inputs.lookup)).status,'held');
   assert.equal(actualRpc,1);assert.equal(raceCount,1);
   assert.equal((await admin.unsafe('SELECT state,next_slot FROM '+S+'.run_scope'))[0].state,'ready');
   assert.equal((await admin.unsafe('SELECT state,next_slot FROM '+S+'.run_scope'))[0].next_slot,2);
@@ -61,6 +81,15 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
   const a=await admin.unsafe('SELECT slot,nonce,challenge_digest,proof_digest,receipt_digest FROM '+S+'.attempt ORDER BY slot');
   assert.equal(a.length,2);assert.ok(a[0].receipt_digest);assert.equal(a[1].receipt_digest,null);
   const c=a[1],r={...f.base,slot:2,nonce:c.nonce,challengeDigest:c.challenge_digest,proofDigest:c.proof_digest,resultDigest:plan.steps[1].resultDigest,receiptDigest:hex(3)};
+  const prior=await makeReconciler({...f.cfg,readOnlyTransaction});
+  const unresolved={...f.base,slot:2,nonce:c.nonce,challengeDigest:c.challenge_digest,proofDigest:c.proof_digest};
+  assert.equal((await prior(unresolved,null)).status,'claim-held');
+  assert.equal((await prior({...unresolved,nonce:hex(0)},null)).status,'unresolved');
+  assert.equal((await prior(ticket,archived)).status,'historical-receipt-matched');
+  assert.equal(actualRpc,2);
+  await assert.rejects(observer.unsafe(finishSql,finishArgs(r)),{code:'42501'});
+  await assert.rejects(observer.unsafe(claimSql,claimArgs({...f.base,slot:2,...plan.steps[1],nonce:hex(5),challengeDigest:hex(6),proofDigest:hex(7)})),{code:'42501'});
+  console.log('PASS: dropped finish acknowledgement reconciled via isolated read-only observer, replay blocked, second hold preserved, no extra RPC.');
   // Wrong SQL identities cannot access each other's functions, let alone the table.
   await assert.rejects(issuerA.unsafe(finishSql,finishArgs(r)));
   await assert.rejects(finisher.unsafe(claimSql,claimArgs({...f.base,slot:2,...plan.steps[1],nonce:hex(5),challengeDigest:hex(6),proofDigest:hex(7)})));
@@ -71,5 +100,5 @@ test('real authenticated PostgreSQL replay arbitration, same-transaction RPC and
   assert.equal(Number((await admin.unsafe('SELECT count(*) AS n FROM engine_v2_mike_capacity.reservation'))[0].n),0);
   assert.equal(Number((await admin.unsafe('SELECT count(*) AS n FROM engine_v2_mike_capacity.batch'))[0].n),0);
   console.log('PASS: two authenticated issuer connections raced twice; exact lookup confirmed; denied reserve retained durable hold across reconstructed authority; no capacity mutations; role separation verified.');
- }finally{await Promise.all([admin,issuerA,issuerB,finisher,...clients].map(c=>c.end({timeout:3})))}
+ }finally{await Promise.all([observer,admin,issuerA,issuerB,finisher,...clients].map(c=>c.end({timeout:3})))}
 });
