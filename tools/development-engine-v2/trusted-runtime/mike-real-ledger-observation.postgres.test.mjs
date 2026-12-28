@@ -4,14 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import postgres from 'postgres';
+import {makeActualLedgerAudit,makeActualLedgerObserver} from '../mike-real-ledger-observation.review.mjs';
 import {ports} from '../mike-runtime-identity.review.mjs';
 const h=c=>c.repeat(64);
 const P='engine_v2_mike_pilot_review', C='engine_v2_mike_capacity';
 const obsLogin='mike_real_ledger_observer_fixture';
 const D='SELECT '+P+'.debit_once($1::text,$2::text,$3::int,$4::text) AS ok';
-const R='SELECT '+C+'.reserve($1::text,$2::jsonb) AS ok';
-const OD='SELECT '+P+'.observe_fixture_debit($1::text,$2::text,$3::int,$4::text,$5::bigint[]) AS evidence';
-const OR='SELECT '+C+'.observe_fixture_reservation($1::text,$2::jsonb,$3::text,$4::text) AS evidence';
+const R='SELECT '+C+'.reserve($1::text,$2::text::jsonb) AS ok';
+const OD='SELECT '+P+'.observe_fixture_debit($1::text,$2::text,$3::int,$4::text,$5::text::bigint[]) AS evidence';
+const OR='SELECT '+C+'.observe_fixture_reservation($1::text,$2::text::jsonb,$3::text,$4::text) AS evidence';
 const debit=[h('a'),h('b'),1,h('c')], budget=[1,2,3,4,1000,6,7];
 const estimate={databaseBytes:1,storageBytes:1,requests:1,workflowSteps:1,browserMs:1};
 const reserve=['mike-'+h('a'),JSON.stringify(estimate)], batch=h('b'),pin=h('c');
@@ -35,7 +36,7 @@ test('real ledger commit survives missing response; exact observer can never adv
   assert.equal(await actor(reserveActor,ports[1].effective,R,reserve),false);
   assert.equal(await read(OD,dargs),null);assert.equal(await read(OR,rargs),null);
   // Fixture preparation only, no live grants or quota proof.
-  await admin.unsafe("INSERT INTO "+P+".operation VALUES (1,'fixture_debit',$1,$2::bigint[]),(2,'fixture_next',$3,$2::bigint[])",[debit[3],'{'+budget.join(',')+'}',h('d')]);
+  await admin.unsafe("INSERT INTO "+P+".operation VALUES (1,'fixture_debit',$1,$2::text::bigint[]),(2,'fixture_next',$3,$2::text::bigint[])",[debit[3],'{'+budget.join(',')+'}',h('d')]);
   await admin.unsafe("UPDATE "+P+".pilot SET enabled=true,grant_digest=$1,manifest_digest=$2,scope_digest=$3,risk_digest=$4,enforcement_digest=$5,expires_at=clock_timestamp()+interval '5 minutes',budget=ARRAY[10,10,10,10,2000,20,20]::bigint[]",[debit[0],debit[1],h('1'),h('2'),h('3')]);
   await admin.begin(async tx=>{
    await tx.unsafe("INSERT INTO "+C+".batch VALUES($1,$2,clock_timestamp(),clock_timestamp()+interval '55 seconds',date_trunc('day',clock_timestamp(),'UTC'),'{\"databaseBytes\":0,\"storageBytes\":0,\"requests\":0,\"workflowSteps\":0,\"browserMs\":0}'::jsonb)",[batch,pin]);
@@ -44,7 +45,7 @@ test('real ledger commit survives missing response; exact observer can never adv
   // Both actual RPCs perform a write, but a rollback must remove it and a
   // separate observer must not see the uncommitted data.
   for(const [db,role,q,args,oq,oa] of [[debitActor,ports[3].effective,D,debit,OD,dargs],[reserveActor,ports[1].effective,R,reserve,OR,rargs]]){
-   await assert.rejects(db.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE '+role);assert.equal((await tx.unsafe(q,args))[0].ok,true);assert.equal(await read(oq,oa),null);throw Error('fixture rollback')}),/fixture rollback/);
+   await assert.rejects(db.begin(async tx=>{await tx.unsafe('SET LOCAL ROLE '+role);assert.equal((await tx.unsafe(q,args))[0].ok,true,role);assert.equal(await read(oq,oa),null);throw Error('fixture rollback')}),/fixture rollback/);
    assert.deepEqual(await count(),[0,0]);assert.equal(await read(oq,oa),null);
   }
   // Each effect commits before the simulated caller loses its result.
@@ -56,6 +57,16 @@ test('real ledger commit survives missing response; exact observer can never adv
   // Independent source, not a reconstructed caller claim or success flag.
   assert.deepEqual(await read(OD,dargs),{grantDigest:debit[0],manifestDigest:debit[1],operationDigest:debit[3],slot:1,budget,requestId:'mike-pilot-'+debit[0]+'-1',outcome:null,terminalDigest:null});
   assert.deepEqual(await read(OR,rargs),{requestId:reserve[0],estimate,batchId:batch,pin,state:'held',terminalDigest:null});
+  const key=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+  const cfg={mode:'disposable-fixture-only',publicKeyHex:Buffer.from(await crypto.subtle.exportKey('raw',key.publicKey)).toString('hex')};
+  const collect=await makeActualLedgerObserver({...cfg,readOnlyTransaction:(q,a)=>observer.begin('read only',async tx=>Array.from(await tx.unsafe(q,a),r=>({...r}))),sign:async b=>Buffer.from(await crypto.subtle.sign('Ed25519',key.privateKey,b)).toString('hex')});
+  const audit=await makeActualLedgerAudit(cfg),context={scope:'mike:8019:disposable',releaseDigest:h('1'),proofDigest:h('2')};
+  for(const t of [{...context,kind:'debit',grantDigest:debit[0],manifestDigest:debit[1],slot:1,operationDigest:debit[3],budget},{...context,kind:'reservation',requestId:reserve[0],estimate,batchId:batch,pin}]){
+   const e=await collect(t);assert.ok(e);const v=await audit(t,e);
+   assert.equal(v.status,t.kind==='debit'?'persistent-debit-observed':'persistent-reservation-observed');
+   assert.equal(v.hold,true);assert.equal(v.advanceAuthorized,false);assert.equal(v.terminalProof,false);
+   assert.equal((await audit({...t,proofDigest:h('0')},e)).status,'unresolved');
+  }
   assert.equal(await read(OD,[h('0'),...dargs.slice(1)]),null);
   assert.equal(await read(OD,[...debit,'{1,2,3,4,999,6,7}']),null);
   assert.equal(await read(OR,[reserve[0],reserve[1],batch,h('0')]),null);
