@@ -245,3 +245,8 @@ jobs:
           grep 'disposable provider commit fixture required' /tmp/provider-guard.log
           PGOPTIONS='-c mike.provider_commit_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$provider"
           node --test tools/development-engine-v2/trusted-runtime/mike-provider-commit.postgres.test.mjs
+          real=tools/development-engine-v2/command-center/mike-real-ledger-observation.review.sql
+          if PGOPTIONS='' psql -v ON_ERROR_STOP=1 -f "$real" >/tmp/real-ledger-guard.log 2>&1; then exit 1; fi
+          grep 'disposable real ledger observation required' /tmp/real-ledger-guard.log
+          PGOPTIONS='-c mike.real_ledger_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$real"
+          node --test tools/development-engine-v2/trusted-runtime/mike-real-ledger-observation.postgres.test.mjs
