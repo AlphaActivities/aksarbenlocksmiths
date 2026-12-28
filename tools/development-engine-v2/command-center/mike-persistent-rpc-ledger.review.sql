@@ -16,7 +16,8 @@ CREATE ROLE mike_rpc_fixture_finisher LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NO
 CREATE SCHEMA engine_v2_mike_rpc_replay_fixture AUTHORIZATION mike_rpc_fixture_owner;
 REVOKE ALL ON SCHEMA engine_v2_mike_rpc_replay_fixture FROM PUBLIC;
 SET LOCAL ROLE mike_rpc_fixture_owner;
-SET LOCAL search_path=pg_catalog,engine_v2_mike_rpc_replay_fixture;
+-- Unqualified fixture DDL must create in the private schema, not pg_catalog.
+SET LOCAL search_path=engine_v2_mike_rpc_replay_fixture,pg_catalog;
 
 CREATE TABLE run_scope(
  scope text PRIMARY KEY CHECK (scope='mike:8019'),
@@ -63,7 +64,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA engine_v2_mike_rpc_replay_fixture FROM PUBLIC
 -- The row lock serializes all claims for the same assignment, across any number
 -- of processes. A reissued grant cannot replace this scope through this API.
 CREATE FUNCTION claim_rpc(sc text,g text,m text,r text,s integer,o text,a text,c text,n text,ch text,p text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,engine_v2_mike_rpc_replay_fixture AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,engine_v2_mike_rpc_replay_fixture,pg_temp AS $$
 DECLARE v run_scope%ROWTYPE;
 BEGIN
  IF session_user <> 'mike_rpc_fixture_issuer' THEN RETURN false; END IF;
@@ -83,7 +84,7 @@ END $$;
 -- Only a separately authenticated finisher can complete the exact held record.
 -- It must verify the independent signed receipt in the application boundary.
 CREATE FUNCTION finish_rpc(sc text,g text,m text,r text,s integer,n text,ch text,p text,res text,receipt text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,engine_v2_mike_rpc_replay_fixture AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,engine_v2_mike_rpc_replay_fixture,pg_temp AS $$
 DECLARE v run_scope%ROWTYPE;
 BEGIN
  IF session_user <> 'mike_rpc_fixture_finisher' THEN RETURN false; END IF;
