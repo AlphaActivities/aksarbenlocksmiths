@@ -18,6 +18,8 @@ on:
       - 'tools/development-engine-v2/mike-github-service-assets.review.mjs'
       - 'tools/development-engine-v2/mike-github-provider-contract.review.test.mjs'
       - 'tools/development-engine-v2/command-center/mike-github-provider-storage-policy*.sql'
+      - 'tools/development-engine-v2/mike-github-route-*.review*.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-route-reservation.review.sql'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -73,6 +75,20 @@ jobs:
           grep 'provider policy prerequisites not established' /tmp/provider-policy-guard.log
           PGOPTIONS='-c mike.github_provider_policy_review=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.sql"
           psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.verify.sql"
+      - name: Verify route-specific plan and durable reservation
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2
+          node --test "$p/mike-github-route-plan.review.test.mjs"
+          if psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql" > /tmp/route-guard.log 2>&1; then exit 1; fi
+          grep 'route fixture prerequisites not established' /tmp/route-guard.log
+          PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"
+          node "$p/mike-github-route-reservation.review.test.mjs"
   synthetic-aggregate-containment:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04

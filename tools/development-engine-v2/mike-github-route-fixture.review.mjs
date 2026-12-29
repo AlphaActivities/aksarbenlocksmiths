@@ -1,0 +1,10 @@
+import {createHash} from 'node:crypto';
+import {makeGithubRoutePlanReview,ceilings} from './mike-github-route-plan.review.mjs';
+export const h=x=>x.repeat(64),sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+export const asset=(path,length)=>({path,sha256:h('a'),length});
+const beforeAssets=[asset('/admin/index.html',1000),asset('/assets/a.css',10000)];
+const afterAssets=[asset('/admin/index.html',1000),asset('/assets/b.css',10000)];
+export const before={commit:'5881856e33b53e849c36d0ba1b9c598ed49f4388',version:'11111111-1111-4111-8111-111111111111',releaseDigest:h('b'),manifestDigest:sha(beforeAssets),assets:beforeAssets};
+export const after={commit:'d39a24009d420f00e1d9bc6b0715f4a326a32069',version:'22222222-2222-4222-8222-222222222222',releaseDigest:h('c'),manifestDigest:sha(afterAssets),assets:afterAssets};
+export const args={mode:'disposable-route-review-only',grantDigest:h('d'),nonce:h('e'),before,after,limits:ceilings,pngMaxBytes:200000};
+export const plan=()=>makeGithubRoutePlanReview(args);
