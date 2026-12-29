@@ -9,6 +9,8 @@ END $$;
 CREATE ROLE mike_route_owner_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE mike_route_claim_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE mike_route_observe_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE mike_route_claim_login_fixture LOGIN INHERIT NOBYPASSRLS PASSWORD 'fixture' IN ROLE mike_route_claim_fixture;
+CREATE ROLE mike_route_observe_login_fixture LOGIN INHERIT NOBYPASSRLS PASSWORD 'fixture' IN ROLE mike_route_observe_fixture;
 CREATE SCHEMA engine_v2_mike_github_route_fixture AUTHORIZATION mike_route_owner_fixture;
 SET LOCAL ROLE mike_route_owner_fixture;
 CREATE TABLE engine_v2_mike_github_route_fixture.reservation(
@@ -71,9 +73,13 @@ BEGIN
  RETURN FOUND;
  EXCEPTION WHEN unique_violation THEN RETURN false;
 END $$;
+CREATE FUNCTION engine_v2_mike_github_route_fixture.settled(p text,g text,s int,d text,proof text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+ SELECT EXISTS(SELECT 1 FROM engine_v2_mike_github_route_fixture.reservation r CROSS JOIN engine_v2_mike_github_route_fixture.operation o WHERE r.plan_digest=p AND r.grant_digest=g AND NOT r.revoked AND r.expires_at>statement_timestamp() AND o.slot=s AND o.digest=d AND o.claimed_at IS NOT NULL AND o.terminal_at IS NOT NULL AND o.terminal_digest=proof)
+$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA engine_v2_mike_github_route_fixture FROM PUBLIC;
 GRANT USAGE ON SCHEMA engine_v2_mike_github_route_fixture TO mike_route_claim_fixture,mike_route_observe_fixture;
 GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.claim(text,text,int,text) TO mike_route_claim_fixture;
-GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.observe(text,text,int,text),engine_v2_mike_github_route_fixture.settle(text,text,int,text,text) TO mike_route_observe_fixture;
+GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.observe(text,text,int,text),engine_v2_mike_github_route_fixture.settle(text,text,int,text,text),engine_v2_mike_github_route_fixture.settled(text,text,int,text,text) TO mike_route_observe_fixture;
 RESET ROLE;
 COMMIT;
