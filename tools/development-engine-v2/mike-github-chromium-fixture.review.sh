@@ -41,12 +41,14 @@ assert not rules[0]['args'] and not rules[0]['excludes']
 profile['syscalls'].append({'names':['chroot'],'action':'SCMP_ACT_ALLOW','args':[]})
 with open(sys.argv[2], 'w') as dst: json.dump(profile, dst)
 PY
-docker pull mcr.microsoft.com/playwright:v1.56.1-noble >/dev/null
-image="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --format '{{.Id}}')"
+pinned_registry_ref='mcr.microsoft.com/playwright@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a'
+docker pull "$pinned_registry_ref" >/dev/null
+image="$(docker image inspect "$pinned_registry_ref" --format '{{.Id}}')"
 # Observe the actual immutable registry reference for subsequent protected
 # review; this is not an approved live registry pin.
-registry_ref="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -E '^mcr\.microsoft\.com/playwright@sha256:[a-f0-9]{64}$')"
+registry_ref="$(docker image inspect "$pinned_registry_ref" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -E '^mcr\.microsoft\.com/playwright@sha256:[a-f0-9]{64}$')"
 [[ "$registry_ref" =~ ^mcr\.microsoft\.com/playwright@sha256:[a-f0-9]{64}$ ]]
+test "$registry_ref" = "$pinned_registry_ref"
 test "$(docker image inspect "$registry_ref" --format '{{.Id}}')" = "$image"
 echo "Observed fixture registry reference: $registry_ref"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -117,3 +119,4 @@ echo "PASS: actual renderer nested PID/network namespaces observed; aggregate sa
 # Controller executes only after observed container closure. Not inside Chromium.
 test "${MIKE_BROWSER_INTAKE:-}" = yes
 node "$p/trusted-runtime/mike-github-browser-intake.review.mjs" "$input/result.log"
+

@@ -17,6 +17,7 @@ on:
       - 'tools/development-engine-v2/mike-github-supabase-provider.review.mjs'
       - 'tools/development-engine-v2/mike-github-service-assets.review.mjs'
       - 'tools/development-engine-v2/mike-github-provider-contract.review.test.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-provider-storage-policy*.sql'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -58,6 +59,20 @@ jobs:
           git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
           printf '%s  %s\n' 2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc "$svc" | sha256sum -c -
           MIKE_SERVICE_FIXTURE_SOURCE="$svc" node --test tools/development-engine-v2/mike-github-provider-contract.review.test.mjs
+      - name: Verify dormant provider storage policy against isolated future plan shape
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2/command-center
+          psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.test.sql"
+          if psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.sql" > /tmp/provider-policy-guard.log 2>&1; then exit 1; fi
+          grep 'provider policy prerequisites not established' /tmp/provider-policy-guard.log
+          PGOPTIONS='-c mike.github_provider_policy_review=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.verify.sql"
   synthetic-aggregate-containment:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04
@@ -110,3 +125,4 @@ jobs:
           PGOPTIONS='-c mike.github_browser_intake_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-browser-intake.review.sql"
           npm ci --ignore-scripts --no-audit --no-fund --prefix tools/development-engine-v2/trusted-runtime
       - run: bash tools/development-engine-v2/mike-github-chromium-fixture.review.sh
+
