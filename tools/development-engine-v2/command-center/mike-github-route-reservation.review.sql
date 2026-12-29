@@ -9,6 +9,8 @@ END $$;
 CREATE ROLE mike_route_owner_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE mike_route_claim_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE mike_route_observe_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE mike_route_mediator_fixture NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE mike_route_mediator_login_fixture LOGIN INHERIT NOBYPASSRLS PASSWORD 'fixture' IN ROLE mike_route_mediator_fixture;
 CREATE ROLE mike_route_claim_login_fixture LOGIN INHERIT NOBYPASSRLS PASSWORD 'fixture' IN ROLE mike_route_claim_fixture;
 CREATE ROLE mike_route_observe_login_fixture LOGIN INHERIT NOBYPASSRLS PASSWORD 'fixture' IN ROLE mike_route_observe_fixture;
 CREATE SCHEMA engine_v2_mike_github_route_fixture AUTHORIZATION mike_route_owner_fixture;
@@ -19,7 +21,7 @@ CREATE TABLE engine_v2_mike_github_route_fixture.reservation(
 CREATE TABLE engine_v2_mike_github_route_fixture.operation(
  slot int PRIMARY KEY CHECK(slot BETWEEN 1 AND 64), digest text UNIQUE NOT NULL CHECK(digest ~ '^[a-f0-9]{64}$'),
  kind text NOT NULL, budget bigint[] NOT NULL,
- claimed_at timestamptz, terminal_digest text UNIQUE, terminal_at timestamptz,
+ claimed_at timestamptz, jti_digest text UNIQUE CHECK(jti_digest ~ '^[a-f0-9]{64}$'), binding_digest text CHECK(binding_digest ~ '^[a-f0-9]{64}$'), lease_digest text UNIQUE CHECK(lease_digest ~ '^[a-f0-9]{64}$'), observed_at timestamptz, consumed_at timestamptz, request_digest text CHECK(request_digest ~ '^[a-f0-9]{64}$'), terminal_digest text UNIQUE, terminal_at timestamptz,
  CHECK((terminal_at IS NULL AND terminal_digest IS NULL) OR (terminal_at IS NOT NULL AND terminal_digest ~ '^[a-f0-9]{64}$' AND claimed_at IS NOT NULL AND terminal_at>=claimed_at)));
 ALTER TABLE engine_v2_mike_github_route_fixture.reservation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE engine_v2_mike_github_route_fixture.reservation FORCE ROW LEVEL SECURITY;
@@ -57,7 +59,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
  PERFORM 1 FROM engine_v2_mike_github_route_fixture.reservation WHERE singleton AND plan_digest=p AND grant_digest=g AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE;
  IF NOT FOUND OR EXISTS(SELECT 1 FROM engine_v2_mike_github_route_fixture.operation WHERE slot<s AND terminal_at IS NULL) THEN RETURN false; END IF;
- UPDATE engine_v2_mike_github_route_fixture.operation SET claimed_at=clock_timestamp() WHERE slot=s AND digest=d AND claimed_at IS NULL;
+ UPDATE engine_v2_mike_github_route_fixture.operation SET claimed_at=clock_timestamp() WHERE slot=s AND digest=d AND claimed_at IS NULL AND kind NOT IN ('private-create','private-read');
  RETURN FOUND;
 END $$;
 CREATE FUNCTION engine_v2_mike_github_route_fixture.observe(p text,g text,s int,d text) RETURNS boolean
@@ -69,7 +71,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
  PERFORM 1 FROM engine_v2_mike_github_route_fixture.reservation WHERE singleton AND plan_digest=p AND grant_digest=g AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE;
  IF NOT FOUND OR COALESCE(proof,'') !~ '^[a-f0-9]{64}$' THEN RETURN false; END IF;
- UPDATE engine_v2_mike_github_route_fixture.operation SET terminal_digest=proof,terminal_at=clock_timestamp() WHERE slot=s AND digest=d AND claimed_at IS NOT NULL AND terminal_at IS NULL;
+ UPDATE engine_v2_mike_github_route_fixture.operation SET terminal_digest=proof,terminal_at=clock_timestamp() WHERE slot=s AND digest=d AND claimed_at IS NOT NULL AND terminal_at IS NULL AND (kind NOT IN ('private-create','private-read') OR consumed_at IS NOT NULL);
  RETURN FOUND;
  EXCEPTION WHEN unique_violation THEN RETURN false;
 END $$;
@@ -77,9 +79,39 @@ CREATE FUNCTION engine_v2_mike_github_route_fixture.settled(p text,g text,s int,
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
  SELECT EXISTS(SELECT 1 FROM engine_v2_mike_github_route_fixture.reservation r CROSS JOIN engine_v2_mike_github_route_fixture.operation o WHERE r.plan_digest=p AND r.grant_digest=g AND NOT r.revoked AND r.expires_at>statement_timestamp() AND o.slot=s AND o.digest=d AND o.claimed_at IS NOT NULL AND o.terminal_at IS NOT NULL AND o.terminal_digest=proof)
 $$;
+-- An atomic broker claim uses the already reserved slot, not another debit.
+CREATE FUNCTION engine_v2_mike_github_route_fixture.claim_broker(p text,g text,s int,d text,j text,b text,l text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ PERFORM 1 FROM engine_v2_mike_github_route_fixture.reservation WHERE singleton AND plan_digest=p AND grant_digest=g AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE;
+ IF NOT FOUND OR COALESCE(j,'') !~ '^[a-f0-9]{64}$' OR COALESCE(b,'') !~ '^[a-f0-9]{64}$' OR COALESCE(l,'') !~ '^[a-f0-9]{64}$' OR EXISTS(SELECT 1 FROM engine_v2_mike_github_route_fixture.operation WHERE slot<s AND terminal_at IS NULL) THEN RETURN false; END IF;
+ UPDATE engine_v2_mike_github_route_fixture.operation SET claimed_at=clock_timestamp(),jti_digest=j,binding_digest=b,lease_digest=l WHERE slot=s AND digest=d AND claimed_at IS NULL AND kind IN ('private-create','private-read');
+ RETURN FOUND;
+ EXCEPTION WHEN unique_violation THEN RETURN false;
+END $$;
+CREATE FUNCTION engine_v2_mike_github_route_fixture.observe_broker(p text,g text,s int,d text,j text,b text,l text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ PERFORM 1 FROM engine_v2_mike_github_route_fixture.reservation WHERE singleton AND plan_digest=p AND grant_digest=g AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ UPDATE engine_v2_mike_github_route_fixture.operation SET observed_at=clock_timestamp() WHERE slot=s AND digest=d AND jti_digest=j AND binding_digest=b AND lease_digest=l AND claimed_at IS NOT NULL AND terminal_at IS NULL AND consumed_at IS NULL AND observed_at IS NULL;
+ RETURN FOUND;
+END $$;
+CREATE FUNCTION engine_v2_mike_github_route_fixture.consume_broker(p text,g text,s int,d text,l text,b text,req text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ PERFORM 1 FROM engine_v2_mike_github_route_fixture.reservation WHERE singleton AND plan_digest=p AND grant_digest=g AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE;
+ IF NOT FOUND OR COALESCE(req,'') !~ '^[a-f0-9]{64}$' THEN RETURN false; END IF;
+ UPDATE engine_v2_mike_github_route_fixture.operation SET consumed_at=clock_timestamp(),request_digest=req WHERE slot=s AND digest=d AND lease_digest=l AND binding_digest=b AND claimed_at IS NOT NULL AND terminal_at IS NULL AND consumed_at IS NULL AND observed_at IS NOT NULL AND kind IN ('private-create','private-read');
+ RETURN FOUND;
+END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA engine_v2_mike_github_route_fixture FROM PUBLIC;
-GRANT USAGE ON SCHEMA engine_v2_mike_github_route_fixture TO mike_route_claim_fixture,mike_route_observe_fixture;
+GRANT USAGE ON SCHEMA engine_v2_mike_github_route_fixture TO mike_route_claim_fixture,mike_route_observe_fixture,mike_route_mediator_fixture;
 GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.claim(text,text,int,text) TO mike_route_claim_fixture;
 GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.observe(text,text,int,text),engine_v2_mike_github_route_fixture.settle(text,text,int,text,text),engine_v2_mike_github_route_fixture.settled(text,text,int,text,text) TO mike_route_observe_fixture;
+GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.claim_broker(text,text,int,text,text,text,text) TO mike_route_claim_fixture;
+GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.observe_broker(text,text,int,text,text,text,text) TO mike_route_observe_fixture;
+GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route_fixture.consume_broker(text,text,int,text,text,text,text) TO mike_route_mediator_fixture;
 RESET ROLE;
 COMMIT;
+

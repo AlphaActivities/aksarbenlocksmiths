@@ -1,0 +1,75 @@
+# REVIEW ONLY. Intentionally not a valid installed workflow filename.
+# The literal false job guard remains until separately authorized release.
+# Place ONLY in a separately reviewed isolated runner repo, never Mike main.
+name: Mike 8019 protected GitHub Chromium capture
+on:
+  workflow_dispatch:
+    inputs:
+      intent_id:
+        description: Public opaque pre-registered intent reference (not a secret)
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: alpha-v2-mike-8019-protected-capture
+  cancel-in-progress: false
+jobs:
+  capture:
+    # RELEASE STOP: do not change to a true condition during review.
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: alpha-v2-mike-private-capture
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout only immutable trusted runner revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Execute reviewed host-side controller
+        env:
+          ALPHA_INTENT_ID: ${{ inputs.intent_id }}
+          ALPHA_GITHUB_OWNER_ID: ${{ github.repository_owner_id }}
+          ALPHA_GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+          ALPHA_GITHUB_ACTOR_ID: ${{ github.actor_id }}
+          ALPHA_GITHUB_REF: ${{ github.ref }}
+          ALPHA_GITHUB_SOURCE_SHA: ${{ github.sha }}
+          ALPHA_GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          ALPHA_GITHUB_EVENT: ${{ github.event_name }}
+          ALPHA_GITHUB_RUN_ID: ${{ github.run_id }}
+          ALPHA_GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          ALPHA_GITHUB_REF_PROTECTED: ${{ github.ref_protected }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$ALPHA_INTENT_ID" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$ALPHA_GITHUB_OWNER_ID" == '208182325' ]]
+          [[ "$ALPHA_GITHUB_ACTOR_ID" == '208182325' ]]
+          [[ "$ALPHA_GITHUB_REF" == 'refs/heads/main' ]]
+          [[ "$ALPHA_GITHUB_EVENT" == 'workflow_dispatch' ]]
+          [[ "$ALPHA_GITHUB_RUN_ATTEMPT" == '1' ]]
+          [[ "$ALPHA_GITHUB_REF_PROTECTED" == 'true' ]]
+          [[ "$ALPHA_GITHUB_SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$ALPHA_GITHUB_WORKFLOW_SHA" == "$ALPHA_GITHUB_SOURCE_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$ALPHA_GITHUB_SOURCE_SHA" ]]
+          test -f scripts/mike-8019-protected-controller.mjs
+          scratch="$(mktemp -d "${RUNNER_TEMP}/mike-private.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          chmod 700 "$scratch"
+          # Controller must verify signed intent and provider identity itself.
+          # The shell checks above are defense-in-depth, not authorization.
+          # A missing controller, timeout or unknown outcome is an independent HOLD.
+          # Never echo logs, errors, request headers, asset bytes or screenshot bytes.
+          if ! timeout -k 10s 420s node scripts/mike-8019-protected-controller.mjs --scratch "$scratch" > /dev/null 2>&1; then
+            printf '%s\n' 'HOLD: protected capture requires reconciliation'
+            exit 1
+          fi
+          printf '%s\n' 'Controller exited; independent terminal verification required'

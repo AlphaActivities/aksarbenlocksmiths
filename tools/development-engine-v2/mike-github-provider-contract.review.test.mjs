@@ -34,13 +34,13 @@ function crc32(buf){let c=0xffffffff;for(const b of buf){c^=b;for(let i=0;i<8;i+
 function chunk(type,data){const b=Buffer.concat([Buffer.from(type),data]),n=Buffer.alloc(4),c=Buffer.alloc(4);n.writeUInt32BE(data.length);c.writeUInt32BE(crc32(b));return Buffer.concat([n,b,c])}
 const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(390,0);ihdr.writeUInt32BE(1000,4);ihdr[8]=8;ihdr[9]=2;
 const img=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.alloc((390*3+1)*1000))),chunk('IEND',Buffer.alloc(0))]);
-const permit={assignment:'8019',engine:'github-chromium',additionalSpendCents:0,productionAllowed:false,runNonce:h('b'),grantDigest:h('c'),releaseDigest:h('d'),operationDigest:h('e'),sha256:sha(img),commit,version,phase:'before',width:390,slot:1,length:img.length};
+const permit={assignment:'8019',engine:'github-chromium',additionalSpendCents:0,productionAllowed:false,runNonce:h('b'),grantDigest:h('c'),releaseDigest:h('d'),planDigest:h('9'),manifestDigest:h('8'),captureProofDigest:h('7'),writeOperation:{kind:'private-create',ledgerSlot:10,operationDigest:h('e')},readOperation:{kind:'private-read',ledgerSlot:11,operationDigest:h('6')},sha256:sha(img),commit,version,phase:'before',width:390,slot:1,length:img.length};
 const origin='https://zkmpjxqalntloinlaxmh.supabase.co';
 function storageFixture(overrides={}){
  let retained;const events=[];
  const identity=(userId,name)=>({userId,readToken:async()=>name+'.fixture.signature',verifyToken:async token=>({signatureVerified:true,tokenSha256:sha(token),iss:origin+'/auth/v1',sub:userId,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+120,revoked:false})});
  const writer=identity('22222222-2222-2222-2222-222222222222','writer'),reader=identity('33333333-3333-3333-3333-333333333333','reader');
- const opts={mode:'provider-contract-review-only',permit,publishableKey:'sb_publishable_'+h('f'),writer,reader,verifyPermit:async()=>true,admitOperation:async op=>{events.push('admit:'+op.kind);return {status:'persistent-debit-observed',hold:true,retry:false,executionAuthorized:false,requestDigest:sha(JSON.stringify(op))}},request:async(url,o,bounds)=>{
+ const opts={mode:'provider-contract-review-only',permit,publishableKey:'sb_publishable_'+h('f'),writer,reader,verifyPermit:async()=>true,admitOperation:async op=>{events.push('admit:'+op.kind);return {status:'persistent-debit-observed',hold:true,retry:false,executionAuthorized:false,requestDigest:sha(JSON.stringify(op)),operationDigest:op.operationDigest,ledgerSlot:op.ledgerSlot,planDigest:op.planDigest,receiptDigest:sha('receipt:'+op.operationDigest)}},consumeOperation:async(op,receiptDigest)=>({status:'fixture-lease-consumed',requestDigest:sha(JSON.stringify(op)),operationDigest:op.operationDigest,ledgerSlot:op.ledgerSlot,planDigest:op.planDigest,receiptDigest,executionAuthorized:false}),request:async(url,o,bounds)=>{
   events.push(o.method);
   assert.equal(o.redirect,'error');assert.ok(url.startsWith(origin+'/storage/v1/object/'));
   if(o.method==='POST'){assert.equal(o.headers.Authorization,'Bearer writer.fixture.signature');assert.equal(o.headers['x-upsert'],'false');assert.equal(bounds.requestBytes,img.length);retained=Buffer.from(o.body);return {url,redirected:false,ok:true,status:201}}
@@ -61,4 +61,22 @@ test('lost acknowledgement cannot replay and separate readback stays possible',a
 });
 test('readback denies truncated stream and redirect',async()=>{
  for(const redirect of [false,true]){const f=storageFixture({request:async(url)=>({url,redirected:redirect,ok:true,status:200,headers:new Headers({'content-type':'image/png'}),body:new Response(img.subarray(0,img.length-1)).body})});assert.equal((await f.port.readback()).state,'held_for_reconciliation')}
+});
+
+
+test('distinct screenshot and ledger slots, immutable write and read permits; same reference rejected',async()=>{
+ const seen=[];const f=storageFixture({admitOperation:async op=>{seen.push(op);return {status:'persistent-debit-observed',hold:true,retry:false,executionAuthorized:false,requestDigest:sha(JSON.stringify(op)),operationDigest:op.operationDigest,ledgerSlot:op.ledgerSlot,planDigest:op.planDigest,receiptDigest:sha('receipt:'+op.operationDigest)}}});
+ assert.equal((await f.port.putIfAbsent(f.packet)).state,'awaiting_independent_readback');assert.equal((await f.port.readback()).state,'provider_contract_bytes_match');
+ assert.deepEqual(seen.map(x=>[x.screenshotSlot,x.ledgerSlot,x.operationDigest]),[[1,10,h('e')],[1,11,h('6')]]);
+ assert.throws(()=>storageFixture({permit:{...permit,readOperation:{...permit.readOperation,ledgerSlot:10}}}));
+ assert.throws(()=>storageFixture({permit:{...permit,readOperation:{...permit.readOperation,operationDigest:h('e')}}}));
+ assert.throws(()=>storageFixture({permit:{...permit,operationDigest:h('e')}}));
+});
+test('cross-operation receipt, wrong durable consumed lease or missing consumption denies HTTP',async()=>{
+ const f=storageFixture();
+ const x=storageFixture({admitOperation:async op=>({...await f.opts.admitOperation(op),ledgerSlot:11})});
+ assert.equal((await x.port.putIfAbsent(x.packet)).state,'held_for_reconciliation');assert.deepEqual(x.events,[]);
+ const y=storageFixture({consumeOperation:async(op,r)=>({...await f.opts.consumeOperation(op,r),operationDigest:h('6')})});
+ assert.equal((await y.port.putIfAbsent(y.packet)).state,'held_for_reconciliation');assert.deepEqual(y.events,['admit:write']);
+ assert.throws(()=>storageFixture({consumeOperation:undefined}));
 });

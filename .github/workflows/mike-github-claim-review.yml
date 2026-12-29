@@ -20,6 +20,9 @@ on:
       - 'tools/development-engine-v2/command-center/mike-github-provider-storage-policy*.sql'
       - 'tools/development-engine-v2/mike-github-route-*.review*.mjs'
       - 'tools/development-engine-v2/command-center/mike-github-route-reservation.review.sql'
+      - 'tools/development-engine-v2/protected-runner/**'
+      - 'tools/development-engine-v2/mike-github-storage-route-binding.review.mjs'
+      - 'tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -61,6 +64,8 @@ jobs:
           git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
           printf '%s  %s\n' 2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc "$svc" | sha256sum -c -
           MIKE_SERVICE_FIXTURE_SOURCE="$svc" node --test tools/development-engine-v2/mike-github-provider-contract.review.test.mjs
+      - name: Verify protected host and broker storage composition
+        run: node --test tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs
       - name: Verify dormant provider storage policy against isolated future plan shape
         env:
           PGHOST: localhost
