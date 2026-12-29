@@ -14,6 +14,9 @@ on:
       - 'tools/development-engine-v2/command-center/mike-github-storage-scope.review*.sql'
       - 'tools/development-engine-v2/trusted-runtime/mike-github-browser-intake.review.mjs'
       - 'tools/development-engine-v2/command-center/mike-github-browser-intake.review.sql'
+      - 'tools/development-engine-v2/mike-github-supabase-provider.review.mjs'
+      - 'tools/development-engine-v2/mike-github-service-assets.review.mjs'
+      - 'tools/development-engine-v2/mike-github-provider-contract.review.test.mjs'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -47,6 +50,14 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-github-storage-scope.review.sql
           psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-github-storage-scope.review.test.sql
       - run: node --test tools/development-engine-v2/mike-github-version-assets.review.test.mjs tools/development-engine-v2/mike-github-workload-identity.review.test.mjs tools/development-engine-v2/mike-github-fresh-storage.review.test.mjs tools/development-engine-v2/mike-github-claim-port.review.test.mjs tools/development-engine-v2/mike-github-evidence-intake.review.test.mjs
+      - name: Verify provider contracts against exact baseline service source
+        run: |
+          set -eu
+          git fetch --no-tags --depth=1 origin 5881856e33b53e849c36d0ba1b9c598ed49f4388
+          svc="$RUNNER_TEMP/mike-visual-assets-service.mjs"
+          git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
+          printf '%s  %s\n' 2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc "$svc" | sha256sum -c -
+          MIKE_SERVICE_FIXTURE_SOURCE="$svc" node --test tools/development-engine-v2/mike-github-provider-contract.review.test.mjs
   synthetic-aggregate-containment:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04

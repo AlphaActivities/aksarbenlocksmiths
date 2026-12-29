@@ -43,6 +43,12 @@ with open(sys.argv[2], 'w') as dst: json.dump(profile, dst)
 PY
 docker pull mcr.microsoft.com/playwright:v1.56.1-noble >/dev/null
 image="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --format '{{.Id}}')"
+# Observe the actual immutable registry reference for subsequent protected
+# review; this is not an approved live registry pin.
+registry_ref="$(docker image inspect mcr.microsoft.com/playwright:v1.56.1-noble --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -E '^mcr\.microsoft\.com/playwright@sha256:[a-f0-9]{64}$')"
+[[ "$registry_ref" =~ ^mcr\.microsoft\.com/playwright@sha256:[a-f0-9]{64}$ ]]
+test "$(docker image inspect "$registry_ref" --format '{{.Id}}')" = "$image"
+echo "Observed fixture registry reference: $registry_ref"
 [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
 # Only the allowlisted synthetic source directory is mounted, read-only.
 # No workspace, socket, tokens, inherited host environment or writable bind.
