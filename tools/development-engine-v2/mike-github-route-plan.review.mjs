@@ -35,6 +35,9 @@ export function makeGithubRoutePlanReview({mode,grantDigest,nonce,before,after,l
   identity(phase,'opening');
   for(const [i,a] of r.assets.entries()){add('asset-read',phase,a,vector(12000,0,2,a.length+16000));identity(phase,'after-'+(i+1))}
   add('capture-phase',phase,{widths:[390,820,1440],version:r.version,commit:r.commit,maxBytesEach:pngMaxBytes},vector(16000,0,1,16000),{...localCeiling,wallMs:60000,cpuUsec:60000000});
+  // Never retain capture bytes until fresh deployment and named-service checks
+  // independently settle under their own reserved operations after browser closure.
+  identity(phase,'post-capture');
   for(const [i,width] of [390,820,1440].entries()){
    const screenshotSlot=i+1+(phase==='after'?3:0);
    const payload={screenshotSlot,width,version:r.version,commit:r.commit,key:'review-fresh/'+nonce+'/'+phase+'/'+r.commit+'/'+r.version+'/'+width+'.png',maxBytes:pngMaxBytes};

@@ -111,8 +111,8 @@ async function scenario({badClosure=false,badReadback=false,samePixels=false}={}
  });
  return {result:await controller(),events,store,claims,done,receiptCheck};
 }
-test('exact route controller + phased effects + signed closure + six PNG bindings: 32 operations, 12 storage effects, 3 distinct decoded pairs',async()=>{
- const s=await scenario();assert.equal(s.result.status,'fixture-sequence-complete');assert.equal(s.result.executionAuthorized,false);assert.equal(s.result.receiptIssued,false);assert.equal(s.done.size,32);assert.equal(s.claims.size,32);assert.equal(s.store.size,6);assert.equal(s.receiptCheck.operationSlots,12);assert.equal(s.receiptCheck.distinctDecodedPairs,3);
+test('exact route controller + phased effects + signed closure + six PNG bindings: 36 operations, 12 storage effects, 3 distinct decoded pairs',async()=>{
+ const s=await scenario();assert.equal(s.result.status,'fixture-sequence-complete');assert.equal(s.result.executionAuthorized,false);assert.equal(s.result.receiptIssued,false);assert.equal(s.done.size,36);assert.equal(s.claims.size,36);assert.equal(s.store.size,6);assert.equal(s.receiptCheck.operationSlots,12);assert.equal(s.receiptCheck.distinctDecodedPairs,3);
  assert.deepEqual(s.events,['capture:before','closure:before','write:1','read:1','write:2','read:2','write:3','read:3','promotion','capture:after','closure:after','write:4','read:4','write:5','read:5','write:6','read:6','receipt-review']);
 });
 test('independent closure rejection stops before any write or promotion',async()=>{const s=await scenario({badClosure:true});assert.equal(s.result.status,'hold');assert.equal(s.store.size,0);assert.deepEqual(s.events,['capture:before'])});

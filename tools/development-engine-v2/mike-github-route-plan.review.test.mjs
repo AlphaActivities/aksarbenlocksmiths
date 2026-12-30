@@ -16,7 +16,10 @@ test('all six screenshot slots have distinct create/read debits; no Cloudflare b
  assert(p.ops.slice(0,promotion).filter(o=>o.kind==='private-read').length===3);
  for(const phase of ['before','after']){
   const a=p.ops.filter(o=>o.phase===phase);
-  assert(a.findIndex(o=>o.kind==='capture-phase')<a.findIndex(o=>o.kind==='private-create'));
+  const capture=a.findIndex(o=>o.kind==='capture-phase');
+  assert.deepEqual(a.slice(capture+1,capture+3).map(o=>[o.kind,o.payload.tag]),[['deployment-proof','post-capture'],['service-identity','post-capture']]);
+  assert.equal(a[capture+3].kind,'private-create');
+  assert(a.slice(capture+1,capture+3).every(o=>o.budget[2]>0&&o.budget[0]>0));
   assert(a.findIndex(o=>o.kind==='asset-read')<a.findIndex(o=>o.kind==='capture-phase'));
  }
 });

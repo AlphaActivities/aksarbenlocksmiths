@@ -39,7 +39,7 @@ const params=o=>[q(p.digest),q(data.grantDigest),o.slot,q(o.digest)].join(',');
 const call=(name,args,role,fail=false)=>sql('SELECT '+schema+'.'+name+'('+args+')',role,fail);
 const first=data.ops[0],second=data.ops[1];
 assert.equal(call('claim',params(first),claimRole),'f');
-const effects={},journal=[];
+const effects={},journal=[],postProofs=new Map(),captureProofs=new Map();
 const key=generateKeyPairSync('ed25519'), bound=new Map(), observations=new Map(), readbacks=new Set();
 const retained=join(quarantine,'retained');await mkdir(retained,{mode:0o700});
 let cpu=0,wall=0;
@@ -50,6 +50,8 @@ for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t,obser
  assert.equal(call('observe',params(o),observeRole),'t');
  if(o.slot<data.ops.length)assert.equal(call('claim',params(data.ops[o.slot]),claimRole),'f');
  if(isStorage(o)){
+  const post=data.ops.filter(x=>x.phase===o.phase&&x.payload.tag==='post-capture');assert.equal(post.length,2);
+  for(const slot of post){assert.ok(postProofs.has(slot.slot));assert.equal(call('settled',params(slot)+','+q(postProofs.get(slot.slot)),observeRole),'t')}
   assert.equal(call('consume_broker',params(o)+','+consumeArgs(o),mediatorRole),'f');
   assert.equal(call('observe_broker',params(o)+','+brokerArgs(o),observeRole),'t');
   assert.equal(call('observe_broker',params(o)+','+brokerArgs(o),observeRole),'f');
@@ -60,8 +62,10 @@ for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t,obser
   assert.equal(call('consume_broker',params(o)+','+consumeArgs(o),mediatorRole),'f');
   assert.equal(call('observe_broker',params(o)+','+brokerArgs(o),observeRole),'f');
  }
- if(assets.effects[kind]){const result=await assets.effects[kind](o,t,observed);assert.equal(result.operationDigest,o.digest);assert.equal(result.providerEvidence,false)}
  let proofDigest=digest(JSON.stringify({slot:o.slot,operationDigest:o.digest}));
+ if(assets.effects[kind]){const result=await assets.effects[kind](o,t,observed);assert.equal(result.operationDigest,o.digest);assert.equal(result.providerEvidence,false);
+  if(o.payload.tag==='post-capture'){assert.ok(captureProofs.has(o.phase));proofDigest=digest(JSON.stringify({kind:'local-postcapture-identity-review',plan:p.digest,operation:o.digest,captureClosure:captureProofs.get(o.phase),result}));postProofs.set(o.slot,proofDigest)}
+ }
  if(kind==='capture-phase'){
   const map=await assets.takeCaptureInputs(o,t,observed);
   for(const [path,b] of Object.entries(raw[phase]))assert.deepEqual(map.readAsset(path).body,b);
@@ -90,6 +94,7 @@ for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t,obser
   const fileRows=rows.map(r=>({...r,proofDigest:digest(JSON.stringify({closureProofDigest:proofDigest,...r}))}));
   const capturedPhase={phase,planDigest:p.digest,operationDigest:o.digest,ledgerSlot:o.slot,closureProofDigest:proofDigest,files:files.map((f,i)=>({...f,...fileRows[i]}))};
   bound.set(phase,await bindCapturedPhaseReview({plan:p,phase,capturedPhase,verifyClosedCapture:async observation=>verify(null,Buffer.from(payload),key.publicKey,signature)&&observation.closureProofDigest===proofDigest&&observation.operationDigest===o.digest&&observation.ledgerSlot===o.slot&&JSON.stringify(observation.files)===JSON.stringify(fileRows)}));
+  captureProofs.set(phase,proofDigest);
   captureInputs++;
   console.log('PASS: '+phase+' real sandboxed browser, signed local host observation and three PNG bindings after committed DB claim');
  }
@@ -145,7 +150,8 @@ const run=makeGithubRouteControllerReview({
 });
 assert.equal((await run()).status,'fixture-sequence-complete');
 assert.deepEqual(journal,data.ops.map(o=>o.slot));
-assert.equal(captureInputs,2);assert.equal(providerCalls,data.ops.filter(o=>['deployment-proof','service-identity','asset-read'].includes(o.kind)).length);
+assert.equal(captureInputs,2);assert.equal(postProofs.size,4);assert.equal(data.ops.length,36);
+console.log('PASS: four fresh postcapture deployment/service checks bound to actual local closure and independently observed committed before twelve retention effects');assert.equal(providerCalls,data.ops.filter(o=>['deployment-proof','service-identity','asset-read'].includes(o.kind)).length);
 console.log('PASS: '+providerCalls+' distinct deployment/service/asset fixture calls behind real PostgreSQL observations; two bounded capture input maps from exact baseline RPC source');
 await assert.rejects(run());
 assert.equal(sql('SELECT count(*) FROM '+schema+'.operation WHERE terminal_at IS NOT NULL'),String(data.ops.length));

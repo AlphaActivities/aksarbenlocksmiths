@@ -10,12 +10,13 @@ function manifest(r){const assets=Object.entries(files).map(([path,b])=>({path,s
 function fixture(fail=''){
  const plan=makeGithubRoutePlanReview({...args,before:manifest(before),after:manifest(after)}),p=JSON.parse(plan.canonical);
  let release=p.releases.before,held=0,last=0;const calls=[],captures=[];
- const binding={readIdentity:async()=>{calls.push('service:'+held);return {scope:'private-admin-visual-assets',version:release.version}},readAsset:async({path,version})=>{calls.push('asset:'+held);assert.equal(version,release.version);return new Response(fail==='bad-bytes'?Buffer.from('corrupt'):files[path],{headers:{'content-type':path.endsWith('html')?'text/html':'text/css','x-alpha-visual-version':version}})}};
- const readVerifiedDeployment=async r=>{calls.push('deployment:'+held);assert.equal(r.version,release.version);return {...r,worker:'aksarben-admin-review',percentage:100,active:true,deploymentReceiptVerified:fail!=='proof'}};
+ const binding={readIdentity:async()=>{calls.push('service:'+held);return {scope:'private-admin-visual-assets',version:(fail==='post-service'&&p.ops[held-1]?.payload.tag==='post-capture'&&release.version===p.releases.before.version)||(fail==='after-service'&&p.ops[held-1]?.payload.tag==='post-capture'&&release.version===p.releases.after.version)?'wrong-version':release.version}},readAsset:async({path,version})=>{calls.push('asset:'+held);assert.equal(version,release.version);return new Response(fail==='bad-bytes'?Buffer.from('corrupt'):files[path],{headers:{'content-type':path.endsWith('html')?'text/html':'text/css','x-alpha-visual-version':version}})}};
+ const readVerifiedDeployment=async r=>{calls.push('deployment:'+held);assert.equal(r.version,release.version);return {...r,worker:'aksarben-admin-review',percentage:100,active:true,deploymentReceiptVerified:fail!=='proof'&&!(fail==='post-proof'&&p.ops[held-1]?.payload.tag==='post-capture')}};
  const adapter=makeRouteAssetEffectsReview({plan,mode:args.mode,binding,readVerifiedDeployment,verifyPermit:async x=>{calls.push('permit:'+x.slot);return !(fail==='permit'&&x.kind==='asset-read')}});
  const effects=Object.fromEntries(p.ops.map(o=>[o.kind,async()=>({fixture:true})]));
  Object.assign(effects,adapter.effects,{
- 'staging-promotion':async()=>{release=p.releases.after;return {fixture:true}},
+ 'private-create':async()=>{calls.push('write:'+held);return {fixture:true}},
+ 'staging-promotion':async()=>{calls.push('promotion');release=p.releases.after;return {fixture:true}},
  'capture-phase':async(o,t,obs)=>{const map=await adapter.takeCaptureInputs(o,t,obs);captures.push(map);assert.deepEqual(map.readAsset('/assets/fixture.css').body,files['/assets/fixture.css']);return {fixture:true}}
  });
  const run=makeGithubRouteControllerReview({plan,verifyPlan:async()=>true,reservePlan:async()=>true,claim:async t=>{assert.equal(t.slot,last+1);held=t.slot;calls.push('claim:'+held);return true},observe:async t=>({status:'persistent-reservation-observed',planDigest:t.planDigest,operationDigest:t.operationDigest,slot:t.slot,hold:true}),verifyLease:async()=>true,effects,terminal:async(t)=>({status:'independent-operation-success',planDigest:t.planDigest,operationDigest:t.operationDigest,slot:t.slot,proofDigest:hash('proof'+t.slot)}),verifyTerminal:async t=>{calls.push('settle:'+t.slot);last=t.slot;held=0;return true}});
@@ -42,4 +43,15 @@ test('wrong observation, wrong operation, or out-of-order asset denied before an
  await assert.rejects(f.adapter.effects['deployment-proof']({...o,payload:{tag:'forged'}},t,obs));
  const a=f.p.ops.find(x=>x.kind==='asset-read');await assert.rejects(f.adapter.effects['asset-read'](a,{...t,slot:a.slot,operationDigest:a.digest,budget:a.budget},{...obs,slot:a.slot,operationDigest:a.digest}));
  assert.deepEqual(f.calls,[]);
+});
+
+for(const why of ['post-proof','post-service','after-service'])test('postcapture identity drift holds before retaining affected phase: '+why,async()=>{
+ const f=fixture(why);assert.equal((await f.run()).status,'hold');
+ const phase=why==='after-service'?'after':'before';
+ const capture=f.p.ops.find(o=>o.kind==='capture-phase'&&o.phase===phase);
+ const post=f.p.ops.find(o=>o.phase===phase&&o.payload.tag==='post-capture'&&o.kind===(why==='post-proof'?'deployment-proof':'service-identity'));
+ assert.ok(f.calls.includes('settle:'+capture.slot));assert.ok(f.calls.includes('claim:'+post.slot));assert.ok(!f.calls.includes('settle:'+post.slot));
+ for(const o of f.p.ops.filter(o=>o.kind==='private-create'&&o.phase===phase))assert.ok(!f.calls.includes('write:'+o.slot));
+ if(phase==='before'){assert.equal(f.captures.length,1);assert.ok(!f.calls.includes('promotion'));assert.ok(!f.calls.some(x=>x.startsWith('write:')))}else{assert.equal(f.captures.length,2);assert.equal(f.calls.filter(x=>x.startsWith('write:')).length,3)}
+ await assert.rejects(f.run());
 });
