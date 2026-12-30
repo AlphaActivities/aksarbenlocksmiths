@@ -121,8 +121,8 @@ GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route.observe_broker(text,text,i
 GRANT EXECUTE ON FUNCTION engine_v2_mike_github_route.consume_broker(text,text,int,text,text,text,text) TO mike_route_mediator;
 RESET ROLE;
 REVOKE SET OPTION FOR mike_route_owner FROM CURRENT_USER;
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid WHERE r.rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator') AND (m.member<>(SELECT oid FROM pg_roles WHERE rolname=current_user) OR m.set_option OR m.inherit_option)) THEN RAISE EXCEPTION 'unexpected route membership'; END IF;
-END $;
+END $$;
 COMMIT;
 
