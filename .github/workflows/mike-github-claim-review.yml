@@ -26,6 +26,7 @@ on:
       - 'tools/development-engine-v2/phased-capture-review/**'
       - 'tools/development-engine-v2/mike-github-phased-containers.review.sh'
       - 'tools/development-engine-v2/mike-github-durable-container*.review.sh'
+      - 'tools/development-engine-v2/mike-github-candidate-package.review.*'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -164,3 +165,18 @@ jobs:
           svc="$RUNNER_TEMP/mike-durable-visual-assets-service.mjs"
           git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
           MIKE_SERVICE_FIXTURE_SOURCE="$svc" bash "$p/mike-github-durable-containers.review.sh"
+  inactive-candidate-package-review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      MIKE_INACTIVE_PACKAGE_REVIEW: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: bash tools/development-engine-v2/mike-github-candidate-package.review.sh
