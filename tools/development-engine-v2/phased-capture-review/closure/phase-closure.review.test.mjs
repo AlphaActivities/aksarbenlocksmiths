@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {makePhaseClosureReview} from './phase-closure.review.mjs';
+const sha=x=>createHash('sha256').update(x).digest('hex'),h=x=>x.repeat(64),s=x=>x.repeat(40);
+const keypair=generateKeyPairSync('ed25519');
+const observerPublicKey=keypair.publicKey.export({format:'pem',type:'spki'});
+const observerSpkiSha256=sha(keypair.publicKey.export({format:'der',type:'spki'}));
+const run={runId:'123',checkRunId:'456',runAttempt:1,planDigest:h('a'),grantDigest:h('b'),runNonce:h('c'),observerId:'fixture-independent-host',controllerId:'fixture-controller'};
+const phaseLimits={wallMs:60000,cpuUsec:60000000,memoryBytes:805306368,pids:256,scratchBytes:12000000};
+const totalLimits={...phaseLimits,wallMs:120000,cpuUsec:120000000};
+const make=(overrides={})=>makePhaseClosureReview({mode:'disposable-phase-closure-review-only',run,observerPublicKey,observerSpkiSha256,phaseLimits,totalLimits,...overrides});
+function packet(phase='before',patch={}){
+ const a=phase==='after';
+ const expected={phase,...run,operationDigest:h(a?'f':'d'),ledgerSlot:a?24:9,releaseDigest:h(a?'2':'1'),manifestDigest:h(a?'4':'3'),version:a?'22222222-2222-4222-8222-222222222222':'11111111-1111-4111-8111-111111111111',commit:s(a?'b':'a'),imageDigest:h('6'),seccompDigest:h('7'),hostId:'fixture-host',bootId:'33333333-3333-4333-8333-333333333333'};
+ const files=[390,820,1440].map((width,i)=>({width,height:1000,bytes:Buffer.alloc(100,i+(a?4:1)),pixelDigest:h(String(i+(a?4:1)))}));
+ const captures=files.map(f=>({width:f.width,height:f.height,length:f.bytes.length,sha256:sha(f.bytes),pixelDigest:f.pixelDigest}));
+ const observation={containerId:h(a?'9':'8'),originalPid:1234,pidStartTicks:'25',cgroupPath:'/docker/fixture-'+phase,cgroupInode:a?'500':'499',startedMonoMs:a?20000:0,endedMonoMs:a?29000:9000,preCpuUsec:10,postCpuUsec:1000010,peakMemoryBytes:1000000,peakPids:16,scratchPeakBytes:300,networkNone:true,readonlyRoot:true,privateIpc:true,privileged:false,noNewPrivs:true,capabilitiesEmpty:true,seccompFilter:true,nonroot:true,onlyReviewedReadonlyMount:true,outerChrootDenied:true,nestedChrootAllowed:true,nestedPid:true,nestedNet:true,rendererObserved:true,swapMax:0,memoryMax:805306368,pidsMax:256,cpuQuota:100000,cpuPeriod:100000,watchdogEnforced:true,aggregateCpuMonitored:true,captureExitCode:0,timedOut:false,oomKilled:false,dockerStopped:true,originalPidAbsent:true,cgroupState:'present',cgroupPopulated:0,verifiedStoppedBeforeRemoval:true,terminalObservedMonoMs:a?30000:10000,...patch};
+ const payload=JSON.stringify({kind:'phase-host-closure-fixture-v1',binding:expected,observation,captures});
+ return {expected,receipt:{payload,signature:sign(null,Buffer.from(payload),keypair.privateKey).toString('base64')},files};
+}
+test('authenticated distinct BEFORE then AFTER closure returns bound three-file proof each',async()=>{const close=make();const b=await close(packet());assert.equal(b.verified,true);assert.equal(b.captures.length,3);assert.equal(b.executionAuthorized,false);const a=await close(packet('after'));assert.equal(a.verified,true);assert.notEqual(a.proofDigest,b.proofDigest);});
+test('AFTER cannot precede BEFORE',async()=>assert.equal((await make()(packet('after'))).hold,true));
+test('publisher signature or changed byte digest denied',async()=>{let p=packet();p.receipt.signature=sign(null,Buffer.from(p.receipt.payload),generateKeyPairSync('ed25519').privateKey).toString('base64');assert.equal((await make()(p)).verified,false);p=packet();p.files[0].bytes[0]=93;assert.equal((await make()(p)).verified,false);});
+test('wrong check-run or operation cannot be reused',async()=>{const p=packet();p.expected={...p.expected,checkRunId:'999'};assert.equal((await make()(p)).verified,false);const q=packet();q.expected={...q.expected,operationDigest:h('0')};assert.equal((await make()(q)).verified,false);});
+test('running container, live original PID, populated cgroup or missing stop proof denied',async()=>{for(const patch of [{dockerStopped:false},{originalPidAbsent:false},{cgroupPopulated:1},{verifiedStoppedBeforeRemoval:false}])assert.equal((await make()(packet('before',patch))).verified,false);});
+test('cgroup absence requires independently verified stopped state and null population',async()=>{assert.equal((await make()(packet('before',{cgroupState:'absent',cgroupPopulated:null}))).verified,true);assert.equal((await make()(packet('before',{cgroupState:'absent',cgroupPopulated:null,dockerStopped:false}))).verified,false);});
+test('timeout, OOM, missing hard watchdog or CPU monitoring denied',async()=>{for(const patch of [{timedOut:true},{oomKilled:true},{watchdogEnforced:false},{aggregateCpuMonitored:false},{captureExitCode:1}])assert.equal((await make()(packet('before',patch))).verified,false);});
+test('cross-phase same container or overlapping lifetime denied',async()=>{for(const patch of [{containerId:h('8')},{cgroupInode:'499'},{startedMonoMs:9999}]){const close=make();assert.equal((await close(packet())).verified,true);assert.equal((await close(packet('after',patch))).verified,false);}});
+test('aggregate phase budget and wall time enforced',async()=>{const close=make({totalLimits:{...totalLimits,wallMs:15000}});assert.equal((await close(packet())).verified,true);assert.equal((await close(packet('after'))).verified,false);assert.equal((await make()(packet('before',{postCpuUsec:60000011}))).verified,false);});
+test('untrusted mode or observer equal to controller rejected; failed receipt holds next phase',async()=>{assert.throws(()=>make({mode:'live'}));assert.throws(()=>make({run:{...run,observerId:run.controllerId}}));const close=make();assert.equal((await close(packet('before',{dockerStopped:false}))).verified,false);assert.equal((await close(packet())).verified,false);});

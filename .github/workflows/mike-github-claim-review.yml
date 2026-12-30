@@ -23,6 +23,8 @@ on:
       - 'tools/development-engine-v2/protected-runner/**'
       - 'tools/development-engine-v2/mike-github-storage-route-binding.review.mjs'
       - 'tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs'
+      - 'tools/development-engine-v2/phased-capture-review/**'
+      - 'tools/development-engine-v2/mike-github-phased-containers.review.sh'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -64,6 +66,8 @@ jobs:
           git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
           printf '%s  %s\n' 2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc "$svc" | sha256sum -c -
           MIKE_SERVICE_FIXTURE_SOURCE="$svc" node --test tools/development-engine-v2/mike-github-provider-contract.review.test.mjs
+      - name: Verify phased capture, signed fixture closure and six-file bindings
+        run: node --test tools/development-engine-v2/phased-capture-review/{closure,host,phases,quarantine,slots}/*.test.mjs tools/development-engine-v2/phased-capture-review/integrated-capture.review.test.mjs
       - name: Verify protected host and broker storage composition
         run: node --test tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs
       - name: Verify dormant provider storage policy against isolated future plan shape
@@ -147,3 +151,6 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund --prefix tools/development-engine-v2/trusted-runtime
       - run: bash tools/development-engine-v2/mike-github-chromium-fixture.review.sh
 
+
+      - name: Verify two separately closed sandboxed Chromium containers
+        run: bash tools/development-engine-v2/mike-github-phased-containers.review.sh
