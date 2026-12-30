@@ -1,9 +1,18 @@
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {makeGithubRouteControllerReview} from './mike-github-route-plan.review.mjs';
-import {plan} from './mike-github-route-fixture.review.mjs';
-const p=plan(), data=JSON.parse(p.canonical);
+import {makeRouteAssetEffectsReview} from './mike-github-route-assets.review.mjs';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {makeGithubRoutePlanReview,makeGithubRouteControllerReview} from './mike-github-route-plan.review.mjs';
+import {args,before,after} from './mike-github-route-fixture.review.mjs';
+const source=process.env.MIKE_SERVICE_FIXTURE_SOURCE;assert.ok(source);
+assert.equal(createHash('sha256').update(await readFile(source)).digest('hex'),'2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc');
+const {makePrivateVisualAssetService}=await import(pathToFileURL(source));
+const raw={before:{'/admin/index.html':Buffer.from('<html>before</html>'),'/assets/a.css':Buffer.from('.queue{margin:20px}')},after:{'/admin/index.html':Buffer.from('<html>after</html>'),'/assets/b.css':Buffer.from('.queue{margin:28px}')}};
+const digest=x=>createHash('sha256').update(x).digest('hex');
+function release(phase,r){const assets=Object.entries(raw[phase]).map(([path,b])=>({path,length:b.length,sha256:digest(b)}));return {...r,assets,manifestDigest:digest(JSON.stringify(assets))}}
+const p=makeGithubRoutePlanReview({...args,before:release('before',before),after:release('after',after)}), data=JSON.parse(p.canonical);
 const schema='engine_v2_mike_github_route_fixture';
 const q=x=>"'"+String(x).replaceAll("'","''")+"'";
 function sql(query,role=null,allowFailure=false){
@@ -22,7 +31,10 @@ const call=(name,args,role,fail=false)=>sql('SELECT '+schema+'.'+name+'('+args+'
 const first=data.ops[0],second=data.ops[1];
 assert.equal(call('claim',params(first),claimRole),'f');
 const effects={},journal=[];
-for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t)=>{
+let phase='before',providerCalls=0,captureInputs=0;
+const services=Object.fromEntries(['before','after'].map(phase=>[phase,makePrivateVisualAssetService({metadata:{id:data.releases[phase].version},assets:Object.fromEntries(Object.entries(raw[phase]).map(([path,b])=>[path,[path.endsWith('.html')?'text/html; charset=utf-8':'text/css',b.toString('base64')]]))})]));
+const assets=makeRouteAssetEffectsReview({plan:p,mode:args.mode,binding:{readIdentity(){providerCalls++;return services[phase].readIdentity()},readAsset(a){providerCalls++;return services[phase].readAsset(a)}},readVerifiedDeployment:async r=>{providerCalls++;assert.equal(r.version,data.releases[phase].version);return {...r,worker:'aksarben-admin-review',percentage:100,active:true,deploymentReceiptVerified:true}},verifyPermit:async x=>call('observe',params(data.ops[x.slot-1]),observeRole)==='t'});
+for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t,observed)=>{
  assert.equal(call('observe',params(o),observeRole),'t');
  if(o.slot<data.ops.length)assert.equal(call('claim',params(data.ops[o.slot]),claimRole),'f');
  if(isStorage(o)){
@@ -36,6 +48,9 @@ for(const kind of new Set(data.ops.map(o=>o.kind)))effects[kind]=async(o,t)=>{
   assert.equal(call('consume_broker',params(o)+','+consumeArgs(o),mediatorRole),'f');
   assert.equal(call('observe_broker',params(o)+','+brokerArgs(o),observeRole),'f');
  }
+ if(assets.effects[kind]){const result=await assets.effects[kind](o,t,observed);assert.equal(result.operationDigest,o.digest);assert.equal(result.providerEvidence,false)}
+ if(kind==='capture-phase'){const map=await assets.takeCaptureInputs(o,t,observed);for(const [path,b] of Object.entries(raw[phase]))assert.deepEqual(map.readAsset(path).body,b);captureInputs++}
+ if(kind==='staging-promotion')phase='after';
  journal.push(o.slot);
  return {fixtureOnly:true,slot:o.slot};
 };
@@ -78,6 +93,8 @@ const run=makeGithubRouteControllerReview({
 });
 assert.equal((await run()).status,'fixture-sequence-complete');
 assert.deepEqual(journal,data.ops.map(o=>o.slot));
+assert.equal(captureInputs,2);assert.equal(providerCalls,data.ops.filter(o=>['deployment-proof','service-identity','asset-read'].includes(o.kind)).length);
+console.log('PASS: '+providerCalls+' distinct deployment/service/asset fixture calls behind real PostgreSQL observations; two bounded capture input maps from exact baseline RPC source');
 await assert.rejects(run());
 assert.equal(sql('SELECT count(*) FROM '+schema+'.operation WHERE terminal_at IS NOT NULL'),String(data.ops.length));
 assert.equal(sql('SELECT count(*) FROM '+schema+'.operation WHERE consumed_at IS NOT NULL AND kind IN (\'private-create\',\'private-read\')'),'12');

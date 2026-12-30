@@ -93,7 +93,7 @@ jobs:
           if psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql" > /tmp/route-guard.log 2>&1; then exit 1; fi
           grep 'route fixture prerequisites not established' /tmp/route-guard.log
           PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"
-          node "$p/mike-github-route-reservation.review.test.mjs"
+          MIKE_SERVICE_FIXTURE_SOURCE="$RUNNER_TEMP/mike-visual-assets-service.mjs" node "$p/mike-github-route-reservation.review.test.mjs"
   synthetic-aggregate-containment:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04
