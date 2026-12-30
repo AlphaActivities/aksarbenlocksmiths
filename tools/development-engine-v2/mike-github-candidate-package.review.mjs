@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFile,readdir,lstat,writeFile} from 'node:fs/promises';
 import {join,relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {sealInactiveVersionReview} from './mike-github-inactive-version-seal.review.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const digest=x=>sha(JSON.stringify(x));
 const isHex=x=>/^[a-f0-9]{64}$/.test(x);
@@ -16,6 +17,11 @@ if(phase==='compare'){
  assert.equal(b.lockDigest,a.lockDigest);assert.equal(b.previewLockDigest,a.previewLockDigest);assert.equal(b.configDigest,a.configDigest);
  assert.equal(b.queueMarginPx,20);assert.equal(a.queueMarginPx,28);
  assert.notEqual(b.manifestDigest,a.manifestDigest);assert.notEqual(b.cssDigest,a.cssDigest);assert.notEqual(b.workerBundleDigest,a.workerBundleDigest);
+ assert.equal(b.workerBundleDigest,'bc010ac12df230e1958c60614a4c8471e2bea0bf6eabc90b81d45c3e5ba88f4f');
+ assert.equal(a.workerBundleDigest,'99d5cc1c5d762ce3f5bc814d598f4d30fdac8f14cb1c8b5684977382c28ed008');
+ assert.equal(b.manifestDigest,'2b3c57e105f9df38eb0b238ddd54e6b401ab6a4a4503c585753e2dc945b5936c');
+ assert.equal(a.manifestDigest,'45fbbcf7178b442e9f42d8f6bfc00eed569ef2e72f0292c4bffc277ac595d35f');
+ assert.equal(a.seal?.fixtureOnly,true);
  for(const v of [b,a])assert.ok(isHex(v.manifestDigest)&&isHex(v.workerBundleDigest)&&v.visualAssetCount===3&&v.visualAssetBytes>0&&v.workerBundleBytes>0);
  console.log('PASS: actual immutable Git source builds; both version-upload dry runs; three allowlisted visual assets per phase; compiled CSS margin 20-to-28 with retained radius/accent; no content artifacts, provider credentials, upload or deployment');
  console.log('REVIEW_BUILD_FINGERPRINTS '+JSON.stringify({kind:'inactive-candidate-local-build-review',executionAuthorized:false,uploadAuthorized:false,before:b,after:a}));
@@ -45,7 +51,25 @@ if(phase==='compare'){
  const files=[];
  async function walk(d){for(const name of (await readdir(d)).sort()){const f=join(d,name);const st=await lstat(f);assert.ok(!st.isSymbolicLink());if(st.isDirectory())await walk(f);else{assert.ok(st.isFile()&&st.size<=25000000);const b=await readFile(f);files.push({path:relative(out,f),length:b.length,sha256:sha(b)})}}}
  await walk(out);
- const bundle=files.filter(x=>/\.(?:m?js)$/.test(x.path));assert.ok(bundle.length>0);
+ const bundle=files.filter(x=>/\.(?:m?js)$/.test(x.path));assert.equal(bundle.length,1);assert.equal(bundle[0].path,'gateway.js');
  const summary={phase,commit,node:process.version,wrangler:'4.168.0',queueMarginPx:margin,visualAssetCount:map.length,visualAssetBytes,manifestDigest:digest(map.map(({path,length,sha256})=>({path,sha256,length}))),cssDigest:css.sha256,lockDigest:sha(await readFile(join(dir,'../../package-lock.json'))),previewLockDigest:sha(await readFile(join(dir,'package-lock.json'))),configDigest:sha(await readFile(join(dir,'wrangler.json'))),workerBundleDigest:digest(bundle),workerBundleBytes:bundle.reduce((n,x)=>n+x.length,0),dryRun:true};
+ summary.moduleSha256=bundle[0].sha256;
+ if(phase==='after'){
+  const moduleBytes=await readFile(join(out,'gateway.js'));
+  const options={mode:'inactive-version-body-review-only',moduleBytes,baselineVersion:'11111111-1111-4111-8111-111111111111'};
+  const seal=sealInactiveVersionReview(options),body=seal.copyBody(),decoded=JSON.parse(body.toString('utf8'));
+  assert.equal(decoded.main_module,'gateway.js');assert.equal(decoded.modules.length,1);assert.equal(sha(Buffer.from(decoded.modules[0].content_base64,'base64')),bundle[0].sha256);
+  assert.equal(decoded.bindings.length,4);
+  assert.equal(decoded.bindings.filter(x=>x.type==='inherit'&&x.version_id===options.baselineVersion).length,3);
+  assert.equal(decoded.bindings.filter(x=>x.type==='version_metadata').length,1);
+  assert.equal(seal.summary.bodySha256,sha(body));assert.equal(seal.summary.bodyBytes,body.length);
+  assert.equal(sealInactiveVersionReview(options).summary.bodySha256,seal.summary.bodySha256);
+  assert.throws(()=>sealInactiveVersionReview({...options,baselineVersion:'latest'}));
+  assert.throws(()=>sealInactiveVersionReview({...options,mode:'live'}));
+  const altered=Buffer.from(moduleBytes);altered[0]^=1;
+  assert.throws(()=>sealInactiveVersionReview({...options,moduleBytes:altered}));
+  summary.seal={...seal.summary,fixtureOnly:true,actualPrivateRequestDigest:null};
+  console.log('PASS: deterministic modern version JSON body, exact module replay, immutable binding inheritance, latest/live/tampering denied; fixture version, no upload');
+ }
  await writeFile(save,JSON.stringify(summary),{mode:0o600,flag:'wx'});
 }
