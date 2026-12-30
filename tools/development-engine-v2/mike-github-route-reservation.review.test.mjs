@@ -11,7 +11,7 @@ assert.equal(createHash('sha256').update(await readFile(source)).digest('hex'),'
 const {makePrivateVisualAssetService}=await import(pathToFileURL(source));
 const raw={before:{'/admin/index.html':Buffer.from('<html>before</html>'),'/assets/a.css':Buffer.from('.queue{margin:20px}')},after:{'/admin/index.html':Buffer.from('<html>after</html>'),'/assets/b.css':Buffer.from('.queue{margin:28px}')}};
 const digest=x=>createHash('sha256').update(x).digest('hex');
-function release(phase,r){const assets=Object.entries(raw[phase]).map(([path,b])=>({path,length:b.length,sha256:digest(b)}));return {...r,assets,manifestDigest:digest(JSON.stringify(assets))}}
+function release(phase,r){const assets=Object.entries(raw[phase]).map(([path,b])=>({path,sha256:digest(b),length:b.length}));return {...r,assets,manifestDigest:digest(JSON.stringify(assets))}}
 const p=makeGithubRoutePlanReview({...args,before:release('before',before),after:release('after',after)}), data=JSON.parse(p.canonical);
 const schema='engine_v2_mike_github_route_fixture';
 const q=x=>"'"+String(x).replaceAll("'","''")+"'";
