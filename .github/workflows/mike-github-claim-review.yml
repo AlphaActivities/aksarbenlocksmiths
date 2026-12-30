@@ -25,6 +25,7 @@ on:
       - 'tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs'
       - 'tools/development-engine-v2/phased-capture-review/**'
       - 'tools/development-engine-v2/mike-github-phased-containers.review.sh'
+      - 'tools/development-engine-v2/mike-github-durable-container*.review.sh'
       - '.github/workflows/mike-github-claim-review.yml'
 permissions:
   contents: read
@@ -152,5 +153,14 @@ jobs:
       - run: bash tools/development-engine-v2/mike-github-chromium-fixture.review.sh
 
 
-      - name: Verify two separately closed sandboxed Chromium containers
-        run: bash tools/development-engine-v2/mike-github-phased-containers.review.sh
+      - name: Verify durable route through two actual sandboxed Chromium containers
+        env:
+          MIKE_DURABLE_PHASE_REVIEW: 'yes'
+        run: |
+          set -eu
+          p=tools/development-engine-v2
+          PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"
+          git fetch --no-tags --depth=1 origin 5881856e33b53e849c36d0ba1b9c598ed49f4388
+          svc="$RUNNER_TEMP/mike-durable-visual-assets-service.mjs"
+          git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
+          MIKE_SERVICE_FIXTURE_SOURCE="$svc" bash "$p/mike-github-durable-containers.review.sh"
