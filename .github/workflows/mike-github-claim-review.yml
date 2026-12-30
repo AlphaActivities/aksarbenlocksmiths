@@ -89,7 +89,7 @@ jobs:
         run: |
           set -eu
           p=tools/development-engine-v2
-          node --test "$p/mike-github-route-plan.review.test.mjs"
+          node --test "$p/mike-github-route-plan.review.test.mjs" "$p/mike-github-route-assets.review.test.mjs"
           if psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql" > /tmp/route-guard.log 2>&1; then exit 1; fi
           grep 'route fixture prerequisites not established' /tmp/route-guard.log
           PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"

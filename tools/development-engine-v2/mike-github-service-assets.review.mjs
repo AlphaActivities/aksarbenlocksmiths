@@ -27,6 +27,17 @@ export function makePrivateServiceAssetsReview({mode,release,manifest,binding,re
   readAsset:async({path,version})=>{
    const a=entries.find(x=>x.path===path);need(a&&version===pinned.version);
    const res=await binding.readAsset({path,version});
+   return readBoundedServiceAssetReview(res,a,version);
+  }});
+ return async()=>{
+  const assets=await open();
+  return Object.freeze({...assets,transport:'named-service-rpc-review',lengthSource:'bounded-digest-verified-local-bytes',providerEvidence:false,executionAuthorized:false});
+ };
+}
+
+// Shared bounded RPC reader; callers must admit and pin the operation first.
+export async function readBoundedServiceAssetReview(res,a,version){
+ const path=a.path;
    // Native RPC Response may omit Content-Length. Never invent a provider
    // claim: derive length locally only after a bounded exact digest check.
    try{
@@ -37,9 +48,4 @@ export function makePrivateServiceAssetsReview({mode,release,manifest,binding,re
     need(n===a.length&&sha(bytes)===a.sha256);
     return new Response(bytes,{headers:{'content-type':type(path),'x-alpha-visual-version':version,'content-length':String(n)}});
    }catch{try{await res?.body?.cancel()}catch{}throw Error('private service asset review held')}
-  }});
- return async()=>{
-  const assets=await open();
-  return Object.freeze({...assets,transport:'named-service-rpc-review',lengthSource:'bounded-digest-verified-local-bytes',providerEvidence:false,executionAuthorized:false});
- };
 }

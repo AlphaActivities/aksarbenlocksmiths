@@ -66,7 +66,7 @@ export function makeGithubRouteControllerReview({plan,verifyPlan,reservePlan,cla
     const observed=await observe(ticket);
     need(observed?.status==='persistent-reservation-observed'&&observed.planDigest===ticket.planDigest&&observed.operationDigest===ticket.operationDigest&&observed.slot===o.slot&&observed.hold===true);
     need(await verifyLease(ticket)===true);
-    const result=await effects[o.kind](Object.freeze(JSON.parse(JSON.stringify(o))),ticket);
+    const result=await effects[o.kind](Object.freeze(JSON.parse(JSON.stringify(o))),ticket,Object.freeze({...observed}));
     const proof=await terminal(ticket,result);
     need(proof?.status==='independent-operation-success'&&proof.slot===o.slot&&proof.operationDigest===o.digest&&proof.planDigest===plan.digest&&hex(proof.proofDigest,64)&&await verifyTerminal(ticket,proof)===true);
    }
