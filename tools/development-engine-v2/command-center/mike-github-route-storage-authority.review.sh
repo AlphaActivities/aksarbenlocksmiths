@@ -115,11 +115,11 @@ UPDATE engine_v2_mike_github_route.operation SET terminal_at=NULL,terminal_diges
 UPDATE engine_v2_mike_github_route.operation SET claimed_at=NULL,jti_digest=NULL,binding_digest=NULL,lease_digest=NULL,observed_at=NULL,consumed_at=NULL,request_digest=NULL WHERE slot=13;
 \connect postgres mike_provider_mediated_fixture
 SET request.jwt.claim.sub='11111111-1111-1111-1111-111111111111';
-DO $ DECLARE k text:='review-fresh/'||repeat('f',64)||'/before/5881856e33b53e849c36d0ba1b9c598ed49f4388/11111111-1111-1111-1111-111111111111/390.png'; BEGIN
+DO $$ DECLARE k text:='review-fresh/'||repeat('f',64)||'/before/5881856e33b53e849c36d0ba1b9c598ed49f4388/11111111-1111-1111-1111-111111111111/390.png'; BEGIN
  INSERT INTO storage.objects VALUES('alpha-v2-mike-evidence',k);
  IF EXISTS(SELECT 1 FROM storage.objects WHERE name=k) THEN RAISE EXCEPTION 'writer read admitted'; END IF;
  BEGIN INSERT INTO storage.objects VALUES('alpha-v2-mike-evidence',replace(k,'390.png','820.png')); RAISE EXCEPTION 'wrong path admitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 \connect postgres postgres
 SELECT 'PASS: dormant identity gate, native-policy actor, separate claim consistency, untrusted login and role OID denial, managed authority hold, legacy preserved; provider JWT mediation NOT verified';
 SQL
