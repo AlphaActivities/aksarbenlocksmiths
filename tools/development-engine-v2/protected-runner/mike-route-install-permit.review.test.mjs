@@ -22,7 +22,7 @@ if(process.argv[2]==='--emit-fixture' && process.argv[3]) {
     assert.equal(r.packageSha256,pkg.packageSha256);
     assert.ok(r.sql.indexOf('LOCK TABLE')<r.sql.indexOf('CREATE ROLE mike_route_owner'));
     assert.ok(r.sql.indexOf('INSERT INTO engine_v2_mike_github_route.fixture_install_receipt')<r.sql.indexOf('COMMIT;'));
-    assert.ok(r.sql.includes('EXCEPT ALL')); assert.ok(r.sql.includes(r.manifestDigest));
+    assert.ok(r.sql.includes('EXCEPT ALL')); assert.ok(!/DO \$(?!\$)/.test(r.sql)); assert.ok(!/END \$;/.test(r.sql)); assert.ok(r.sql.includes(r.manifestDigest));
   });
   for(const [name,change] of [
     ['altered source',{source:Buffer.concat([source,Buffer.from(' ')])}],

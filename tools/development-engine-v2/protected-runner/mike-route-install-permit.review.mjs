@@ -42,7 +42,7 @@ export function composeFixturePackage(source, core) {
     "END $$;",
     // Fixture simulates the observed legacy ADMIN-only membership without granting
     // direct UPDATE/DELETE/TRUNCATE rights on the legacy ledger.
-    "DO $ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE roleid='fixture_legacy_capacity_owner'::regrole AND member=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND admin_option) OR pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') THEN RAISE EXCEPTION 'fixture legacy lock authority absent or excessive'; END IF; END $;",
+    "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE roleid='fixture_legacy_capacity_owner'::regrole AND member=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND admin_option) OR pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') THEN RAISE EXCEPTION 'fixture legacy lock authority absent or excessive'; END IF; END $$;",
     "CREATE TEMP TABLE fixture_members_before ON COMMIT DROP AS "+memberSnapshot+";",
     "GRANT fixture_legacy_capacity_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;",
     "SET LOCAL ROLE fixture_legacy_capacity_owner;",
@@ -50,7 +50,7 @@ export function composeFixturePackage(source, core) {
     "RESET ROLE;",
     "REVOKE SET OPTION FOR fixture_legacy_capacity_owner FROM CURRENT_USER;",
     "CREATE TEMP TABLE fixture_members_after ON COMMIT DROP AS "+memberSnapshot+";",
-    "DO $ BEGIN IF pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') OR EXISTS((SELECT * FROM pg_temp.fixture_members_before EXCEPT ALL SELECT * FROM pg_temp.fixture_members_after) UNION ALL (SELECT * FROM pg_temp.fixture_members_after EXCEPT ALL SELECT * FROM pg_temp.fixture_members_before)) THEN RAISE EXCEPTION 'fixture legacy membership changed'; END IF; END $;",
+    "DO $$ BEGIN IF pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') OR EXISTS((SELECT * FROM pg_temp.fixture_members_before EXCEPT ALL SELECT * FROM pg_temp.fixture_members_after) UNION ALL (SELECT * FROM pg_temp.fixture_members_after EXCEPT ALL SELECT * FROM pg_temp.fixture_members_before)) THEN RAISE EXCEPTION 'fixture legacy membership changed'; END IF; END $$;",
     // SHARE blocks concurrent row mutations. Missing storage lock privilege aborts.
     "LOCK TABLE "+tables.slice(4).join(',')+" IN SHARE MODE;",
     "CREATE TEMP TABLE fixture_install_before ON COMMIT DROP AS "+snapshot+";",
