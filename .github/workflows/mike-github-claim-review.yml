@@ -21,6 +21,7 @@ on:
       - 'tools/development-engine-v2/mike-github-route-*.review*.mjs'
       - 'tools/development-engine-v2/command-center/mike-github-route-reservation.review.sql'
       - 'tools/development-engine-v2/command-center/mike-github-route-dormant-install.review.*'
+      - 'tools/development-engine-v2/command-center/mike-github-route-storage-policies.review.*'
       - 'tools/development-engine-v2/protected-runner/**'
       - 'tools/development-engine-v2/mike-github-storage-route-binding.review.mjs'
       - 'tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs'
@@ -108,6 +109,13 @@ jobs:
           PGDATABASE: postgres
           PGPASSWORD: fixture
         run: bash tools/development-engine-v2/command-center/mike-github-route-dormant-install.review.sh
+      - name: Verify ledger-bound fresh storage policy with separate consumed operations
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: bash tools/development-engine-v2/command-center/mike-github-route-storage-policies.review.sh
   synthetic-aggregate-containment:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
     runs-on: ubuntu-24.04

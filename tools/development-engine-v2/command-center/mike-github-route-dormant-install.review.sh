@@ -42,8 +42,8 @@ DECLARE n oid:='engine_v2_mike_github_route'::regnamespace; r record; f record; 
 BEGIN
  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator') AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit)<>4 THEN RAISE EXCEPTION 'role flags'; END IF;
  IF EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles p ON p.oid=m.roleid WHERE p.rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator') AND (m.member<>'route_dormant_migrator'::regrole OR m.set_option OR m.inherit_option)) THEN RAISE EXCEPTION 'runtime memberships'; END IF;
- IF (SELECT count(*) FROM pg_class WHERE relnamespace=n AND relkind='r' AND relrowsecurity AND relforcerowsecurity AND relowner='mike_route_owner'::regrole)<>3 THEN RAISE EXCEPTION 'table isolation'; END IF;
- IF (SELECT count(*) FROM pg_proc WHERE pronamespace=n AND prosecdef AND proowner='mike_route_owner'::regrole AND proconfig=ARRAY['search_path=pg_catalog, pg_temp'])<>8 THEN RAISE EXCEPTION 'RPC isolation'; END IF;
+ IF (SELECT count(*) FROM pg_class WHERE relnamespace=n AND relkind='r' AND relrowsecurity AND relforcerowsecurity AND relowner='mike_route_owner'::regrole)<>4 THEN RAISE EXCEPTION 'table isolation'; END IF;
+ IF (SELECT count(*) FROM pg_proc WHERE pronamespace=n AND prosecdef AND proowner='mike_route_owner'::regrole AND proconfig=ARRAY['search_path=pg_catalog, pg_temp'])<>9 THEN RAISE EXCEPTION 'RPC isolation'; END IF;
  FOR r IN SELECT oid,rolname FROM pg_roles WHERE rolname IN ('authenticated','mike_route_claim','mike_route_observe','mike_route_mediator','route_dormant_migrator') LOOP
   IF EXISTS(SELECT 1 FROM pg_class c WHERE c.relnamespace=n AND c.relkind='r' AND (has_table_privilege(r.oid,c.oid,'SELECT') OR has_table_privilege(r.oid,c.oid,'INSERT') OR has_table_privilege(r.oid,c.oid,'UPDATE') OR has_table_privilege(r.oid,c.oid,'DELETE'))) THEN RAISE EXCEPTION 'direct table privilege: %',r.rolname; END IF;
   FOR f IN SELECT oid,proname FROM pg_proc WHERE pronamespace=n LOOP
@@ -58,12 +58,12 @@ DO $$
 DECLARE h text:=repeat('a',64);
 BEGIN
  IF (SELECT count(*) FROM engine_v2_mike_github_route.installation WHERE singleton AND assignment='8019' AND NOT enabled AND schema_revision=1)<>1 THEN RAISE EXCEPTION 'installation state'; END IF;
- IF engine_v2_mike_github_route.reserve('{}',h) OR engine_v2_mike_github_route.claim(h,h,1,h) OR engine_v2_mike_github_route.observe(h,h,1,h) OR engine_v2_mike_github_route.settle(h,h,1,h,h) OR engine_v2_mike_github_route.settled(h,h,1,h,h) OR engine_v2_mike_github_route.claim_broker(h,h,1,h,h,h,h) OR engine_v2_mike_github_route.observe_broker(h,h,1,h,h,h,h) OR engine_v2_mike_github_route.consume_broker(h,h,1,h,h,h,h) THEN RAISE EXCEPTION 'dormant RPC accepted'; END IF;
+ IF engine_v2_mike_github_route.storage_allowed('alpha-v2-mike-evidence','unbound','write') OR engine_v2_mike_github_route.reserve('{}',h) OR engine_v2_mike_github_route.claim(h,h,1,h) OR engine_v2_mike_github_route.observe(h,h,1,h) OR engine_v2_mike_github_route.settle(h,h,1,h,h) OR engine_v2_mike_github_route.settled(h,h,1,h,h) OR engine_v2_mike_github_route.claim_broker(h,h,1,h,h,h,h) OR engine_v2_mike_github_route.observe_broker(h,h,1,h,h,h,h) OR engine_v2_mike_github_route.consume_broker(h,h,1,h,h,h,h) THEN RAISE EXCEPTION 'dormant RPC accepted'; END IF;
  BEGIN UPDATE engine_v2_mike_github_route.installation SET enabled=true; RAISE EXCEPTION 'enabled'; EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN INSERT INTO engine_v2_mike_github_route.reservation(plan_digest,grant_digest,expires_at) VALUES(h,h,now()+interval '5 minutes'); RAISE EXCEPTION 'reserved'; EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN INSERT INTO engine_v2_mike_github_route.operation(slot,digest,kind,budget) VALUES(1,h,'deployment-proof',ARRAY[1,0,1,0,0,1,0]); RAISE EXCEPTION 'debit inserted'; EXCEPTION WHEN check_violation THEN NULL; END;
- IF EXISTS(SELECT 1 FROM engine_v2_mike_github_route.reservation) OR EXISTS(SELECT 1 FROM engine_v2_mike_github_route.operation) THEN RAISE EXCEPTION 'unexpected work'; END IF;
+ IF EXISTS(SELECT 1 FROM engine_v2_mike_github_route.reservation) OR EXISTS(SELECT 1 FROM engine_v2_mike_github_route.operation) OR EXISTS(SELECT 1 FROM engine_v2_mike_github_route.storage_scope) THEN RAISE EXCEPTION 'unexpected work'; END IF;
 END $$;
 RESET ROLE;
 SQL
-echo 'PASS: restricted PG17 dormant route installation, no runtime access, eight RPCs denied, no reservation/debit/activation, legacy checkpoint unchanged'
+echo 'PASS: restricted PG17 dormant route installation, no runtime access, nine RPCs denied, no reservation/debit/activation, legacy checkpoint unchanged'

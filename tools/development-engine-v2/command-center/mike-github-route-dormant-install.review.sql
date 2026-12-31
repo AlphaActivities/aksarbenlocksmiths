@@ -54,6 +54,67 @@ ALTER TABLE engine_v2_mike_github_route.operation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE engine_v2_mike_github_route.operation FORCE ROW LEVEL SECURITY;
 CREATE POLICY owner_only ON engine_v2_mike_github_route.reservation TO mike_route_owner USING(true) WITH CHECK(true);
 CREATE POLICY owner_only ON engine_v2_mike_github_route.operation TO mike_route_owner USING(true) WITH CHECK(true);
+-- Binding is prepared only by a future reviewed admission migration. This
+-- dormant schema cannot hold a scope or activate. No runtime role owns rows.
+CREATE TABLE engine_v2_mike_github_route.storage_scope(
+ screenshot_slot int PRIMARY KEY CHECK(screenshot_slot BETWEEN 1 AND 6),
+ plan_digest text NOT NULL REFERENCES engine_v2_mike_github_route.reservation(plan_digest),
+ grant_digest text NOT NULL CHECK(grant_digest ~ '^[a-f0-9]{64}$'),
+ run_nonce text NOT NULL CHECK(run_nonce ~ '^[a-f0-9]{64}$'),
+ phase text NOT NULL, commit_sha text NOT NULL, version uuid NOT NULL, width int NOT NULL,
+ object_key text NOT NULL UNIQUE,
+ writer_id uuid NOT NULL, reader_id uuid NOT NULL CHECK(writer_id<>reader_id),
+ capture_slot int NOT NULL REFERENCES engine_v2_mike_github_route.operation(slot),
+ write_slot int NOT NULL UNIQUE REFERENCES engine_v2_mike_github_route.operation(slot),
+ read_slot int NOT NULL UNIQUE REFERENCES engine_v2_mike_github_route.operation(slot),
+ capture_operation_digest text NOT NULL CHECK(capture_operation_digest ~ '^[a-f0-9]{64}$'),
+ capture_terminal_digest text NOT NULL CHECK(capture_terminal_digest ~ '^[a-f0-9]{64}$'),
+ capture_proof_digest text NOT NULL CHECK(capture_proof_digest ~ '^[a-f0-9]{64}$'),
+ manifest_digest text NOT NULL CHECK(manifest_digest ~ '^[a-f0-9]{64}$'),
+ release_digest text NOT NULL CHECK(release_digest ~ '^[a-f0-9]{64}$'),
+ png_digest text NOT NULL CHECK(png_digest ~ '^[a-f0-9]{64}$'),
+ png_bytes int NOT NULL CHECK(png_bytes BETWEEN 57 AND 700000),
+ write_operation_digest text NOT NULL CHECK(write_operation_digest ~ '^[a-f0-9]{64}$'),
+ read_operation_digest text NOT NULL CHECK(read_operation_digest ~ '^[a-f0-9]{64}$'),
+ write_request_digest text NOT NULL CHECK(write_request_digest ~ '^[a-f0-9]{64}$'),
+ read_request_digest text NOT NULL CHECK(read_request_digest ~ '^[a-f0-9]{64}$'),
+ expires_at timestamptz NOT NULL, revoked bool NOT NULL DEFAULT false,
+ CHECK(capture_slot<write_slot AND read_slot=write_slot+1),
+ CHECK(write_operation_digest<>read_operation_digest AND write_request_digest<>read_request_digest),
+ CHECK(phase=CASE WHEN screenshot_slot<=3 THEN 'before' ELSE 'after' END),
+ CHECK(commit_sha=CASE WHEN screenshot_slot<=3 THEN '5881856e33b53e849c36d0ba1b9c598ed49f4388' ELSE 'd39a24009d420f00e1d9bc6b0715f4a326a32069' END),
+ CHECK(width=(ARRAY[390,820,1440])[((screenshot_slot-1)%3)+1]),
+ CHECK(object_key='review-fresh/'||run_nonce||'/'||phase||'/'||commit_sha||'/'||version||'/'||width||'.png'),
+ CONSTRAINT dormant_storage_no_rows CHECK(false));
+ALTER TABLE engine_v2_mike_github_route.storage_scope ENABLE ROW LEVEL SECURITY;
+ALTER TABLE engine_v2_mike_github_route.storage_scope FORCE ROW LEVEL SECURITY;
+CREATE POLICY owner_only ON engine_v2_mike_github_route.storage_scope TO mike_route_owner USING(true) WITH CHECK(true);
+-- No application role gets execute in the dormant install. Separate reviewed
+-- storage owner and auth schema grants are prerequisites, not assumed.
+CREATE FUNCTION engine_v2_mike_github_route.storage_allowed(b text,k text,a text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE actor uuid;
+BEGIN
+ IF b IS DISTINCT FROM 'alpha-v2-mike-evidence' OR a IS NULL OR a NOT IN ('write','read')
+ OR NOT EXISTS(SELECT 1 FROM engine_v2_mike_github_route.installation WHERE singleton AND enabled) THEN RETURN false; END IF;
+ actor:=auth.uid();
+ IF actor IS NULL THEN RETURN false; END IF;
+ RETURN EXISTS(
+  SELECT 1 FROM engine_v2_mike_github_route.storage_scope s
+  JOIN engine_v2_mike_github_route.reservation r ON r.plan_digest=s.plan_digest AND r.grant_digest=s.grant_digest
+  JOIN engine_v2_mike_github_route.operation c ON c.slot=s.capture_slot AND c.kind='capture-phase' AND c.digest=s.capture_operation_digest
+  JOIN engine_v2_mike_github_route.operation w ON w.slot=s.write_slot AND w.kind='private-create' AND w.digest=s.write_operation_digest
+  JOIN engine_v2_mike_github_route.operation q ON q.slot=s.read_slot AND q.kind='private-read' AND q.digest=s.read_operation_digest
+  JOIN engine_v2_mike_github_route.operation o ON o.slot=CASE WHEN a='write' THEN s.write_slot ELSE s.read_slot END
+  WHERE k=s.object_key AND NOT r.revoked AND NOT s.revoked AND r.expires_at>statement_timestamp() AND s.expires_at>statement_timestamp()
+  AND c.terminal_at IS NOT NULL AND c.terminal_digest=s.capture_terminal_digest
+  AND o.claimed_at IS NOT NULL AND o.jti_digest IS NOT NULL AND o.binding_digest IS NOT NULL AND o.lease_digest IS NOT NULL
+  AND o.observed_at>=o.claimed_at AND o.consumed_at>=o.observed_at AND o.terminal_at IS NULL
+  AND NOT EXISTS(SELECT 1 FROM engine_v2_mike_github_route.operation prior WHERE prior.slot<o.slot AND prior.terminal_at IS NULL)
+  AND ((a='write' AND actor=s.writer_id AND o.request_digest=s.write_request_digest)
+    OR (a='read' AND actor=s.reader_id AND o.request_digest=s.read_request_digest AND w.terminal_at IS NOT NULL AND w.request_digest=s.write_request_digest)));
+ EXCEPTION WHEN insufficient_privilege OR undefined_function OR invalid_schema_name THEN RETURN false;
+END $$;
 -- Deliberately nonfunctional until a separate reviewed activation migration
 -- binds the exact signed grant, seven-dimensional provider capacity and route.
 -- Never allow the disposable fixture plan to activate the installed schema.
