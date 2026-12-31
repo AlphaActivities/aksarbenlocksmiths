@@ -10,6 +10,8 @@ const fail = () => { throw new Error('dormant fixture permit rejected'); };
 const canonical = x => JSON.stringify(x);
 const coreKeys = ['scope','assignment','reviewCommit','permitId','sourceSha256','sourceBytes','issuedAt','expiresAt'];
 const tables = ['engine_v2_mike_capacity.state','engine_v2_mike_capacity.batch','engine_v2_mike_capacity.reservation','engine_v2_mike_capacity.installation_receipt','storage.buckets','storage.objects'];
+const legacy = tables.slice(0,4);
+const memberSnapshot = "SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY to_jsonb(m)), '[]'::jsonb) AS rows FROM pg_auth_members m WHERE m.roleid='fixture_legacy_capacity_owner'::regrole AND m.member=(SELECT oid FROM pg_roles WHERE rolname=session_user)";
 const snapshot = tables.map(t => "SELECT '"+t+"' AS relation, coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)), '[]'::jsonb) AS rows FROM "+t+" r").join('\nUNION ALL\n');
 const marker = 'SELECT pg_advisory_xact_lock(1840098019,48);\n';
 const finish = 'RESET ROLE;\nREVOKE SET OPTION FOR mike_route_owner FROM CURRENT_USER;\n';
@@ -34,12 +36,23 @@ export function composeFixturePackage(source, core) {
   const issued=String(core.issuedAt);
   const pre= [
     "DO $$ BEGIN",
-    " IF current_user<>'route_dormant_migrator' OR session_user<>current_user OR current_database()<>'postgres' OR extract(epoch FROM clock_timestamp())*1000 NOT BETWEEN "+issued+" AND "+expiry+" THEN RAISE EXCEPTION 'fixture principal or time rejected'; END IF;",
+    " IF current_user<>'route_dormant_migrator' OR session_user<>current_user OR current_database()<>'postgres' OR extract(epoch FROM clock_timestamp())*1000 < "+issued+" OR extract(epoch FROM clock_timestamp())*1000 >= "+expiry+" THEN RAISE EXCEPTION 'fixture principal or time rejected'; END IF;",
     " IF NOT EXISTS(SELECT 1 FROM engine_v2_mike_capacity.installation_receipt WHERE permit_id='synthetic-old-consumed') THEN RAISE EXCEPTION 'synthetic legacy receipt required'; END IF;",
     " IF EXISTS(SELECT 1 FROM engine_v2_mike_capacity.installation_receipt WHERE permit_id='"+core.permitId+"') THEN RAISE EXCEPTION 'old permit replay'; END IF;",
     "END $$;",
-    // SHARE blocks concurrent row mutations. A missing lock privilege must abort.
-    "LOCK TABLE "+tables.join(',')+" IN SHARE MODE;",
+    // Fixture simulates the observed legacy ADMIN-only membership without granting
+    // direct UPDATE/DELETE/TRUNCATE rights on the legacy ledger.
+    "DO $ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE roleid='fixture_legacy_capacity_owner'::regrole AND member=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND admin_option) OR pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') THEN RAISE EXCEPTION 'fixture legacy lock authority absent or excessive'; END IF; END $;",
+    "CREATE TEMP TABLE fixture_members_before ON COMMIT DROP AS "+memberSnapshot+";",
+    "GRANT fixture_legacy_capacity_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;",
+    "SET LOCAL ROLE fixture_legacy_capacity_owner;",
+    "LOCK TABLE "+legacy.join(',')+" IN SHARE MODE;",
+    "RESET ROLE;",
+    "REVOKE SET OPTION FOR fixture_legacy_capacity_owner FROM CURRENT_USER;",
+    "CREATE TEMP TABLE fixture_members_after ON COMMIT DROP AS "+memberSnapshot+";",
+    "DO $ BEGIN IF pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') OR EXISTS((SELECT * FROM pg_temp.fixture_members_before EXCEPT ALL SELECT * FROM pg_temp.fixture_members_after) UNION ALL (SELECT * FROM pg_temp.fixture_members_after EXCEPT ALL SELECT * FROM pg_temp.fixture_members_before)) THEN RAISE EXCEPTION 'fixture legacy membership changed'; END IF; END $;",
+    // SHARE blocks concurrent row mutations. Missing storage lock privilege aborts.
+    "LOCK TABLE "+tables.slice(4).join(',')+" IN SHARE MODE;",
     "CREATE TEMP TABLE fixture_install_before ON COMMIT DROP AS "+snapshot+";",
     ""
   ].join('\n');
@@ -55,7 +68,7 @@ export function composeFixturePackage(source, core) {
   const post=[
     "CREATE TEMP TABLE fixture_install_after ON COMMIT DROP AS "+snapshot+";",
     "DO $$ BEGIN",
-    " IF extract(epoch FROM clock_timestamp())*1000>"+expiry+" OR EXISTS((SELECT * FROM pg_temp.fixture_install_before EXCEPT ALL SELECT * FROM pg_temp.fixture_install_after) UNION ALL (SELECT * FROM pg_temp.fixture_install_after EXCEPT ALL SELECT * FROM pg_temp.fixture_install_before)) THEN RAISE EXCEPTION 'fixture legacy or evidence state changed'; END IF;",
+    " IF extract(epoch FROM clock_timestamp())*1000>="+expiry+" OR EXISTS((SELECT * FROM pg_temp.fixture_install_before EXCEPT ALL SELECT * FROM pg_temp.fixture_install_after) UNION ALL (SELECT * FROM pg_temp.fixture_install_after EXCEPT ALL SELECT * FROM pg_temp.fixture_install_before)) THEN RAISE EXCEPTION 'fixture legacy or evidence state changed'; END IF;",
     "END $$;",
     ""
   ].join('\n');

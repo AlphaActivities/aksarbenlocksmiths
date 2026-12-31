@@ -14,6 +14,12 @@ CREATE TABLE engine_v2_mike_capacity.batch(id text PRIMARY KEY);
 CREATE TABLE engine_v2_mike_capacity.reservation(id text PRIMARY KEY);
 CREATE TABLE engine_v2_mike_capacity.installation_receipt(permit_id text PRIMARY KEY);
 INSERT INTO engine_v2_mike_capacity.installation_receipt VALUES('synthetic-old-consumed');
+CREATE ROLE fixture_legacy_capacity_owner NOLOGIN NOINHERIT NOCREATEROLE NOSUPERUSER NOBYPASSRLS;
+ALTER SCHEMA engine_v2_mike_capacity OWNER TO fixture_legacy_capacity_owner;
+ALTER TABLE engine_v2_mike_capacity.state OWNER TO fixture_legacy_capacity_owner;
+ALTER TABLE engine_v2_mike_capacity.batch OWNER TO fixture_legacy_capacity_owner;
+ALTER TABLE engine_v2_mike_capacity.reservation OWNER TO fixture_legacy_capacity_owner;
+ALTER TABLE engine_v2_mike_capacity.installation_receipt OWNER TO fixture_legacy_capacity_owner;
 CREATE ROLE route_dormant_migrator LOGIN CREATEROLE NOSUPERUSER BYPASSRLS PASSWORD 'fixture';
 GRANT CREATE ON DATABASE postgres TO route_dormant_migrator;
 GRANT USAGE ON SCHEMA engine_v2_mike_capacity,storage TO route_dormant_migrator;
@@ -44,15 +50,27 @@ printf '%s  %s\n' "$package" "$pkgdir/install.sql" | sha256sum -c -
 # Actual production lock authority is NOT established by this disposable test.
 psql -X -v ON_ERROR_STOP=1 -c 'GRANT SELECT ON storage.objects TO route_dormant_migrator'
 if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql" >"$log" 2>&1; then echo 'unexpected install without lock privilege'; exit 1; fi
+grep -F 'fixture legacy lock authority absent or excessive' "$log"
+test "$(psql -X -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_github_route'")" = 0
+# Mirror the observed ADMIN-only membership shape on the synthetic legacy owner.
+psql -X -v ON_ERROR_STOP=1 -c 'GRANT fixture_legacy_capacity_owner TO route_dormant_migrator WITH ADMIN TRUE, SET FALSE, INHERIT FALSE'
+PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 <<'SQL'
+GRANT fixture_legacy_capacity_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+REVOKE SET OPTION FOR fixture_legacy_capacity_owner FROM CURRENT_USER;
+SQL
+test "$(PGUSER=route_dormant_migrator psql -X -Atq -c "SELECT pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') OR has_table_privilege(current_user,'engine_v2_mike_capacity.state','UPDATE')")" = f
+# Even with legacy ADMIN, lack of storage lock permission still aborts.
+if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql" >"$log" 2>&1; then exit 1; fi
 grep -i 'permission denied' "$log"
 test "$(psql -X -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_github_route'")" = 0
-# Disposable synthetic tables only. Never infer these permissions exist or should be granted live.
-psql -X -v ON_ERROR_STOP=1 -c 'GRANT UPDATE ON ALL TABLES IN SCHEMA engine_v2_mike_capacity TO route_dormant_migrator; GRANT UPDATE ON storage.buckets,storage.objects TO route_dormant_migrator'
+test "$(PGUSER=route_dormant_migrator psql -X -Atq -c "SELECT pg_has_role(current_user,'fixture_legacy_capacity_owner','SET')")" = f
+# Synthetic storage lock authority only, matching the observed provider ACL shape.
+psql -X -v ON_ERROR_STOP=1 -c 'GRANT UPDATE ON storage.buckets,storage.objects TO route_dormant_migrator'
 # Deliberately altered test-only SQL, not submitted by the verified package path:
 # abort after receipt insertion to demonstrate that receipt, schema and roles roll back together.
-sed '/^COMMIT;$/i DO $ BEGIN RAISE EXCEPTION '\''injected fixture rollback after receipt'\''; END $;' "$pkgdir/install.sql" > "$pkgdir/rollback.sql"
+sed '/^COMMIT;$/i SELECT 1\/0;' "$pkgdir/install.sql" > "$pkgdir/rollback.sql"
 if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/rollback.sql" >"$log" 2>&1; then exit 1; fi
-grep -F 'injected fixture rollback after receipt' "$log"
+grep -F 'division by zero' "$log"
 test "$(psql -X -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_github_route'")" = 0
 test "$(psql -X -Atq -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator')")" = 0
 # Recheck exact approved fixture bytes and then apply once in the disposable DB.
@@ -61,8 +79,9 @@ PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql
 if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql" >"$log" 2>&1; then exit 1; fi
 grep -F 'route namespace or role collision' "$log"
 test "$(psql -X -Atq -c "SELECT count(*) FROM engine_v2_mike_github_route.fixture_install_receipt WHERE permit_id='$permit' AND manifest_digest='$manifest' AND scope='fixture-install-disabled-8019'")" = 1
+test "$(PGUSER=route_dormant_migrator psql -X -Atq -c "SELECT pg_has_role(current_user,'fixture_legacy_capacity_owner','SET') OR pg_has_role(current_user,'fixture_legacy_capacity_owner','USAGE') OR has_table_privilege(current_user,'engine_v2_mike_capacity.state','UPDATE')")" = f
 # Revoke disposable lock-grant test privileges; legacy data/ACLs are not modified live.
-psql -X -v ON_ERROR_STOP=1 -c 'REVOKE UPDATE ON ALL TABLES IN SCHEMA engine_v2_mike_capacity FROM route_dormant_migrator; REVOKE UPDATE ON storage.buckets,storage.objects FROM route_dormant_migrator; REVOKE SELECT ON storage.objects FROM route_dormant_migrator'
+psql -X -v ON_ERROR_STOP=1 -c 'REVOKE UPDATE ON storage.buckets,storage.objects FROM route_dormant_migrator; REVOKE SELECT ON storage.objects FROM route_dormant_migrator'
 reject 'route namespace or role collision'
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
