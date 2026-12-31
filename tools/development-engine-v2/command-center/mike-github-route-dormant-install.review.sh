@@ -21,7 +21,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA engine_v2_mike_capacity TO route_dormant_mi
 GRANT SELECT ON storage.buckets TO route_dormant_migrator;
 SQL
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+pkgdir=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$pkgdir"' EXIT
 reject(){
  if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$p" >"$log" 2>&1; then echo 'unexpected install success'; exit 1; fi
  grep -F "$1" "$log"
@@ -34,7 +35,34 @@ test "$(psql -X -Atq -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('mike_r
 psql -X -v ON_ERROR_STOP=1 -c 'UPDATE engine_v2_mike_capacity.state SET enabled=false'
 if psql -X -v ON_ERROR_STOP=1 -f "$p" >"$log" 2>&1; then exit 1; fi
 grep 'restricted route migration principal required' "$log"
-PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$p"
+# Verify the fixture signature and exact bytes before the first SQL submission.
+node --test tools/development-engine-v2/protected-runner/mike-route-install-permit.review.test.mjs
+node tools/development-engine-v2/protected-runner/mike-route-install-permit.review.test.mjs --emit-fixture "$pkgdir/install.sql"
+read -r permit manifest package < "$pkgdir/install.sql.receipt"
+printf '%s  %s\n' "$package" "$pkgdir/install.sql" | sha256sum -c -
+# This restricted principal cannot acquire the required mutation-blocking locks yet.
+# Actual production lock authority is NOT established by this disposable test.
+psql -X -v ON_ERROR_STOP=1 -c 'GRANT SELECT ON storage.objects TO route_dormant_migrator'
+if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql" >"$log" 2>&1; then echo 'unexpected install without lock privilege'; exit 1; fi
+grep -i 'permission denied' "$log"
+test "$(psql -X -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_github_route'")" = 0
+# Disposable synthetic tables only. Never infer these permissions exist or should be granted live.
+psql -X -v ON_ERROR_STOP=1 -c 'GRANT UPDATE ON ALL TABLES IN SCHEMA engine_v2_mike_capacity TO route_dormant_migrator; GRANT UPDATE ON storage.buckets,storage.objects TO route_dormant_migrator'
+# Deliberately altered test-only SQL, not submitted by the verified package path:
+# abort after receipt insertion to demonstrate that receipt, schema and roles roll back together.
+sed '/^COMMIT;$/i DO $ BEGIN RAISE EXCEPTION '\''injected fixture rollback after receipt'\''; END $;' "$pkgdir/install.sql" > "$pkgdir/rollback.sql"
+if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/rollback.sql" >"$log" 2>&1; then exit 1; fi
+grep -F 'injected fixture rollback after receipt' "$log"
+test "$(psql -X -Atq -c "SELECT count(*) FROM pg_namespace WHERE nspname='engine_v2_mike_github_route'")" = 0
+test "$(psql -X -Atq -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator')")" = 0
+# Recheck exact approved fixture bytes and then apply once in the disposable DB.
+printf '%s  %s\n' "$package" "$pkgdir/install.sql" | sha256sum -c -
+PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql"
+if PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 -f "$pkgdir/install.sql" >"$log" 2>&1; then exit 1; fi
+grep -F 'route namespace or role collision' "$log"
+test "$(psql -X -Atq -c "SELECT count(*) FROM engine_v2_mike_github_route.fixture_install_receipt WHERE permit_id='$permit' AND manifest_digest='$manifest' AND scope='fixture-install-disabled-8019'")" = 1
+# Revoke disposable lock-grant test privileges; legacy data/ACLs are not modified live.
+psql -X -v ON_ERROR_STOP=1 -c 'REVOKE UPDATE ON ALL TABLES IN SCHEMA engine_v2_mike_capacity FROM route_dormant_migrator; REVOKE UPDATE ON storage.buckets,storage.objects FROM route_dormant_migrator; REVOKE SELECT ON storage.objects FROM route_dormant_migrator'
 reject 'route namespace or role collision'
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
@@ -42,7 +70,7 @@ DECLARE n oid:='engine_v2_mike_github_route'::regnamespace; r record; f record; 
 BEGIN
  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator') AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit)<>4 THEN RAISE EXCEPTION 'role flags'; END IF;
  IF EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles p ON p.oid=m.roleid WHERE p.rolname IN ('mike_route_owner','mike_route_claim','mike_route_observe','mike_route_mediator') AND (m.member<>'route_dormant_migrator'::regrole OR m.set_option OR m.inherit_option)) THEN RAISE EXCEPTION 'runtime memberships'; END IF;
- IF (SELECT count(*) FROM pg_class WHERE relnamespace=n AND relkind='r' AND relrowsecurity AND relforcerowsecurity AND relowner='mike_route_owner'::regrole)<>4 THEN RAISE EXCEPTION 'table isolation'; END IF;
+ IF (SELECT count(*) FROM pg_class WHERE relnamespace=n AND relkind='r' AND relrowsecurity AND relforcerowsecurity AND relowner='mike_route_owner'::regrole)<>5 THEN RAISE EXCEPTION 'table isolation'; END IF;
  IF (SELECT count(*) FROM pg_proc WHERE pronamespace=n AND prosecdef AND proowner='mike_route_owner'::regrole AND proconfig=ARRAY['search_path=pg_catalog, pg_temp'])<>9 THEN RAISE EXCEPTION 'RPC isolation'; END IF;
  FOR r IN SELECT oid,rolname FROM pg_roles WHERE rolname IN ('authenticated','mike_route_claim','mike_route_observe','mike_route_mediator','route_dormant_migrator') LOOP
   IF EXISTS(SELECT 1 FROM pg_class c WHERE c.relnamespace=n AND c.relkind='r' AND (has_table_privilege(r.oid,c.oid,'SELECT') OR has_table_privilege(r.oid,c.oid,'INSERT') OR has_table_privilege(r.oid,c.oid,'UPDATE') OR has_table_privilege(r.oid,c.oid,'DELETE'))) THEN RAISE EXCEPTION 'direct table privilege: %',r.rolname; END IF;
@@ -66,4 +94,4 @@ BEGIN
 END $$;
 RESET ROLE;
 SQL
-echo 'PASS: restricted PG17 dormant route installation, no runtime access, nine RPCs denied, no reservation/debit/activation, legacy checkpoint unchanged'
+echo 'PASS: signed fixture package, receipt rollback and replay denial, restricted PG17 dormant route installation, no runtime access, nine RPCs denied, no reservation/debit/activation, legacy checkpoint unchanged'

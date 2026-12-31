@@ -1,0 +1,9 @@
+# Disabled route installation permit rehearsal
+
+Review only. No live permit, signer, authority, SQL transport, candidate upload, controller enablement or assignment execution is included.
+
+The fixture verifier pins the 17,217-byte source from PR48 head 6e9709dd269c34884dcd3442dabf5e01571f8783. An ephemeral Ed25519 fixture key signs the canonical distinct scope, exact source and generated package digest. The expected fixture key pin is supplied separately. Upload and execute scopes cannot pass. The verifier has no live execution method. The shell fixture only submits to the disposable localhost PG17 service after digest verification.
+
+The generated fixture SQL records the unique fixture permit and core manifest digest in a new owner-only FORCE-RLS receipt table, within the same atomic transaction as the dormant schema. A replay collides. The original ledger, receipt and storage metadata snapshots are compared under SHARE locks. A principal lacking lock privileges must fail; synthetic grants in CI only allow the rollback/commit rehearsal, and are revoked afterwards. This is NOT evidence of managed Supabase lock authority or a recommendation to expand the live migration role's privileges. The error-injected rollback file is deliberately not signed and only exercises disposable transaction semantics.
+
+Before the real disabled installation: obtain independently approved exact live package, separate installation permit with production trust pin and expiry/revocation check, scoped provider lock authority (or an independently reviewed equivalent), storage-owned policy authority, exact existing object/ledger pins, independent installation readback and rollback rehearsal. Keep existing legacy permit consumed. The real release workflow, private candidate upload and one-time 8019 execution remain separately gated. The fixture receipt is not a live receipt and cannot activate anything.
