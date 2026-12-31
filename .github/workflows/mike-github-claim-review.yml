@@ -1,0 +1,233 @@
+name: Mike GitHub Chromium claim and private transport review
+on:
+  pull_request:
+    branches: [review/mike-real-ledger-observation]
+    paths:
+      - 'tools/development-engine-v2/mike-github-fresh-storage.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-claim-port.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-evidence-intake.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-container-fixture.review.sh'
+      - 'tools/development-engine-v2/mike-github-chromium-fixture.review.*'
+      - 'tools/development-engine-v2/mike-github-workload-identity.review*.mjs'
+      - 'tools/development-engine-v2/mike-github-version-assets.review*.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-claim-debit.review.*'
+      - 'tools/development-engine-v2/command-center/mike-github-storage-scope.review*.sql'
+      - 'tools/development-engine-v2/trusted-runtime/mike-github-browser-intake.review.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-browser-intake.review.sql'
+      - 'tools/development-engine-v2/mike-github-supabase-provider.review.mjs'
+      - 'tools/development-engine-v2/mike-github-service-assets.review.mjs'
+      - 'tools/development-engine-v2/mike-github-provider-contract.review.test.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-provider-storage-policy*.sql'
+      - 'tools/development-engine-v2/mike-github-route-*.review*.mjs'
+      - 'tools/development-engine-v2/command-center/mike-github-route-reservation.review.sql'
+      - 'tools/development-engine-v2/command-center/mike-github-route-dormant-install.review.*'
+      - 'tools/development-engine-v2/command-center/mike-github-route-storage-policies.review.*'
+      - 'tools/development-engine-v2/command-center/mike-github-route-storage-authority*.review.*'
+      - 'tools/development-engine-v2/protected-runner/**'
+      - 'tools/development-engine-v2/mike-github-storage-route-binding.review.mjs'
+      - 'tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs'
+      - 'tools/development-engine-v2/phased-capture-review/**'
+      - 'tools/development-engine-v2/mike-github-phased-containers.review.sh'
+      - 'tools/development-engine-v2/mike-github-durable-container*.review.sh'
+      - 'tools/development-engine-v2/mike-github-candidate-package.review.*'
+      - '.github/workflows/mike-github-claim-review.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres-and-transport:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: bash tools/development-engine-v2/command-center/mike-github-claim-debit.review.sh
+      - name: Verify isolated private storage authorization after actual claim
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+          PGOPTIONS: '-c mike.github_storage_disposable_fixture=yes'
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-github-storage-scope.review.sql
+          psql -v ON_ERROR_STOP=1 -f tools/development-engine-v2/command-center/mike-github-storage-scope.review.test.sql
+      - run: node --test tools/development-engine-v2/mike-github-version-assets.review.test.mjs tools/development-engine-v2/mike-github-workload-identity.review.test.mjs tools/development-engine-v2/mike-github-fresh-storage.review.test.mjs tools/development-engine-v2/mike-github-claim-port.review.test.mjs tools/development-engine-v2/mike-github-evidence-intake.review.test.mjs
+      - name: Verify provider contracts against exact baseline service source
+        run: |
+          set -eu
+          git fetch --no-tags --depth=1 origin 5881856e33b53e849c36d0ba1b9c598ed49f4388
+          svc="$RUNNER_TEMP/mike-visual-assets-service.mjs"
+          git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
+          printf '%s  %s\n' 2f3da540460bdf8e6713f1b34941c9d9d3b1b4718e20a97ca55ffad3081a52cc "$svc" | sha256sum -c -
+          MIKE_SERVICE_FIXTURE_SOURCE="$svc" node --test tools/development-engine-v2/mike-github-provider-contract.review.test.mjs
+      - name: Verify phased capture, signed fixture closure and six-file bindings
+        run: node --test tools/development-engine-v2/phased-capture-review/{closure,host,phases,quarantine,slots}/*.test.mjs tools/development-engine-v2/phased-capture-review/integrated-capture.review.test.mjs
+      - name: Verify protected host and broker storage composition
+        run: node --test tools/development-engine-v2/mike-github-protected-storage-composition.review.test.mjs
+      - name: Verify dormant provider storage policy against isolated future plan shape
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2/command-center
+          psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.test.sql"
+          if psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.sql" > /tmp/provider-policy-guard.log 2>&1; then exit 1; fi
+          grep 'provider policy prerequisites not established' /tmp/provider-policy-guard.log
+          PGOPTIONS='-c mike.github_provider_policy_review=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.review.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/mike-github-provider-storage-policy.verify.sql"
+      - name: Verify route-specific plan and durable reservation
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2
+          node --test "$p/mike-github-route-plan.review.test.mjs" "$p/mike-github-route-assets.review.test.mjs"
+          if psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql" > /tmp/route-guard.log 2>&1; then exit 1; fi
+          grep 'route fixture prerequisites not established' /tmp/route-guard.log
+          PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"
+          MIKE_SERVICE_FIXTURE_SOURCE="$RUNNER_TEMP/mike-visual-assets-service.mjs" node "$p/mike-github-route-reservation.review.test.mjs"
+      - name: Verify dormant route installation with restricted PG17 migration principal
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: bash tools/development-engine-v2/command-center/mike-github-route-dormant-install.review.sh
+      - name: Verify ledger-bound fresh storage policy with separate consumed operations
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: bash tools/development-engine-v2/command-center/mike-github-route-storage-policies.review.sh
+      - name: Verify dormant native actor and explicit provider session identity boundary
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+        run: bash tools/development-engine-v2/command-center/mike-github-route-storage-authority.review.sh
+  synthetic-aggregate-containment:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      MIKE_DISPOSABLE_CONTAINER: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: bash tools/development-engine-v2/mike-github-container-fixture.review.sh
+  sandboxed-chromium-fixture:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: fixture
+      MIKE_DISPOSABLE_CHROMIUM: 'yes'
+      MIKE_BROWSER_INTAKE: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated restricted ledger and byte retention fixture
+        run: |
+          set -eu
+          p=tools/development-engine-v2/command-center
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE fixture_migrator LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'fixture'; GRANT CREATE ON DATABASE postgres TO fixture_migrator;"
+          PGUSER=fixture_migrator psql -v ON_ERROR_STOP=1 -f "$p/mike-capacity-bootstrap.review.sql"
+          PGOPTIONS='-c mike.pilot_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-bounded-pilot-ledger.review.sql"
+          PGOPTIONS='-c mike.github_claim_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-claim-debit.review.sql"
+          PGOPTIONS='-c mike.github_storage_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-storage-scope.review.sql"
+          PGOPTIONS='-c mike.real_ledger_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-real-ledger-observation.review.sql"
+          PGOPTIONS='-c mike.github_browser_intake_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/mike-github-browser-intake.review.sql"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/development-engine-v2/trusted-runtime
+      - run: bash tools/development-engine-v2/mike-github-chromium-fixture.review.sh
+
+
+      - name: Verify durable route through two actual sandboxed Chromium containers
+        env:
+          MIKE_DURABLE_PHASE_REVIEW: 'yes'
+        run: |
+          set -eu
+          p=tools/development-engine-v2
+          PGOPTIONS='-c mike.github_route_disposable_fixture=yes' psql -v ON_ERROR_STOP=1 -f "$p/command-center/mike-github-route-reservation.review.sql"
+          git fetch --no-tags --depth=1 origin 5881856e33b53e849c36d0ba1b9c598ed49f4388
+          svc="$RUNNER_TEMP/mike-durable-visual-assets-service.mjs"
+          git show 5881856e33b53e849c36d0ba1b9c598ed49f4388:preview/cloudflare/visual-assets-service.mjs > "$svc"
+          MIKE_SERVICE_FIXTURE_SOURCE="$svc" bash "$p/mike-github-durable-containers.review.sh"
+  inactive-candidate-package-review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      MIKE_INACTIVE_PACKAGE_REVIEW: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+      - run: bash tools/development-engine-v2/mike-github-candidate-package.review.sh
+
+  combined-dormant-install-and-controller-binding:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'review/mike-github-claim-debit'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify combined signed dormant transaction, rollback and readback
+        run: bash tools/development-engine-v2/command-center/mike-github-route-combined-install.review.sh
+      - name: Verify pinned protected controller late-bound storage policies
+        run: node --test tools/development-engine-v2/protected-runner/mike-protected-controller-binding.review.test.mjs

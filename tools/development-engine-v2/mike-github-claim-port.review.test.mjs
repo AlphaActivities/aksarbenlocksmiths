@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {makeClaimDebitPortReview} from './mike-github-claim-port.review.mjs';
+const h='a'.repeat(64);const input={slot:1,grantDigest:h,manifestDigest:h,operationDigest:h,releaseDigest:h,runNonce:h,runId:'123',checkRunId:'456',jtiDigest:h};
+const row={login:'mike_github_intake_fixture',effective:'mike_github_intake_fixture',admitted:true};
+const build=transaction=>makeClaimDebitPortReview({mode:'disposable-fixture-only',transaction});
+test('typed parameter RPC, one committed callback, no retry',async()=>{let n=0;const p=build(async cb=>cb(async(sql,args)=>{n++;assert.match(sql,/claim_and_debit\(\$1::integer/);assert.deepEqual(args,[1,h,h,h,h,h,'123','456',h]);return [row]}));assert.equal((await p(input)).status,'fixture-result');assert.equal((await p(input)).status,'held');assert.equal(n,1)});
+test('invalid input no SQL',async()=>{const p=build(()=>{throw Error('unexpected')});assert.equal((await p({...input,runId:'1; DROP TABLE'})).status,'invalid')});
+test('wrong identity held',async()=>{const p=build(async cb=>cb(async()=>[{...row,effective:'postgres'}]));assert.equal((await p(input)).status,'uncertain')});
+test('lost acknowledgement held',async()=>{const p=build(async cb=>{await cb(async()=>[row]);throw Error('lost')});assert.equal((await p(input)).status,'uncertain');assert.equal((await p(input)).status,'held')});
+test('transaction callback skipped remains uncertain',async()=>{const p=build(async()=>({admitted:true}));assert.equal((await p(input)).status,'uncertain')});
+test('known denial not success',async()=>{const p=build(async cb=>cb(async()=>[{...row,admitted:false}]));assert.equal((await p(input)).status,'denied')});
