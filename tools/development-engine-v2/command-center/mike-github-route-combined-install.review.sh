@@ -45,6 +45,13 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT '111111
 GRANT USAGE ON SCHEMA auth TO route_dormant_migrator,authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO route_dormant_migrator,authenticated;
 SQL
+# Mirror both observed legacy membership rows: ADMIN-only plus inert
+# self-grant. No capability remains, and the transaction compares both rows.
+PGUSER=route_dormant_migrator psql -X -v ON_ERROR_STOP=1 <<'SQL'
+GRANT fixture_legacy_capacity_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+REVOKE SET OPTION FOR fixture_legacy_capacity_owner FROM CURRENT_USER;
+SQL
+test "$(psql -X -Atq -c "SELECT count(*) FROM pg_auth_members WHERE roleid='fixture_legacy_capacity_owner'::regrole AND member='route_dormant_migrator'::regrole AND NOT set_option AND NOT inherit_option")" = 2
 node --test "$p/protected-runner/mike-route-combined-install.review.test.mjs"
 node "$p/protected-runner/mike-route-combined-install.review.test.mjs" --emit-fixture "$work/install.sql"
 read -r permit manifest package < "$work/install.sql.receipt"
