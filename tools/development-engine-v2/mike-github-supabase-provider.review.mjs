@@ -3,6 +3,7 @@
 // operation admission observer. No default fetch, service key or retry.
 import {createHash} from 'node:crypto';
 import {decodeMikePngPixels} from './mike-png-pixels.review.mjs';
+import {makeGithubStorageRequestReview} from './mike-github-storage-route-binding.review.mjs';
 const origin='https://zkmpjxqalntloinlaxmh.supabase.co',bucket='alpha-v2-mike-evidence';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const hex=(x,n)=>typeof x==='string'&&x.length===n&&/^[a-f0-9]+$/.test(x);
@@ -34,7 +35,8 @@ export function makeSupabaseFreshStorageProviderReview({mode,permit,publishableK
   const v=await identity.verifyToken(token);
   const now=Math.floor(Date.now()/1000);
   need(v?.signatureVerified===true&&v.tokenSha256===sha(token)&&v.iss===origin+'/auth/v1'&&v.sub===identity.userId&&v.aud==='authenticated'&&v.role==='authenticated'&&Number.isSafeInteger(v.exp)&&v.exp>now&&v.exp<=now+3600&&v.revoked===false);
-  const operation=Object.freeze({kind,method,url,screenshotSlot:p.slot,ledgerSlot:ref.ledgerSlot,planDigest:p.planDigest,grantDigest:p.grantDigest,manifestDigest:p.manifestDigest,releaseDigest:p.releaseDigest,captureProofDigest:p.captureProofDigest,operationDigest:ref.operationDigest,requestBytes,responseBytes,userId:identity.userId});
+  const operation=makeGithubStorageRequestReview(p,kind,identity.userId);
+  need(operation.method===method&&operation.url===url&&operation.requestBytes===requestBytes&&operation.responseBytes===responseBytes&&operation.operationDigest===ref.operationDigest);
   const a=await admitOperation(operation);
   need(a?.status==='persistent-debit-observed'&&a.hold===true&&a.retry===false&&a.executionAuthorized===false&&a.requestDigest===sha(JSON.stringify(operation))&&a.operationDigest===ref.operationDigest&&a.ledgerSlot===ref.ledgerSlot&&a.planDigest===p.planDigest&&hex(a.receiptDigest,64));
   // Read the existing committed lease; consume that exact lease once, never

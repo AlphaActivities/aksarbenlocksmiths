@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {plan} from './mike-github-route-fixture.review.mjs';
-import {bindGithubStorageRouteReview} from './mike-github-storage-route-binding.review.mjs';
+import {bindGithubStorageRouteReview,makeGithubStorageRequestReview,makeGithubStorageScopeReview} from './mike-github-storage-route-binding.review.mjs';
 import {makeSupabaseFreshStorageProviderReview} from './mike-github-supabase-provider.review.mjs';
 import {makeProtectedOperationBrokerReview} from './protected-runner/mike-protected-operation-broker.review.mjs';
 import {makeHostOidcClientReview} from './protected-runner/host-oidc-client.review.mjs';
@@ -65,4 +65,30 @@ test('signed host OIDC fixture through broker, distinct existing lease consumpti
 });
 test('wrong independent ref type or cross-operation lease fails before provider HTTP',async()=>{
  for(const opts of [{wrongRef:true},{wrongLease:true}]){const f=await integration(opts),out=await f.host({runNonce:p.nonce,operationDigest:f.x.operations[0].digest});assert.notEqual(out.state,'fixture_mediated');assert.deepEqual(f.effects,[])}
+});
+
+test('dormant SQL scope matches all six exact provider descriptor digests, independent closure and distinct identity',async()=>{
+ const writeId='22222222-2222-2222-2222-222222222222',readId='33333333-3333-3333-3333-333333333333';
+ const scopes=[];
+ for(const phase of ['before','after'])for(const width of [390,820,1440]){
+  const {proof}=capture(phase,width);
+  const opts={plan:pl,phase,width,capture:proof,verifyCapture:async()=>true,captureTerminal:{status:'independent-operation-success',planDigest:pl.digest,slot:proof.captureLedgerSlot,operationDigest:proof.captureOperationDigest,proofDigest:h('d')},verifyTerminal:async()=>true,writerId:writeId,readerId:readId,expiresAt:new Date(Date.now()+600000).toISOString()};
+  const result=await makeGithubStorageScopeReview(opts);
+  const b=await bindGithubStorageRouteReview(opts);
+  const row=result.row,wd=makeGithubStorageRequestReview(b.permit,'write',writeId),rd=makeGithubStorageRequestReview(b.permit,'readback',readId);
+  assert.equal(row.object_key,b.operations[0].descriptor.key);
+  assert.equal(row.capture_terminal_digest,h('d'));assert.equal(row.capture_proof_digest,proof.proofDigest);
+  assert.equal(row.write_request_digest,json(wd));assert.equal(row.read_request_digest,json(rd));
+  assert.equal(row.read_slot,row.write_slot+1);
+  assert.deepEqual(wd,{kind:'write',method:'POST',url:'https://zkmpjxqalntloinlaxmh.supabase.co/storage/v1/object/alpha-v2-mike-evidence/'+row.object_key,screenshotSlot:b.permit.slot,ledgerSlot:row.write_slot,planDigest:pl.digest,grantDigest:p.grantDigest,manifestDigest:proof.manifestDigest,releaseDigest:proof.releaseDigest,captureProofDigest:proof.proofDigest,operationDigest:row.write_operation_digest,requestBytes:proof.length,responseBytes:16384,userId:writeId});
+  assert.equal(rd.kind,'readback');assert.equal(rd.method,'GET');assert.equal(rd.requestBytes,0);assert.equal(rd.responseBytes,proof.length);
+  assert.equal(result.scopeDigest,json(row));assert.equal(result.executionAuthorized,false);
+  scopes.push(row);
+  await assert.rejects(makeGithubStorageScopeReview({...opts,readerId:writeId}));
+  await assert.rejects(makeGithubStorageScopeReview({...opts,captureTerminal:{...opts.captureTerminal,slot:row.write_slot}}));
+  await assert.rejects(makeGithubStorageScopeReview({...opts,verifyTerminal:async()=>false}));
+  await assert.rejects(makeGithubStorageScopeReview({...opts,expiresAt:new Date(0).toISOString()}));
+ }
+ assert.equal(new Set(scopes.flatMap(s=>[s.write_request_digest,s.read_request_digest])).size,12);
+ assert.equal(new Set(scopes.map(s=>s.object_key)).size,6);
 });

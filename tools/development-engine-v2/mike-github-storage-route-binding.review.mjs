@@ -26,3 +26,27 @@ export async function bindGithubStorageRouteReview({plan,phase,width,capture,ver
  });
  return Object.freeze({permit,operations:Object.freeze(operations),reviewOnly:true,executionAuthorized:false});
 }
+
+// Exact transport request descriptor shared between the protected provider and
+// dormant SQL scope builder. Do not reserialize this with a different key order.
+const providerOrigin='https://zkmpjxqalntloinlaxmh.supabase.co',providerBucket='alpha-v2-mike-evidence';
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
+export function makeGithubStorageRequestReview(p,kind,userId){
+ need(['write','readback'].includes(kind)&&uuid(userId));
+ const write=kind==='write',ref=write?p.writeOperation:p.readOperation;
+ need(ref?.kind===(write?'private-create':'private-read')&&Number.isSafeInteger(ref.ledgerSlot)&&hex(ref.operationDigest)&&Number.isSafeInteger(p.length)&&p.length>=57&&p.length<=700000);
+ const key='review-fresh/'+p.runNonce+'/'+p.phase+'/'+p.commit+'/'+p.version+'/'+p.width+'.png';
+ return Object.freeze({kind,method:write?'POST':'GET',url:providerOrigin+'/storage/v1/object/'+(write?'':'authenticated/')+providerBucket+'/'+key,screenshotSlot:p.slot,ledgerSlot:ref.ledgerSlot,planDigest:p.planDigest,grantDigest:p.grantDigest,manifestDigest:p.manifestDigest,releaseDigest:p.releaseDigest,captureProofDigest:p.captureProofDigest,operationDigest:ref.operationDigest,requestBytes:write?p.length:0,responseBytes:write?16384:p.length,userId});
+}
+// Builds an exact candidate scope row, never a database write, grant, or
+// activation. The future restricted installer must independently bind these
+// rows to the settled capture proof and actual one-time reservation.
+export async function makeGithubStorageScopeReview({plan,phase,width,capture,verifyCapture,captureTerminal,verifyTerminal,writerId,readerId,expiresAt}){
+ need(uuid(writerId)&&uuid(readerId)&&writerId!==readerId&&typeof expiresAt==='string'&&Number.isFinite(Date.parse(expiresAt))&&new Date(expiresAt).toISOString()===expiresAt&&Date.parse(expiresAt)>Date.now()&&typeof verifyTerminal==='function'&&verifyTerminal!==verifyCapture);
+ const b=await bindGithubStorageRouteReview({plan,phase,width,capture,verifyCapture});
+ const p=b.permit,c=Object.freeze({...captureTerminal});
+ need(c.status==='independent-operation-success'&&c.planDigest===p.planDigest&&c.slot===capture.captureLedgerSlot&&c.operationDigest===capture.captureOperationDigest&&hex(c.proofDigest)&&await verifyTerminal(c,Object.freeze({...capture}))===true);
+ const w=makeGithubStorageRequestReview(p,'write',writerId),r=makeGithubStorageRequestReview(p,'readback',readerId);
+ const row=Object.freeze({screenshot_slot:p.slot,plan_digest:p.planDigest,grant_digest:p.grantDigest,run_nonce:p.runNonce,phase:p.phase,commit_sha:p.commit,version:p.version,width:p.width,object_key:b.operations[0].descriptor.key,writer_id:writerId,reader_id:readerId,capture_slot:c.slot,write_slot:w.ledgerSlot,read_slot:r.ledgerSlot,capture_operation_digest:c.operationDigest,capture_terminal_digest:c.proofDigest,capture_proof_digest:p.captureProofDigest,manifest_digest:p.manifestDigest,release_digest:p.releaseDigest,png_digest:p.sha256,png_bytes:p.length,write_operation_digest:w.operationDigest,read_operation_digest:r.operationDigest,write_request_digest:sha(w),read_request_digest:sha(r),expires_at:expiresAt,revoked:false});
+ return Object.freeze({row,scopeDigest:sha(row),reviewOnly:true,executionAuthorized:false,providerEvidence:false});
+}
